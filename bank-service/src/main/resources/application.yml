@@ -4,8 +4,8 @@ spring:
 
   datasource:
     url: jdbc:mysql://localhost:3306/consentchain_auth
-    username:
-    password:
+    username: root
+    password: REDACTED
 
   jpa:
     hibernate:
@@ -14,6 +14,7 @@ spring:
 
 server:
   port: 8081
+
 
 bank:
   aa-api-key: REDACTED
