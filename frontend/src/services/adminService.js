@@ -2,6 +2,7 @@
 // Handles real-world data synchronization for ConsentChain Admin Dashboard
 // Integrates with local backend (/aa/admin/*), public Web3 RPC, and provides real-time streaming simulation.
 
+import { authHeaders } from "../session";
 const BACKEND_BASE = "/api/aa/aa/admin";
 const POLYGON_RPC_URL = "https://rpc-amoy.polygon.technology";
 
@@ -228,7 +229,7 @@ export async function fetchBackendUsers() {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 2000);
-    const res = await fetch(`${BACKEND_BASE}/users`, { signal: controller.signal });
+    const res = await fetch(`${BACKEND_BASE}/users`, { signal: controller.signal, headers: authHeaders() });
     clearTimeout(timeoutId);
     if (res.ok) {
       const data = await res.json();
@@ -245,7 +246,7 @@ export async function fetchBackendConsents() {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 2000);
-    const res = await fetch(`${BACKEND_BASE}/consents`, { signal: controller.signal });
+    const res = await fetch(`${BACKEND_BASE}/consents`, { signal: controller.signal, headers: authHeaders() });
     clearTimeout(timeoutId);
     if (res.ok) {
       const data = await res.json();
@@ -262,7 +263,7 @@ export async function fetchBackendAuditLogs() {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 2000);
-    const res = await fetch(`${BACKEND_BASE}/audit-logs`, { signal: controller.signal });
+    const res = await fetch(`${BACKEND_BASE}/audit-logs`, { signal: controller.signal, headers: authHeaders() });
     clearTimeout(timeoutId);
     if (res.ok) {
       const data = await res.json();

@@ -9,9 +9,14 @@ import {
     FaInfoCircle,
 } from "react-icons/fa";
 
+import { useNavigate } from "react-router-dom";
 import { signupStyles } from "../assets/dummyStyles";
+import { api } from "../api";
 
 const Signup = () => {
+    const navigate = useNavigate();
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -19,6 +24,8 @@ const Signup = () => {
         name: "",
         email: "",
         institutionId: "",
+        username: "",
+        role: "FIP",
         password: "",
         confirmPassword: "",
     });
@@ -32,10 +39,30 @@ const Signup = () => {
         }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-
-        console.log("Signup Data:", formData);
+        setError("");
+        if (formData.password !== formData.confirmPassword) {
+            setError("Passwords do not match.");
+            return;
+        }
+        setLoading(true);
+        try {
+            await api("bank", "/auth/register", {
+                method: "POST",
+                body: {
+                    institutionId: formData.institutionId.trim(),
+                    username: formData.username.trim(),
+                    password: formData.password,
+                    role: formData.role,
+                },
+            });
+            navigate("/login", { replace: true });
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -162,14 +189,54 @@ const Signup = () => {
                             </div>
                         </div>
 
-                        <button type="submit" className={signupStyles.signupButton}>
-                            Create Account
+                        <div className={signupStyles.formGroup}>
+                            <label htmlFor="username" className={signupStyles.label}>Username</label>
+                            <div className={signupStyles.inputWrapper}>
+                                <FaUser className={signupStyles.inputIcon} />
+                                <input type="text" id="username" name="username" value={formData.username}
+                                    onChange={handleChange} placeholder="Choose a username"
+                                    className={signupStyles.input} autoComplete="username" required />
+                            </div>
+                        </div>
+
+                        <div className={signupStyles.formGroup}>
+                            <label htmlFor="role" className={signupStyles.label}>Account type</label>
+                            <div className={signupStyles.inputWrapper}>
+                                <FaUniversity className={signupStyles.inputIcon} />
+                                <select id="role" name="role" value={formData.role}
+                                    onChange={handleChange} className={signupStyles.input}>
+                                    <option value="FIP">FIP (bank / data provider)</option>
+                                    <option value="FIU">FIU (data user)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className={signupStyles.formGroup}>
+                            <label htmlFor="confirmPassword" className={signupStyles.label}>Confirm password</label>
+                            <div className={signupStyles.inputWrapper}>
+                                <FaLock className={signupStyles.inputIcon} />
+                                <input type={showConfirmPassword ? "text" : "password"} id="confirmPassword"
+                                    name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
+                                    placeholder="Repeat the password" className={signupStyles.input}
+                                    autoComplete="new-password" required />
+                                <button type="button" className={signupStyles.passwordToggle}
+                                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}>
+                                    {showConfirmPassword ? <FaEyeSlash className={signupStyles.passwordIcon} /> : <FaEye className={signupStyles.passwordIcon} />}
+                                </button>
+                            </div>
+                        </div>
+
+                        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+                        <button type="submit" disabled={loading} className={signupStyles.signupButton}>
+                            {loading ? "Creating…" : "Create Account"}
                         </button>
                     </form>
 
                     <p className={signupStyles.loginText}>
                         Already have an account?{" "}
-                        <button type="button" className={signupStyles.loginLink}>
+                        <button type="button" className={signupStyles.loginLink} onClick={() => navigate("/login")}>
                             Sign In
                         </button>
                     </p>

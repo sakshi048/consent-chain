@@ -7,16 +7,21 @@ import {
     FaInfoCircle,
     FaLock,
     FaUser,
-    FaShieldAlt,
 } from "react-icons/fa";
 import { loginStyles } from "../assets/dummyStyles.js";
+import { api } from "../api";
+import { setSession, homeFor } from "../session";
 
 const Login = () => {
     const navigate = useNavigate();
     const [showPassword, setShowPassword] = useState(false);
 
+    const [mode, setMode] = useState("institution"); // "institution" (FIP/FIU) | "admin"
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         institutionId: "",
+        username: "",
         password: "",
     });
 
@@ -29,10 +34,40 @@ const Login = () => {
         }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-
-        console.log("Login Data:", formData);
+        setError("");
+        setLoading(true);
+        try {
+            const data = mode === "admin"
+                ? await api("aa", "/aa/auth/login", {
+                    method: "POST",
+                    body: { username: formData.institutionId.trim(), password: formData.password },
+                })
+                : await api("bank", "/auth/login", {
+                    method: "POST",
+                    body: {
+                        institutionId: formData.institutionId.trim(),
+                        username: formData.username.trim(),
+                        password: formData.password,
+                    },
+                });
+            if (mode === "admin" && data.role !== "ADMIN") {
+                throw new Error("This account is not an administrator.");
+            }
+            setSession({
+                accessToken: data.accessToken,
+                role: data.role,
+                userId: data.userId,
+                username: data.username,
+                institutionId: data.institutionId || null,
+            });
+            navigate(homeFor(data.role), { replace: true });
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -69,6 +104,21 @@ const Login = () => {
                         className={loginStyles.form}
                     >
 
+                        <div className="flex gap-2 mb-2" role="tablist">
+                            {[["institution", "FIP / FIU"], ["admin", "Admin"]].map(([key, label]) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={mode === key}
+                                    onClick={() => { setMode(key); setError(""); }}
+                                    className={`flex-1 rounded-md border px-3 py-1.5 text-sm font-semibold ${mode === key ? "bg-blue-700 text-white border-blue-700" : "bg-white text-gray-600 border-gray-300"}`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+
                         {/* Institution ID */}
                         <div className={loginStyles.formGroup}>
 
@@ -76,7 +126,7 @@ const Login = () => {
                                 htmlFor="institutionId"
                                 className={loginStyles.label}
                             >
-                                Institution ID / Username
+                                {mode === "admin" ? "Admin username" : "Institution ID"}
                             </label>
 
                             <div className={loginStyles.inputWrapper}>
@@ -89,7 +139,8 @@ const Login = () => {
                                     name="institutionId"
                                     value={formData.institutionId}
                                     onChange={handleChange}
-                                    placeholder="Enter Institution ID"
+                                    placeholder={mode === "admin" ? "Enter admin username" : "Enter Institution ID"}
+                                    required
                                     className={loginStyles.input}
                                     autoComplete="username"
                                 />
@@ -97,6 +148,26 @@ const Login = () => {
                             </div>
 
                         </div>
+
+                        {mode === "institution" && (
+                            <div className={loginStyles.formGroup}>
+                                <label htmlFor="username" className={loginStyles.label}>Username</label>
+                                <div className={loginStyles.inputWrapper}>
+                                    <FaUser className={loginStyles.inputIcon} />
+                                    <input
+                                        type="text"
+                                        id="username"
+                                        name="username"
+                                        value={formData.username}
+                                        onChange={handleChange}
+                                        placeholder="Enter username"
+                                        className={loginStyles.input}
+                                        autoComplete="username"
+                                        required
+                                    />
+                                </div>
+                            </div>
+                        )}
 
                         {/* Password */}
                         <div className={loginStyles.formGroup}>
@@ -121,6 +192,7 @@ const Login = () => {
                                     placeholder="Enter Password"
                                     className={loginStyles.input}
                                     autoComplete="current-password"
+                                    required
                                 />
 
                                 <button
@@ -146,12 +218,17 @@ const Login = () => {
 
                         </div>
 
+                        {error && (
+                            <p role="alert" className="text-sm text-red-600">{error}</p>
+                        )}
+
                         {/* Login */}
                         <button
                             type="submit"
+                            disabled={loading}
                             className={loginStyles.loginButton}
                         >
-                            Login
+                            {loading ? "Signing in…" : "Login"}
                         </button>
 
                     </form>
@@ -187,17 +264,6 @@ const Login = () => {
 
                         </div>
 
-                    </div>
-
-                    <div className="mt-4 pt-3 border-t border-gray-100 text-center">
-                        <button
-                            type="button"
-                            onClick={() => navigate("/admin")}
-                            className="inline-flex items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900 hover:underline transition-colors"
-                        >
-                            <FaShieldAlt className="text-blue-600" />
-                            <span>Go to ConsentChain Admin Dashboard</span>
-                        </button>
                     </div>
 
                 </div>
