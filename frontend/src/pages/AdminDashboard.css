@@ -57,12 +57,8 @@
 .admin-bank-cell .bank-logo-wordmark strong{font-size:13px;letter-spacing:0}
 .admin-bank-cell .bank-logo-wordmark small{font-size:6px}
 
-.portal-shell-admin .portal-sidebar{width:218px;flex-basis:218px;padding:15px 11px 13px}
-.portal-shell-admin .portal-brand{justify-content:flex-start;padding:4px 6px 3px}
-.portal-shell-admin .portal-brand .cc-logo-sidebar svg{width:160px}
+.portal-shell-admin .portal-sidebar{width:218px;flex-basis:218px;padding:23px 11px 13px}
 .portal-shell-admin .portal-security-note,.portal-shell-admin .portal-version{display:none}
-.portal-role-badge{display:inline-flex;align-self:flex-start;align-items:center;gap:5px;margin:0 0 10px 35px;border-radius:999px;background:#b96f38;padding:3px 10px 3px 5px;color:white;font:800 8px/1.1 Inter,sans-serif;letter-spacing:.04em}
-.portal-role-badge svg{display:block}
 .portal-admin-avatar{display:block;flex:none}
 .portal-shell-admin .portal-workspace-label{padding:8px 9px;color:#c4c6c8;font-size:9px}
 .portal-shell-admin .portal-nav{gap:2px}
@@ -78,11 +74,7 @@
 .portal-shell-admin .portal-page-content{max-width:none;padding:21px 24px 30px}
 
 @media(max-width:1100px) and (min-width:681px){
-.portal-shell-admin .portal-sidebar{width:218px;flex-basis:218px;padding:15px 11px 13px}
-  .portal-shell-admin .portal-brand{justify-content:flex-start;padding:4px 6px 3px}
-  .portal-shell-admin .portal-brand .cc-logo-sidebar{width:auto;height:auto;overflow:visible}
-  .portal-shell-admin .portal-brand .cc-logo-sidebar svg{width:160px;max-width:100%;transform:none}
-  .portal-shell-admin .portal-role-badge{display:inline-flex}
+  .portal-shell-admin .portal-sidebar{width:218px;flex-basis:218px;padding:23px 11px 13px}
   .portal-shell-admin .portal-workspace-label{display:block}
   .portal-shell-admin .portal-nav-item{justify-content:flex-start;padding:8px 9px}
   .portal-shell-admin .portal-nav-item span,.portal-shell-admin .portal-nav-item em,.portal-shell-admin .portal-security-note,.portal-shell-admin .portal-signout span{display:initial}
@@ -91,5 +83,5 @@
 @media(max-width:680px){
   .admin-workspace{gap:14px}.admin-page-heading{align-items:flex-start;flex-direction:column}.admin-page-heading h1{font-size:23px}.admin-page-heading>button{align-self:flex-end}
   .admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.admin-metric-card{min-height:68px;gap:9px;padding:9px}.admin-metric-card strong{font-size:21px}.admin-metric-icon{width:31px;height:31px}
-  .admin-panel>header{padding:10px 12px}.admin-health-list{padding:6px 12px}.portal-shell-admin .portal-sidebar{width:auto;padding:10px 12px}.portal-shell-admin .portal-brand{padding:2px 5px 4px}.portal-shell-admin .portal-brand .cc-logo-sidebar svg{width:145px}.portal-role-badge{margin:0 0 5px 38px}.portal-shell-admin .portal-nav-item{padding:8px 9px}.portal-shell-admin .portal-page-content{padding:16px 13px 24px}
+  .admin-panel>header{padding:10px 12px}.admin-health-list{padding:6px 12px}.portal-shell-admin .portal-sidebar{width:auto;padding:23px 12px 10px}.portal-shell-admin .portal-nav-item{padding:8px 9px}.portal-shell-admin .portal-page-content{padding:16px 13px 24px}
 }

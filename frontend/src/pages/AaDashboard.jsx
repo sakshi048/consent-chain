@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FiActivity, FiAlertCircle, FiArrowRight, FiCheckCircle, FiClock, FiFileText, FiLayers, FiLink2, FiShield, FiX, FiXCircle } from "react-icons/fi";
+import { FiActivity, FiAlertCircle, FiArrowRight, FiCheckCircle, FiClock, FiEye, FiFileText, FiLayers, FiLink2, FiShield, FiX, FiXCircle } from "react-icons/fi";
 import { api } from "../api";
 import { getSession, setSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
+import UserMark from "../components/UserMark";
 import { BankLogo, hasBankBrand, resolveBankBrand } from "../components/BankBrand";
 import "./AaDashboard.css";
 
@@ -32,19 +33,19 @@ function Status({ value }) {
 function ConsentTable({ rows, selectedId, onSelect, emptyMessage }) {
     if (!rows.length) return <div className="p-8 text-center text-sm text-slate-500"><FiFileText className="mx-auto mb-3 h-6 w-6 text-slate-400" />{emptyMessage}</div>;
     return <div className="overflow-x-auto">
-        <table className="w-full min-w-[790px] table-fixed border-collapse text-left text-sm">
-            <colgroup><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /><col style={{ width: "25%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /></colgroup>
+        <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
+            <colgroup><col style={{ width: "20%" }} /><col style={{ width: "11%" }} /><col style={{ width: "27%" }} /><col style={{ width: "14%" }} /><col style={{ width: "13%" }} /><col style={{ width: "15%" }} /></colgroup>
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr><th className="px-4 py-3">Consent ID</th><th className="px-4 py-3">FIU</th><th className="px-4 py-3">Purpose</th><th className="px-4 py-3">Data through</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr>
+                <tr><th className="whitespace-nowrap px-4 py-3">Consent ID</th><th className="whitespace-nowrap px-4 py-3">FIU</th><th className="whitespace-nowrap px-4 py-3">Purpose</th><th className="whitespace-nowrap px-4 py-3">Data through</th><th className="whitespace-nowrap px-4 py-3">Status</th><th className="whitespace-nowrap px-4 py-3">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
                 {rows.map((consent) => <tr key={consent.consentId} tabIndex={0} onClick={() => onSelect(consent)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(consent); } }} className={`aa-consent-row transition-colors hover:bg-teal-50/60 ${selectedId === consent.consentId ? "is-selected" : ""}`}>
                     <td className="whitespace-nowrap px-4 py-3.5"><button type="button" className="aa-consent-id" onClick={(event) => { event.stopPropagation(); onSelect(consent); }}>{consent.consentId}<span>View details</span></button></td>
                     <td className="px-4 py-3.5">{consent.fiuId || "—"}</td>
-                    <td className="truncate px-4 py-3.5" title={consent.purpose || "—"}>{consent.purpose || "—"}</td>
+                    <td className="aa-purpose-cell px-4 py-3.5" title={consent.purpose || "—"}>{consent.purpose || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3.5">{date(consent.toDate || consent.expiresAt)}</td>
                     <td className="px-4 py-3.5"><Status value={consent.status} /></td>
-                    <td className="px-4 py-3.5"><button type="button" className="aa-table-action" onClick={(event) => { event.stopPropagation(); onSelect(consent); }}>View details</button></td>
+                    <td className="px-4 py-3.5"><button type="button" className="aa-table-action" aria-label={`View details for ${consent.consentId}`} title="View details" onClick={(event) => { event.stopPropagation(); onSelect(consent); }}><FiEye /></button></td>
                 </tr>)}
             </tbody>
         </table>
@@ -141,6 +142,11 @@ export default function AaDashboard() {
         await Promise.all(tasks);
     };
 
+    const openDashboardConsent = (consent) => {
+        setActiveView("consents");
+        void openConsent(consent);
+    };
+
     const startBankAuthorization = async () => {
         setWorking(true); setError(""); setNotice("");
         try {
@@ -193,17 +199,30 @@ export default function AaDashboard() {
 
     const navItems = [
         { key: "dashboard", label: "Dashboard", iconName: "dashboard" },
-        { key: "consents", label: "My Consents", iconName: "consents" },
         { key: "requests", label: "Consent Requests", iconName: "requests", count: consentCounts.pending },
-        { key: "audit", label: "Audit Activity", iconName: "audit" },
+        { key: "consents", label: "My Consents", iconName: "consents" },
         { key: "accounts", label: "Linked Accounts", iconName: "accounts" },
+        { key: "audit", label: "Audit Activity", iconName: "audit" },
         { key: "profile", label: "Profile", iconName: "profile" },
     ];
     const sortedConsents = useMemo(() => [...consents].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)), [consents]);
     const visibleConsents = activeView === "requests" ? sortedConsents.filter((item) => item.status === "PENDING") : sortedConsents;
+    const selectedConsentForView = ["consents", "requests"].includes(activeView)
+        ? visibleConsents.find((item) => item.consentId === selectedConsent?.consentId) || null
+        : null;
     const title = { dashboard: `Welcome, ${profile?.name || session?.name || session?.username || "there"}`, consents: "My Consents", requests: "Consent Requests", audit: "Audit Activity", accounts: "Linked Bank Accounts", profile: "Profile" }[activeView];
 
-    return <PortalShell role="USER" active={activeView} navItems={navItems} onNavSelect={(item) => { setActiveView(item.key); setError(""); setNotice(""); }} showSecureBadge={false} showSidebarNote={false} showRefreshButton={false}>
+    return <PortalShell role="USER" active={activeView} navItems={navItems} onNavSelect={(item) => {
+        setActiveView(item.key);
+        setError("");
+        setNotice("");
+        if (["dashboard", "requests", "consents", "audit"].includes(item.key)) {
+            setSelectedConsent(null);
+            setSelectedRequest(null);
+            setSelectedDataAccountId("");
+            setAuditEvents([]);
+        }
+    }} showSecureBadge={false} showSidebarNote={false} showRefreshButton={false}>
         <main className="aa-dashboard-main">
             <div className="aa-page-heading"><div><p className="aa-overline">ACCOUNT AGGREGATOR</p><h1>{title}</h1><p className="aa-subtitle">{activeView === "dashboard" ? "Manage your financial data consents and decide what you share." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review the blockchain record for a consent you selected." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>
             {error && <div role="alert" className="aa-alert"><FiAlertCircle />{error}</div>}
@@ -216,18 +235,17 @@ export default function AaDashboard() {
                     <SummaryCard icon={FiClock} label="Pending" value={consentCounts.pending} tone="amber" loading={loading} />
                     <SummaryCard icon={FiXCircle} label="Expired" value={consentCounts.expired} tone="red" loading={loading} />
                 </section>
-                <section className="aa-work-area">
+                <section className="aa-work-area aa-dashboard-work-area">
                     <div className={`${panel} aa-list-panel`}>
                         <header className="aa-panel-heading"><div><h2>Recent Consents</h2><p>Your latest consent records from the AA service.</p></div><button className="aa-text-button" onClick={() => setActiveView("consents")}>View all <FiArrowRight /></button></header>
-                        <ConsentTable rows={sortedConsents.slice(0, 6)} selectedId={selectedConsent?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consents…" : "No consent records yet. Requests sent to your PAN will appear here."} />
+                        <ConsentTable rows={sortedConsents.slice(0, 6)} onSelect={openDashboardConsent} emptyMessage={loading ? "Loading consents…" : "No consent records yet. Requests sent to your PAN will appear here."} />
                     </div>
-                    <ConsentDetails consent={selectedConsent} request={selectedRequest} accounts={accounts} working={working} onApprove={() => decideConsent("approve")} onReject={() => decideConsent("reject")} onRevoke={() => decideConsent("revoke")} onAccountChange={setSelectedDataAccountId} selectedAccountId={selectedDataAccountId} onRelease={releaseApprovedData} onAudit={() => setAuditOpen(true)} auditCount={auditEvents.length} />
                 </section>
             </>}
 
             {(activeView === "consents" || activeView === "requests") && <section className={`${panel} aa-full-list`}>
-                <header className="aa-panel-heading"><div><h2>{activeView === "requests" ? "Requests waiting for your decision" : "All Consents"}</h2><p>{activeView === "requests" ? "Open a request to review its purpose and approve or reject it." : "Select a consent to see its details and available actions."}</p></div><span className="aa-record-count">{visibleConsents.length} records</span></header>
-                <div className="aa-work-area aa-expanded-work-area"><div className="aa-list-panel-inner"><ConsentTable rows={visibleConsents} selectedId={selectedConsent?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : activeView === "requests" ? "There are no consent requests waiting for you." : "No consent records yet."} /></div><ConsentDetails consent={selectedConsent} request={selectedRequest} accounts={accounts} working={working} onApprove={() => decideConsent("approve")} onReject={() => decideConsent("reject")} onRevoke={() => decideConsent("revoke")} onAccountChange={setSelectedDataAccountId} selectedAccountId={selectedDataAccountId} onRelease={releaseApprovedData} onAudit={() => setAuditOpen(true)} auditCount={auditEvents.length} /></div>
+                <header className="aa-panel-heading"><div><h2>{activeView === "requests" ? "Requests waiting for your decision" : "All Consents"}</h2><p>{activeView === "requests" ? "Open a request to review its purpose and approve or reject it." : "Select a consent to review its details and available actions."}</p></div><span className="aa-record-count">{visibleConsents.length} {visibleConsents.length === 1 ? "consent" : activeView === "requests" ? "requests" : "consents"}</span></header>
+                <div className={`aa-work-area aa-expanded-work-area ${selectedConsentForView ? "has-details" : "list-only"}`}><div className="aa-list-panel-inner"><ConsentTable rows={visibleConsents} selectedId={selectedConsentForView?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : activeView === "requests" ? "There are no consent requests waiting for you." : "No consent records yet."} /></div>{selectedConsentForView && <ConsentDetails consent={selectedConsentForView} request={selectedRequest} accounts={accounts} working={working} onApprove={() => decideConsent("approve")} onReject={() => decideConsent("reject")} onRevoke={() => decideConsent("revoke")} onAccountChange={setSelectedDataAccountId} selectedAccountId={selectedDataAccountId} onRelease={releaseApprovedData} onAudit={() => setAuditOpen(true)} auditCount={auditEvents.length} />}</div>
             </section>}
 
             {activeView === "accounts" && <section className="aa-account-page">
@@ -239,7 +257,7 @@ export default function AaDashboard() {
 
             {activeView === "audit" && <section className={`${panel} aa-audit-page`}><header className="aa-panel-heading"><div><h2>Choose a consent</h2><p>Audit events are loaded for the consent you open; no separate audit feed endpoint exists.</p></div></header><div className="aa-work-area aa-expanded-work-area"><div className="aa-list-panel-inner"><ConsentTable rows={sortedConsents} selectedId={selectedConsent?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : "No consent records are available."} /></div><section className={`${panel} aa-audit-preview`}><div className="aa-panel-heading"><div><h2>{selectedConsent ? `Audit Trail · ${selectedConsent.consentId}` : "Audit trail"}</h2><p>{selectedConsent ? "On-chain submission and verification events." : "Select a consent to load its audit trail."}</p></div><FiShield /></div>{selectedConsent && (auditLoading ? <p className="aa-empty-message">Loading audit events…</p> : auditError ? <p className="aa-alert">{auditError}</p> : auditEvents.length ? <AuditEvents events={auditEvents} /> : <p className="aa-empty-message">No blockchain audit events are available yet.</p>)}</section></div></section>}
 
-            {activeView === "profile" && <section className={`${panel} aa-profile-card`}><div className="aa-profile-avatar">{(profile?.name || session?.username || "U").slice(0, 1).toUpperCase()}</div><div className="aa-profile-body"><header className="aa-profile-header"><div><p className="aa-overline">ACCOUNT INFORMATION</p><h2>{profile?.name || session?.username || "AA User"}</h2></div>{!profileEditing && <button type="button" className="aa-secondary-button" onClick={() => setProfileEditing(true)} disabled={!profile}><FiFileText /> Edit Profile</button>}</header>
+            {activeView === "profile" && <section className={`${panel} aa-profile-card`}><div className="aa-profile-avatar"><UserMark size={58} /></div><div className="aa-profile-body"><header className="aa-profile-header"><div><p className="aa-overline">ACCOUNT INFORMATION</p><h2>{profile?.name || session?.username || "AA User"}</h2></div>{!profileEditing && <button type="button" className="aa-secondary-button" onClick={() => setProfileEditing(true)} disabled={!profile}><FiFileText /> Edit Profile</button>}</header>
                 {profileEditing ? <form className="aa-profile-form" onSubmit={saveProfile}>
                     <label>Full name<input autoComplete="name" required maxLength={120} value={profileForm.name} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} /></label>
                     <label>Email address<input type="email" autoComplete="email" required value={profileForm.email} onChange={(event) => setProfileForm({ ...profileForm, email: event.target.value })} /></label>

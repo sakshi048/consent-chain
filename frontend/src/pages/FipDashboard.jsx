@@ -1,58 +1,68 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { FiActivity, FiAlertTriangle, FiArrowRight, FiCheckCircle, FiClock, FiRefreshCw } from "react-icons/fi";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { FiActivity, FiAlertTriangle, FiArrowRight, FiCheckCircle, FiClock, FiFileText, FiRefreshCw } from "react-icons/fi";
 import { api } from "../api";
-import { clearSession, getSession } from "../session";
+import { getSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
 import "./FipDashboard.css";
 
 const panel = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 function Status({ value }) {
-    const labels = { CONSENT_APPROVED: "Approved · awaiting AA account selection", DATA_REQUESTED: "Fulfillment in progress", DATA_RECEIVED: "Data delivered", FULFILLMENT_FAILED: "Delivery failed", PENDING_CONSENT: "Waiting for AA decision", REJECTED: "Rejected" };
+    const labels = { CONSENT_APPROVED: "Approved · awaiting account", DATA_REQUESTED: "In fulfillment", DATA_RECEIVED: "Data delivered", FULFILLMENT_FAILED: "Delivery failed", PENDING_CONSENT: "Waiting for consent", REJECTED: "Rejected", ACTIVE: "Active", REVOKED: "Revoked", EXPIRED: "Expired" };
     const text = labels[value] || String(value || "UNKNOWN").replaceAll("_", " ");
-    const cls = value === "DATA_RECEIVED" || value === "ACTIVE" || value === "CONSENT_APPROVED"
+    const cls = ["DATA_RECEIVED", "ACTIVE", "CONSENT_APPROVED"].includes(value)
         ? "bg-emerald-100 text-emerald-800"
-        : value === "REJECTED" || value === "REVOKED" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800";
-    return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{text}</span>;
+        : ["REJECTED", "REVOKED", "FULFILLMENT_FAILED", "EXPIRED"].includes(value) ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800";
+    return <span className={`fip-status inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{text}</span>;
 }
 
-function RequestDetails({ selected, consent, auditEvents }) {
-    if (!selected) {
-        return <aside className={`${panel} p-5`}><h2 className="mb-3 text-lg font-semibold">Request details</h2><p className="text-sm text-slate-500">Select a request to review its consent and audit history.</p></aside>;
-    }
+function date(value, withTime = false) {
+    if (!value) return "—";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return String(value);
+    return parsed.toLocaleString("en-IN", withTime ? undefined : { day: "2-digit", month: "short", year: "numeric" });
+}
 
-    return <aside className={`${panel} p-5`}>
-        <h2 className="mb-3 text-lg font-semibold">Request and consent details</h2>
-        <div className="space-y-3 text-sm">
-            <div className="flex justify-between gap-4"><span className="text-slate-500">Request ID</span><strong>{selected.requestId}</strong></div>
-            <div className="flex justify-between gap-4"><span className="text-slate-500">Request status</span><Status value={selected.status} /></div>
-            <div className="flex justify-between gap-4"><span className="text-slate-500">Consent ID</span><strong>{selected.consentId || "—"}</strong></div>
-            <div className="flex justify-between gap-4"><span className="text-slate-500">Delivery attempts</span><strong>{selected.fulfillmentAttempts || 0}</strong></div>
-            {selected.lastError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900"><strong>Latest exception</strong><p className="mt-1">{selected.lastError}</p></div>}
-            {consent && <>
-                <div className="flex justify-between gap-4"><span className="text-slate-500">Consent status</span><Status value={consent.status} /></div>
-                <div><span className="text-slate-500">Purpose</span><p className="mt-1">{consent.purpose || selected.purpose || "—"}</p></div>
-                <div><span className="text-slate-500">Authorized scopes</span><p className="mt-1">{Array.isArray(consent.dataScopes) ? consent.dataScopes.join(", ") : selected.dataScopes || "—"}</p></div>
-                <div><span className="text-slate-500">Requested data period</span><p className="mt-1">{selected.fromDate ? new Date(`${selected.fromDate}T00:00:00`).toLocaleDateString() : "—"} – {selected.toDate ? new Date(`${selected.toDate}T00:00:00`).toLocaleDateString() : "—"}</p></div>
-                <div className="flex justify-between gap-4"><span className="text-slate-500">Consent expires</span><strong>{consent.expiresAt ? new Date(consent.expiresAt).toLocaleDateString() : "—"}</strong></div>
-            </>}
-            {selected.consentId && <div className="border-t border-slate-200 pt-3">
-                <h3 className="mb-2 font-semibold">Blockchain audit</h3>
-                {auditEvents.length ? <div className="space-y-3">{auditEvents.map((event, index) => <div key={`${event.eventType}-${index}`} className="rounded-lg bg-slate-50 p-3">
-                    <div className="flex flex-wrap justify-between gap-2"><strong>{event.eventType}</strong><Status value={event.status} /></div>
-                    <p className="mt-1 text-xs text-slate-500">{event.recordedAt ? new Date(event.recordedAt).toLocaleString() : "—"}</p>
-                    <p className="mt-1 break-all text-xs">Transaction: {event.transactionHash || "—"}</p>
-                    <p className="mt-1 text-xs font-semibold">{event.verifiedOnChain === true ? "Verified" : "Not verified"}</p>
-                    <p className="mt-1 text-xs text-slate-600">{event.message}</p>
-                </div>)}</div> : <p className="text-slate-500">No blockchain audit events are available yet.</p>}
-            </div>}
+function shortHash(value) {
+    if (!value) return "—";
+    const hash = String(value);
+    return hash.length > 24 ? `${hash.slice(0, 12)}…${hash.slice(-8)}` : hash;
+}
+
+function RequestDetails({ selected, consent, auditEvents, onBack }) {
+    if (!selected) return <section className={`${panel} fip-detail-card`}><p className="fip-empty-state">Loading request details…</p></section>;
+    const scopes = Array.isArray(consent?.dataScopes) ? consent.dataScopes.join(", ") : Array.isArray(selected.dataScopes) ? selected.dataScopes.join(", ") : selected.dataScopes || "—";
+    return <div className="fip-request-detail-page">
+        <button type="button" className="fip-back-link" onClick={onBack}>← Back to Consent requests</button>
+        <section className={`${panel} fip-detail-hero`}><div><p className="fip-eyebrow">AUTHORIZED REQUEST</p><h2>{consent?.purpose || selected.purpose || "Consent-authorized data request"}</h2><p>{selected.requestId} <span>·</span> {selected.consentId || "Consent record unavailable"}</p></div><Status value={selected.status} /></section>
+        <div className="fip-detail-grid">
+            <section className={`${panel} fip-detail-card`}><header><h3>Request details</h3><p>Delivery state and requested data</p></header><dl className="fip-detail-fields">
+                <div><dt>Request ID</dt><dd>{selected.requestId}</dd></div>
+                <div><dt>Request status</dt><dd><Status value={selected.status} /></dd></div>
+                <div><dt>Consent ID</dt><dd>{selected.consentId || "—"}</dd></div>
+                <div><dt>Delivery attempts</dt><dd>{selected.fulfillmentAttempts || 0}</dd></div>
+                <div><dt>Purpose</dt><dd>{consent?.purpose || selected.purpose || "—"}</dd></div>
+                <div><dt>Authorized scopes</dt><dd>{scopes}</dd></div>
+                <div><dt>Requested data period</dt><dd>{date(consent?.fromDate || selected.fromDate)} – {date(consent?.toDate || selected.toDate)}</dd></div>
+                <div><dt>Request created</dt><dd>{date(selected.createdAt, true)}</dd></div>
+                {selected.lastError && <div className="fip-detail-error" role="alert"><dt>Latest delivery exception</dt><dd>{selected.lastError}</dd></div>}
+            </dl></section>
+            <section className={`${panel} fip-detail-card`}><header><h3>Consent & audit</h3><p>Consent status and traceable lifecycle events</p></header><dl className="fip-detail-fields">
+                <div><dt>Consent status</dt><dd>{consent ? <Status value={consent.status} /> : "—"}</dd></div>
+                <div><dt>Consent expires</dt><dd>{date(consent?.expiresAt)}</dd></div>
+            </dl>
+                {selected.consentId && <details className="fip-audit-accordion"><summary>Blockchain audit <span>{auditEvents.length}</span></summary>{auditEvents.length ? <div className="fip-audit-events">{auditEvents.map((event, index) => <article key={`${event.eventType}-${index}`}><div><strong>{event.eventType}</strong><Status value={event.status} /></div><p>{date(event.recordedAt, true)}</p><p title={event.transactionHash || "Transaction hash unavailable"}>Transaction: {shortHash(event.transactionHash)}</p><p className="fip-audit-verified">{event.verifiedOnChain === true ? "Verified" : "Not verified"}</p>{event.message && <p>{event.message}</p>}</article>)}</div> : <p className="fip-empty-state">No blockchain audit events are available yet.</p>}</details>}
+            </section>
         </div>
-    </aside>;
+        <p className="fip-permissions-note">This FIP portal reviews authorized requests and tracks fulfillment. Consent decisions remain with the AA user.</p>
+    </div>;
 }
 
 export default function FipDashboard() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const { requestId } = useParams();
     const session = getSession();
     const [requests, setRequests] = useState([]);
     const [selected, setSelected] = useState(null);
@@ -61,7 +71,9 @@ export default function FipDashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [query, setQuery] = useState("");
-    const [activeSection, setActiveSection] = useState("dashboard");
+    const [statusFilter, setStatusFilter] = useState("ALL");
+    const activeSection = location.pathname.startsWith("/fip/requests") ? "requests" : "dashboard";
+    const isDetailView = Boolean(requestId);
 
     const loadRequests = useCallback(async () => {
         setError("");
@@ -72,25 +84,30 @@ export default function FipDashboard() {
         finally { setLoading(false); }
     }, []);
 
-    useEffect(() => {
-        const timer = window.setTimeout(loadRequests, 0);
-        return () => window.clearTimeout(timer);
-    }, [loadRequests]);
+    useEffect(() => { const timer = window.setTimeout(loadRequests, 0); return () => window.clearTimeout(timer); }, [loadRequests]);
 
-    const visibleRequests = useMemo(() => requests.filter((request) =>
-        `${request.requestId} ${request.purpose} ${request.status}`.toLowerCase().includes(query.toLowerCase())), [requests, query]);
     const recentRequests = useMemo(() => [...requests]
         .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
         .slice(0, 4), [requests]);
+    const visibleRequests = useMemo(() => requests.filter((request) => {
+        const matchesQuery = `${request.requestId} ${request.purpose} ${request.consentId} ${request.status}`.toLowerCase().includes(query.toLowerCase());
+        return matchesQuery && (statusFilter === "ALL" || request.status === statusFilter);
+    }), [requests, query, statusFilter]);
     const counts = useMemo(() => ({
         incoming: requests.filter((r) => r.status === "CONSENT_APPROVED").length,
         active: requests.filter((r) => r.status === "DATA_REQUESTED").length,
         received: requests.filter((r) => r.status === "DATA_RECEIVED").length,
         exceptions: requests.filter((r) => r.status === "FULFILLMENT_FAILED").length,
     }), [requests]);
+    const stats = [
+        ["Approved · awaiting AA account selection", counts.incoming, FiClock, "awaiting"],
+        ["In fulfillment", counts.active, FiActivity, "working"],
+        ["Data received", counts.received, FiCheckCircle, "complete"],
+        ...(counts.exceptions > 0 ? [["Exceptions", counts.exceptions, FiAlertTriangle, "exception"]] : []),
+    ];
 
-    const openRequest = async (request) => {
-        setActiveSection("requests");
+    const openRequest = useCallback(async (request, keepLocation = false) => {
+        if (!keepLocation) navigate(`/fip/requests/${encodeURIComponent(request.requestId)}`);
         setSelected(request);
         setConsent(null);
         setAuditEvents([]);
@@ -99,51 +116,50 @@ export default function FipDashboard() {
             const current = await api("aa", `/aa/data-requests/${encodeURIComponent(request.requestId)}`);
             setSelected(current);
             if (current.consentId) {
-                const detail = await api("aa", `/aa/consents/${encodeURIComponent(current.consentId)}`);
-                setConsent(detail);
+                try { setConsent(await api("aa", `/aa/consents/${encodeURIComponent(current.consentId)}`)); }
+                catch { setConsent(null); }
                 try { setAuditEvents(await api("aa", `/aa/consents/${encodeURIComponent(current.consentId)}/blockchain-audit`)); }
                 catch { setAuditEvents([]); }
             }
         } catch (e) { setError(e.message); }
-    };
+    }, [navigate]);
 
-    const logout = () => { clearSession(); navigate("/login", { replace: true }); };
-    const stats = [
-        ["Approved · awaiting AA account selection", counts.incoming, FiClock, "awaiting"],
-        ["In fulfillment", counts.active, FiActivity, "working"],
-        ["Data received", counts.received, FiCheckCircle, "complete"],
-        ["Exceptions", counts.exceptions, FiAlertTriangle, "exception"],
+    useEffect(() => {
+        if (!requestId || loading) return;
+        const request = requests.find((item) => item.requestId === requestId);
+        if (!request || selected?.requestId === request.requestId) return;
+        const timer = window.setTimeout(() => openRequest(request, true), 0);
+        return () => window.clearTimeout(timer);
+    }, [loading, openRequest, requestId, requests, selected?.requestId]);
+
+    const navItems = [
+        { key: "dashboard", label: "Dashboard", iconName: "dashboard", href: "/fip/dashboard" },
+        { key: "requests", label: "Consent requests", iconName: "requests", href: "/fip/requests" },
     ];
+    const title = isDetailView ? "Request details" : activeSection === "dashboard" ? "Dashboard" : "Consent requests";
 
-    return (
-        <PortalShell role="FIP" active={activeSection} pageTitle={activeSection === "dashboard" ? "Dashboard" : "Consent requests"} showRefreshButton={false} navItems={[
-            { key: "dashboard", label: "Dashboard", iconName: "dashboard", onClick: () => setActiveSection("dashboard") },
-            { key: "requests", label: "Consent requests", iconName: "requests", onClick: () => setActiveSection("requests") },
-        ]}>
-            <main className="role-dashboard fip-dashboard mx-auto max-w-7xl px-5 py-8">
-                <div className="fip-page-heading">
-                    <div><p className="fip-eyebrow">{session?.institutionId || "FINANCIAL INFORMATION PROVIDER"} · OPERATIONS</p><h1>{activeSection === "dashboard" ? "Institution overview" : "Consent request queue"}</h1>
-                        <p>{activeSection === "dashboard" ? "A clear view of consent-authorized requests routed to your institution." : "Review consent terms and delivery status for each routed request."}</p></div>
-                    <button onClick={loadRequests} className="fip-refresh-button"><FiRefreshCw /> Refresh</button>
-                </div>
-                <div className="fip-stat-grid">{stats.map(([label, value, Icon, tone]) => <div className={`fip-stat-card ${tone}`} key={label}><span className="fip-stat-icon"><Icon /></span><div><span>{label}</span><strong>{loading ? "—" : value}</strong></div></div>)}</div>
-                {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+    return <PortalShell role="FIP" active={activeSection} pageTitle={title} showRefreshButton={false} compactNav navItems={navItems}>
+        <main className="role-dashboard fip-dashboard mx-auto max-w-7xl px-5 py-8">
+            <div className="fip-page-heading">
+                <div><p className="fip-eyebrow">{session?.institutionId || "FINANCIAL INFORMATION PROVIDER"} · OPERATIONS</p><h1>{isDetailView ? "Request details" : activeSection === "dashboard" ? "Institution overview" : "Consent request queue"}</h1>
+                    <p>{isDetailView ? "Review consent terms, fulfillment status, and audit events." : activeSection === "dashboard" ? "Monitor authorized requests routed to your institution." : "Review the requests and consent records routed to this institution."}</p></div>
+                <div className="fip-page-actions">{isDetailView && <button type="button" onClick={() => navigate("/fip/requests")} className="fip-refresh-button">← Request queue</button>}<button onClick={loadRequests} className="fip-refresh-button"><FiRefreshCw /> Refresh</button></div>
+            </div>
+            {activeSection === "dashboard" && <div className={`fip-stat-grid count-${stats.length}`}>{stats.map(([label, value, Icon, tone]) => <div className={`fip-stat-card ${tone}`} key={label}><span className="fip-stat-icon"><Icon /></span><div><span>{label}</span><strong>{loading ? "—" : value}</strong></div></div>)}</div>}
+            {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
-                {activeSection === "dashboard" ? <section className={`${panel} fip-recent-panel`}>
-                    <div className="fip-section-heading"><div><p className="fip-eyebrow">LIVE WORKFLOW</p><h2>Recent requests</h2><p>Latest activity routed to {session?.institutionId || "your institution"}.</p></div>
-                        <button type="button" onClick={() => setActiveSection("requests")} className="fip-link-button">View request queue <FiArrowRight /></button></div>
-                    {loading ? <p className="fip-empty-state">Loading requests…</p> : recentRequests.length === 0 ? <p className="fip-empty-state">No consent-authorized requests have reached your institution yet.</p> : <div className="fip-recent-list">{recentRequests.map((request) => <button key={request.requestId} type="button" onClick={() => openRequest(request)} className="fip-recent-row">
-                        <span className="fip-request-mark"><FiActivity /></span><span className="fip-recent-main"><strong>{request.requestId}</strong><small>{request.purpose || "Data request"} <i>·</i> {request.consentId || "Consent record pending"}</small></span><Status value={request.status} /><FiArrowRight className="fip-row-arrow" />
-                    </button>)}</div>}
-                    <div className="fip-note"><span>Consent decisions stay with the AA user.</span><span>FIP reviews authorized requests and delivery status.</span></div>
-                </section> : <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-                    <section className={`${panel} fip-queue-panel overflow-hidden`}><div className="fip-section-heading"><div><p className="fip-eyebrow">REVIEW & TRACE</p><h2>Request queue</h2><p>Requests routed to this FIP with a consent record.</p></div><input value={query} onChange={(e) => setQuery(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Search requests" aria-label="Search requests" /></div>
-                        {loading ? <p className="p-6 text-sm text-slate-500">Loading requests…</p> : visibleRequests.length === 0 ? <p className="p-6 text-sm text-slate-500">No matching consent requests.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Request</th><th className="px-5 py-3">Purpose</th><th className="px-5 py-3">Consent ID</th><th className="px-5 py-3">Requested</th><th className="px-5 py-3">Request status</th></tr></thead><tbody className="divide-y divide-slate-100">{visibleRequests.map((r) => <tr key={r.requestId} className={`fip-table-row cursor-pointer ${selected?.requestId === r.requestId ? "is-selected" : ""}`} onClick={() => openRequest(r)}><td className="px-5 py-4 font-semibold text-teal-800">{r.requestId}</td><td className="px-5 py-4">{r.purpose || "—"}</td><td className="px-5 py-4 text-slate-600">{r.consentId || "—"}</td><td className="px-5 py-4 text-slate-500">{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "—"}</td><td className="px-5 py-4"><Status value={r.status} /></td></tr>)}</tbody></table></div>}
-                    </section>
-                    <RequestDetails selected={selected} consent={consent} auditEvents={auditEvents} />
-                </div>}
-                <p className="mt-5 text-xs leading-5 text-slate-500">FIP request data is read from the aggregator for this signed-in institution. The AA user controls consent approval or revocation; this portal does not make consent decisions.</p>
-            </main>
-        </PortalShell>
-    );
+            {activeSection === "dashboard" ? <section className={`${panel} fip-recent-panel`}>
+                <div className="fip-section-heading"><div><p className="fip-eyebrow">LIVE WORKFLOW</p><h2>Recent requests</h2><p>Latest activity routed to {session?.institutionId || "your institution"}.</p></div>
+                    <button type="button" onClick={() => navigate("/fip/requests")} className="fip-link-button">View request queue <FiArrowRight /></button></div>
+                {loading ? <p className="fip-empty-state">Loading requests…</p> : recentRequests.length === 0 ? <div className="fip-dashboard-empty"><span><FiFileText /></span><h3>No requests yet</h3><p>Consent-authorized requests will appear here when routed to your institution.</p><button type="button" onClick={() => navigate("/fip/requests")} className="fip-link-button">Open consent request queue <FiArrowRight /></button></div> : <div className="fip-recent-list">{recentRequests.map((request) => <button key={request.requestId} type="button" onClick={() => openRequest(request)} className="fip-recent-row">
+                    <span className="fip-request-mark"><FiActivity /></span><span className="fip-recent-main"><strong>{request.requestId}</strong><small>{request.purpose || "Data request"} <i>·</i> {request.consentId || "Consent record pending"}</small></span><Status value={request.status} /><FiArrowRight className="fip-row-arrow" />
+                </button>)}</div>}
+                {recentRequests.length > 0 && <div className="fip-note"><span>Consent decisions stay with the AA user.</span><span>FIP reviews authorized requests and delivery status.</span></div>}
+            </section> : isDetailView ? <RequestDetails selected={selected?.requestId === requestId ? selected : null} consent={consent} auditEvents={auditEvents} onBack={() => navigate("/fip/requests")} /> : <section className={`${panel} fip-queue-panel overflow-hidden`}>
+                <div className="fip-section-heading"><div><p className="fip-eyebrow">REVIEW & TRACE</p><h2>Request queue</h2><p>Authorized requests routed to this FIP.</p></div><div className="fip-queue-tools"><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter requests by status"><option value="ALL">All statuses</option><option value="CONSENT_APPROVED">Approved</option><option value="DATA_REQUESTED">In fulfillment</option><option value="DATA_RECEIVED">Data delivered</option><option value="FULFILLMENT_FAILED">Delivery failed</option><option value="REJECTED">Rejected</option></select><input value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Search requests" aria-label="Search requests" /></div></div>
+                {loading ? <p className="fip-empty-state">Loading requests…</p> : visibleRequests.length === 0 ? <p className="fip-empty-state">{requests.length ? "No requests match these filters." : "No consent requests have reached this institution yet."}</p> : <div className="fip-table-wrap"><table className="fip-request-table text-left text-sm"><colgroup><col className="request-col" /><col className="purpose-col" /><col className="consent-col" /><col className="requested-col" /><col className="status-col" /><col className="action-col" /></colgroup><thead><tr><th>Request</th><th>Purpose</th><th>Consent ID</th><th>Requested</th><th>Request status</th><th>Details</th></tr></thead><tbody>{visibleRequests.map((request) => <tr key={request.requestId} className="fip-table-row"><td className="fip-request-id">{request.requestId}</td><td className="fip-purpose-cell">{request.purpose || "—"}</td><td className="fip-consent-cell">{request.consentId || "—"}</td><td className="fip-date-cell">{date(request.createdAt)}</td><td><Status value={request.status} /></td><td><button type="button" className="fip-row-detail-button" onClick={() => openRequest(request)}>View details <FiArrowRight /></button></td></tr>)}</tbody></table></div>}
+            </section>}
+            {activeSection === "dashboard" && <p className="fip-permissions-note">Request status is read from the aggregator for this signed-in institution. The AA user controls consent approval or revocation; this portal does not make consent decisions.</p>}
+        </main>
+    </PortalShell>;
 }

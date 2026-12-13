@@ -35,12 +35,12 @@ export default function FiuCreateRequest() {
         try {
             const requestId = `REQ-${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
             const created = await api("aa", "/aa/data-requests", { method: "POST", body: { requestId, customerPan: form.customerPan.trim().toUpperCase(), purpose: form.purpose.trim(), dataScopes: form.dataScopes, fromDate: form.fromDate, toDate: form.toDate, fipId: form.fipId } });
-            navigate(`/fiu/requests?requestId=${encodeURIComponent(created.requestId || requestId)}`);
+            navigate(`/fiu/requests/${encodeURIComponent(created.requestId || requestId)}`);
         } catch (e) { setError(e.message); }
         finally { setSaving(false); }
     };
 
-    return <PortalShell role="FIU" active="requests" pageTitle="Create request" showRefreshButton={false} navItems={[
+    return <PortalShell role="FIU" active="requests" pageTitle="Create request" showRefreshButton={false} compactNav navItems={[
         { key: "dashboard", label: "Dashboard", iconName: "dashboard", href: "/fiu/dashboard" },
         { key: "requests", label: "My requests", iconName: "requests", href: "/fiu/requests" },
     ]}>

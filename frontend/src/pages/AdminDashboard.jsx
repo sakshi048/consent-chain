@@ -245,13 +245,13 @@ export default function AdminDatabaseDashboard() {
     <PortalShell role="ADMIN" active={active} showRefreshButton={false} onNavSelect={(item) => setActive(item.key)} navItems={[
       { key: "overview", label: "Dashboard", iconName: "dashboard" },
       { key: "users", label: "Users & roles", iconName: "users" },
+      { key: "accounts", label: "Linked accounts", iconName: "accounts" },
+      { key: "consents", label: "Consents", iconName: "consents" },
       { key: "workflows", label: "Workflow exceptions", iconName: "operations" },
       { key: "partnerOperations", label: "Partner sync retries", iconName: "operations" },
       { key: "integrations", label: "Integration health", iconName: "integrations" },
       { key: "auditLogs", label: "Audit logs", iconName: "audit" },
       { key: "blockchainAudit", label: "Blockchain audit", iconName: "audit" },
-      { key: "accounts", label: "Linked accounts", iconName: "accounts" },
-      { key: "consents", label: "Consents", iconName: "consents" },
     ]}>
       <div className="admin-workspace">
         {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Could not load all admin data: {error}</div>}

@@ -25,9 +25,13 @@ function App() {
         <Route path="/admin/dashboard" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
 
         <Route path="/fip/dashboard" element={<RequireRole role="FIP"><FipDashboard /></RequireRole>} />
+        <Route path="/fip/requests" element={<RequireRole role="FIP"><FipDashboard /></RequireRole>} />
+        <Route path="/fip/requests/:requestId" element={<RequireRole role="FIP"><FipDashboard /></RequireRole>} />
 
         <Route path="/fiu/dashboard" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
         <Route path="/fiu/requests" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+        <Route path="/fiu/requests/:requestId" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+        <Route path="/fiu/requests/:requestId/data" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
         <Route path="/fiu/requests/new" element={<RequireRole role="FIU"><FiuCreateRequest /></RequireRole>} />
 
         <Route path="/aa/dashboard" element={<RequireRole role="USER"><AaDashboard /></RequireRole>} />
