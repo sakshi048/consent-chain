@@ -5,28 +5,34 @@ import Signup from "./components/Signup";
 import FipDashboard from "./pages/FipDashboard";
 import FiuDashboard from "./pages/FiuDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import AaDashboard from "./pages/AaDashboard";
+import BankAuthorizationCallback from "./pages/BankAuthorizationCallback";
+import RequireRole from "./components/RequireRole";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/admin" replace />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
 
         <Route path="/login" element={<Login />} />
 
         <Route path="/signup" element={<Signup />} />
 
-        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/admin" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
 
-        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        <Route path="/admin/dashboard" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
 
-        <Route path="/fip/dashboard" element={<FipDashboard />} />
+        <Route path="/fip/dashboard" element={<RequireRole role="FIP"><FipDashboard /></RequireRole>} />
 
-        <Route path="/fiu/dashboard" element={<FiuDashboard />} />
+        <Route path="/fiu/dashboard" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+
+        <Route path="/aa/dashboard" element={<RequireRole role="USER"><AaDashboard /></RequireRole>} />
+        <Route path="/aa/bank-callback" element={<RequireRole role="USER"><BankAuthorizationCallback /></RequireRole>} />
 
         <Route
           path="*"
-          element={<Navigate to="/admin" replace />}
+          element={<Navigate to="/login" replace />}
         />
       </Routes>
     </BrowserRouter>

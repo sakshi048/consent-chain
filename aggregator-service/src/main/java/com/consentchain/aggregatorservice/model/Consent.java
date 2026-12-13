@@ -26,6 +26,9 @@ public class Consent {
 
     private String fiuId;
 
+    @Column(name = "fip_id")
+    private String fipId;
+
     private String purpose;
 
     @ElementCollection
@@ -84,6 +87,9 @@ public class Consent {
     public void setFiuId(String fiuId) {
         this.fiuId = fiuId;
     }
+
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
 
     public String getPurpose() {
         return purpose;

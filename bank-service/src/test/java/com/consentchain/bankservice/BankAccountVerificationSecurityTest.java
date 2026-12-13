@@ -6,6 +6,7 @@ import com.consentchain.bankservice.model.Account;
 import com.consentchain.bankservice.model.Customer;
 import com.consentchain.bankservice.repository.*;
 import com.consentchain.bankservice.service.ServiceToServiceAuthService;
+import com.consentchain.bankservice.service.FipDataService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -34,7 +35,7 @@ class BankAccountVerificationSecurityTest {
         encoder = new BCryptPasswordEncoder();
         controller = new BankController(mock(ConsentArtefactRepository.class), accountRepository,
                 customerRepository, mock(TransactionRepository.class), mock(LoanHistoryRepository.class),
-                encoder, new ServiceToServiceAuthService("test-internal-secret"));
+                encoder, new ServiceToServiceAuthService("test-internal-secret"), mock(FipDataService.class));
         customer = new Customer();
         customer.setId(41L);
         customer.setName("Test Customer");

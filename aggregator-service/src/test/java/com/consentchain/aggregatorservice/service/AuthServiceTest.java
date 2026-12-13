@@ -3,6 +3,8 @@ package com.consentchain.aggregatorservice.service;
 import com.consentchain.aggregatorservice.dto.LoginRequest;
 import com.consentchain.aggregatorservice.dto.LoginResponse;
 import com.consentchain.aggregatorservice.dto.RegisterRequest;
+import com.consentchain.aggregatorservice.dto.UserProfileRequest;
+import com.consentchain.aggregatorservice.dto.UserProfileResponse;
 import com.consentchain.aggregatorservice.model.Role;
 import com.consentchain.aggregatorservice.model.User;
 import com.consentchain.aggregatorservice.repository.UserRepository;
@@ -94,6 +96,44 @@ class AuthServiceTest {
         assertNotEquals("legacy-test-password", user.getPassword());
         assertTrue(passwordEncoder.matches("legacy-test-password", user.getPassword()));
         verify(userRepository).save(user);
+    }
+
+    @Test
+    void profileUpdateChangesOnlyEditableFieldsAndReturnsSafeDto() throws Exception {
+        User user = userWithPassword(passwordEncoder.encode("profile-test-password"));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("updated@example.test")).thenReturn(Optional.empty());
+        when(userRepository.save(user)).thenReturn(user);
+
+        User updated = authService.updateProfile(7L,
+                new UserProfileRequest("Updated Demo", "UPDATED@example.test", "+1 555 0123"));
+
+        assertEquals("Updated Demo", updated.getName());
+        assertEquals("updated@example.test", updated.getEmail());
+        assertEquals("+1 555 0123", updated.getMobile());
+        assertEquals("demo-user", updated.getUsername());
+        assertTrue(passwordEncoder.matches("profile-test-password", updated.getPassword()));
+
+        String json = objectMapper.writeValueAsString(UserProfileResponse.from(updated));
+        assertTrue(json.contains("updated@example.test"));
+        assertFalse(json.contains("password"));
+        assertFalse(json.contains("panNumber"));
+        verify(auditService).log(user, com.consentchain.aggregatorservice.model.AuditAction.USER_PROFILE_UPDATED,
+                "AA user profile updated");
+    }
+
+    @Test
+    void profileUpdateRejectsEmailAlreadyOwnedByAnotherUser() {
+        User user = userWithPassword(passwordEncoder.encode("profile-test-password"));
+        User other = userWithPassword("other-password");
+        ReflectionTestUtils.setField(other, "id", 8L);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("taken@example.test")).thenReturn(Optional.of(other));
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> authService.updateProfile(7L,
+                        new UserProfileRequest("Demo User", "taken@example.test", "12345678")));
+        verify(userRepository, never()).save(any(User.class));
     }
 
     private RegisterRequest registerRequest() {

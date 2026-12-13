@@ -9,6 +9,7 @@ public class DataRequestResponse {
     private String requestId;
 
     private String customerPan;
+    private String fipId;
 
     private String purpose;
 
@@ -47,6 +48,8 @@ public class DataRequestResponse {
 
         this.customerPan = customerPan;
     }
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
 
 
     public String getPurpose() {

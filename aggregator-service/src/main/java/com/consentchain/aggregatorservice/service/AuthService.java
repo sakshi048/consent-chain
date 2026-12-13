@@ -2,13 +2,16 @@ package com.consentchain.aggregatorservice.service;
 import com.consentchain.aggregatorservice.dto.LoginRequest;
 import com.consentchain.aggregatorservice.dto.LoginResponse;
 import com.consentchain.aggregatorservice.dto.RegisterRequest;
+import com.consentchain.aggregatorservice.dto.UserProfileRequest;
 import com.consentchain.aggregatorservice.model.AuditAction;
 import com.consentchain.aggregatorservice.model.Role;
 import com.consentchain.aggregatorservice.model.User;
 import com.consentchain.aggregatorservice.repository.UserRepository;
 import com.consentchain.aggregatorservice.security.AccessTokenService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
@@ -112,6 +115,38 @@ public class AuthService {
                 user.getRole().name(),
                 accessTokenService.issue(user.getId(), user.getUsername(), user.getRole().name(), null)
         );
+    }
+
+    public User getProfile(Long authenticatedUserId) {
+        return userRepository.findById(authenticatedUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User profile not found"));
+    }
+
+    public User updateProfile(Long authenticatedUserId, UserProfileRequest request) {
+        User user = getProfile(authenticatedUserId);
+        String name = request.name() == null ? "" : request.name().trim();
+        String email = request.email() == null ? "" : request.email().trim().toLowerCase();
+        String mobile = request.mobile() == null ? "" : request.mobile().trim();
+
+        if (name.isBlank() || name.length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required and must be at most 120 characters");
+        }
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email address");
+        }
+        if (!mobile.matches("^[0-9+() -]{8,20}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid mobile number");
+        }
+        userRepository.findByEmail(email).filter(existing -> !existing.getId().equals(user.getId())).ifPresent(existing -> {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email address is already in use");
+        });
+
+        user.setName(name);
+        user.setEmail(email);
+        user.setMobile(mobile);
+        User saved = userRepository.save(user);
+        auditService.log(saved, AuditAction.USER_PROFILE_UPDATED, "AA user profile updated");
+        return saved;
     }
 
     private boolean passwordMatchesAndUpgradeLegacy(User user, String rawPassword) {

@@ -10,6 +10,7 @@ public class ConsentRequest {
     private Long userId;
 
     private String fiuId;
+    private String fipId;
 
     private String purpose;
 
@@ -45,6 +46,9 @@ public class ConsentRequest {
     public void setFiuId(String fiuId) {
         this.fiuId = fiuId;
     }
+
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
 
 
     public String getPurpose() {

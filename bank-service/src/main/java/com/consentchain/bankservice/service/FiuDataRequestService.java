@@ -43,12 +43,26 @@ public class FiuDataRequestService {
         DataRequest dataRequest =
                 new DataRequest();
 
-        String requestId =
-                "REQ-" +
+        String requestId = request.getRequestId();
+        if (requestId == null || requestId.isBlank()) {
+            requestId = "REQ-" +
                         UUID.randomUUID()
                                 .toString()
                                 .substring(0, 8)
                                 .toUpperCase();
+        }
+        var existing = dataRequestRepository.findByRequestId(requestId);
+        if (existing.isPresent()) {
+            DataRequest saved = existing.get();
+            boolean same = saved.getCustomerPan().equalsIgnoreCase(request.getCustomerPan())
+                    && java.util.Objects.equals(saved.getFipId(), request.getFipId())
+                    && saved.getPurpose().equals(request.getPurpose())
+                    && saved.getDataScope().equalsIgnoreCase(request.getDataScope())
+                    && java.util.Objects.equals(saved.getFromDate(), request.getFromDate())
+                    && java.util.Objects.equals(saved.getToDate(), request.getToDate());
+            if (same) return convertToResponse(saved);
+            throw new RuntimeException("Request ID already exists with different request data");
+        }
 
 
         dataRequest.setRequestId(
@@ -56,6 +70,7 @@ public class FiuDataRequestService {
 
         dataRequest.setCustomerPan(
                 request.getCustomerPan());
+        dataRequest.setFipId(request.getFipId());
 
         dataRequest.setPurpose(
                 request.getPurpose());
@@ -107,6 +122,17 @@ public class FiuDataRequestService {
                         .orElseThrow(() ->
                                 new RuntimeException(
                                         "Data request not found"));
+
+        if (dataRequest.getStatus() == RequestStatus.DATA_RECEIVED) {
+            String incoming;
+            try { incoming = objectMapper.writeValueAsString(request.getData()); }
+            catch (JsonProcessingException e) { throw new RuntimeException("Unable to convert response data to JSON", e); }
+            if ("DATA_RECEIVED".equalsIgnoreCase(request.getStatus())
+                    && java.util.Objects.equals(dataRequest.getResponseData(), incoming)) {
+                return convertToResponse(dataRequest);
+            }
+            throw new RuntimeException("Delivered request is immutable; duplicate or conflicting result rejected");
+        }
 
 
         // -----------------------------------------------------
@@ -229,6 +255,7 @@ public class FiuDataRequestService {
 
         response.setCustomerPan(
                 dataRequest.getCustomerPan());
+        response.setFipId(dataRequest.getFipId());
 
         response.setPurpose(
                 dataRequest.getPurpose());

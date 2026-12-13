@@ -7,8 +7,11 @@ import java.time.LocalDate;
 
 public class DataRequestCreateRequest {
 
+    private String requestId;
+
     @NotBlank
     private String customerPan;
+    private String fipId;
 
     @NotBlank
     private String purpose;
@@ -25,6 +28,11 @@ public class DataRequestCreateRequest {
     public String getCustomerPan() {
         return customerPan;
     }
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public void setCustomerPan(String customerPan) {
         this.customerPan = customerPan;

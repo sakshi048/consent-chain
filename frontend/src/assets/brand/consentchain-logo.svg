@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 58" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">ConsentChain</title>
+  <desc id="desc">Financial data consent platform</desc>
+  <g transform="translate(0 4)">
+    <path d="M36 10C32 6.7 27.6 5 22.4 5 12.2 5 5 12.7 5 24s7.2 19 17.4 19c5.2 0 9.6-1.7 13.6-5" stroke="#30343B" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M36 10c4-3.3 8.4-5 13.6-5C59.8 5 67 12.7 67 24s-7.2 19-17.4 19c-5.2 0-9.6-1.7-13.6-5" stroke="#A66B48" stroke-width="6.5" stroke-linecap="round"/>
+  </g>
+  <text x="76" y="30" fill="#30343B" font-family="Manrope, Inter, sans-serif" font-size="25" font-weight="800" letter-spacing="-1.15">Consent</text>
+  <text x="174" y="30" fill="#A66B48" font-family="Manrope, Inter, sans-serif" font-size="25" font-weight="800" letter-spacing="-1.15">Chain</text>
+  <text x="77" y="48" fill="#77716c" font-family="Inter, sans-serif" font-size="8.3" font-weight="600" letter-spacing="2.15">FINANCIAL DATA CONSENT PLATFORM</text>
+</svg>

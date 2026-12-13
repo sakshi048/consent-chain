@@ -1,6 +1,5 @@
 package com.consentchain.aggregatorservice.service;
 
-import com.consentchain.aggregatorservice.dto.LinkBankRequest;
 import com.consentchain.aggregatorservice.dto.LoginRequest;
 import com.consentchain.aggregatorservice.dto.RegisterRequest;
 import com.consentchain.aggregatorservice.model.Consent;
@@ -56,14 +55,11 @@ class SensitiveEntitySerializationTest {
         register.setPassword("input-only-registration-password");
         LoginRequest login = new LoginRequest();
         login.setPassword("input-only-login-password");
-        LinkBankRequest link = new LinkBankRequest();
-        link.setPassword("input-only-bank-password");
 
         assertEquals("kept-for-input", objectMapper.readValue(
                 "{\"password\":\"kept-for-input\"}", LoginRequest.class).getPassword());
         assertNoCredentialFields(objectMapper.writeValueAsString(register));
         assertNoCredentialFields(objectMapper.writeValueAsString(login));
-        assertNoCredentialFields(objectMapper.writeValueAsString(link));
     }
 
     private User user() {

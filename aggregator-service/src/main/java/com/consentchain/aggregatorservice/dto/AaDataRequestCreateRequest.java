@@ -12,6 +12,7 @@ public class AaDataRequestCreateRequest {
     private String customerPan;
 
     private String fiuId;
+    private String fipId;
 
     private String purpose;
 
@@ -52,6 +53,9 @@ public class AaDataRequestCreateRequest {
     public void setFiuId(String fiuId) {
         this.fiuId = fiuId;
     }
+
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
 
     public String getPurpose() {
         return purpose;

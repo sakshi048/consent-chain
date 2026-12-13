@@ -26,6 +26,9 @@ public class DataRequest {
     )
     private String customerPan;
 
+    @Column(name = "fip_id")
+    private String fipId;
+
     @Column(nullable = false)
     private String purpose;
 
@@ -98,6 +101,9 @@ public class DataRequest {
 
         this.customerPan = customerPan;
     }
+
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
 
 
     public String getPurpose() {

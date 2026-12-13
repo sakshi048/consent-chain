@@ -10,20 +10,39 @@ import com.consentchain.aggregatorservice.security.AuthenticatedPrincipal;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.annotation.Transactional;
+import com.consentchain.aggregatorservice.model.PartnerOperationType;
 
 @Service
 public class AaDataRequestService {
+    private static final java.util.List<DataRequestStatus> FIP_VISIBLE_STATUSES = java.util.List.of(
+            DataRequestStatus.CONSENT_APPROVED,
+            DataRequestStatus.DATA_REQUESTED,
+            DataRequestStatus.DATA_RECEIVED,
+            DataRequestStatus.FULFILLMENT_FAILED);
 
     private final AaDataRequestRepository dataRequestRepository;
 
     private final UserRepository userRepository;
 
     private final ConsentService consentService;
+    private final FiuClientService fiuClientService;
+    private final PartnerSyncService partnerSyncService;
+
+    @Value("${institutions.verified-fiu-ids:BAJAJ}")
+    private String verifiedFiuIds;
+    @Value("${institutions.verified-fip-ids:HDFC,ICICI}")
+    private String verifiedFipIds;
+    @Value("${institutions.default-fip-id:HDFC}")
+    private String defaultFipId;
 
     public AaDataRequestService(
             AaDataRequestRepository dataRequestRepository,
             UserRepository userRepository,
-            ConsentService consentService) {
+            ConsentService consentService,
+            FiuClientService fiuClientService,
+            PartnerSyncService partnerSyncService) {
 
         this.dataRequestRepository =
                 dataRequestRepository;
@@ -33,12 +52,15 @@ public class AaDataRequestService {
 
         this.consentService =
                 consentService;
+        this.fiuClientService = fiuClientService;
+        this.partnerSyncService = partnerSyncService;
     }
 
     // =========================================================
     // CREATE DATA REQUEST
     // =========================================================
 
+    @Transactional
     public AaDataRequest createDataRequest(
             AaDataRequestCreateRequest request,
             AuthenticatedPrincipal principal) {
@@ -57,6 +79,7 @@ public class AaDataRequestService {
 
         Long ownerUserId;
         String fiuId;
+        String fipId;
         if (principal.hasRole("FIU")) {
             if (principal.institutionId() == null || principal.institutionId().isBlank()) {
                 throw new RuntimeException("Authenticated FIU institution is missing");
@@ -65,6 +88,14 @@ public class AaDataRequestService {
                     .orElseThrow(() -> new RuntimeException("No AA user matches the requested customer PAN"))
                     .getId();
             fiuId = principal.institutionId();
+            if (!isAllowed(verifiedFiuIds, fiuId)) {
+                throw new RuntimeException("FIU institution is not verified for this demo environment");
+            }
+            fipId = request.getFipId() == null || request.getFipId().isBlank()
+                    ? defaultFipId : request.getFipId().trim();
+            if (!isAllowed(verifiedFipIds, fipId)) {
+                throw new RuntimeException("Selected FIP is not verified for this demo environment");
+            }
         } else if (principal.hasRole("USER")) {
             var owner = userRepository.findById(principal.userId())
                     .orElseThrow(() -> new RuntimeException("AA user not found"));
@@ -73,6 +104,7 @@ public class AaDataRequestService {
             }
             ownerUserId = owner.getId();
             fiuId = request.getFiuId();
+            fipId = request.getFipId() == null || request.getFipId().isBlank() ? defaultFipId : request.getFipId().trim();
         } else {
             throw new RuntimeException("Only an AA user or FIU can create a data request");
         }
@@ -111,12 +143,21 @@ public class AaDataRequestService {
                     "To date cannot be before from date");
         }
 
-        if (dataRequestRepository
-                .existsByRequestId(
-                        request.getRequestId())) {
+        if (fipId == null || !isAllowed(verifiedFipIds, fipId)) {
+            throw new RuntimeException("Selected FIP is not verified for this demo environment");
+        }
 
-            throw new RuntimeException(
-                    "Data request already exists");
+        var existing = dataRequestRepository.findByRequestId(request.getRequestId());
+        if (existing.isPresent()) {
+            AaDataRequest saved = existing.get();
+            boolean same = saved.getUserId().equals(ownerUserId) && saved.getFiuId().equals(fiuId)
+                    && saved.getFipId() != null && saved.getFipId().equals(fipId)
+                    && saved.getPurpose().equals(request.getPurpose())
+                    && saved.getDataScopes().equalsIgnoreCase(String.join(",", request.getDataScopes()))
+                    && java.util.Objects.equals(saved.getFromDate(), request.getFromDate())
+                    && java.util.Objects.equals(saved.getToDate(), request.getToDate());
+            if (same) return saved;
+            throw new RuntimeException("Data request ID already exists with different request data");
         }
 
         // Create consent using existing service
@@ -128,7 +169,8 @@ public class AaDataRequestService {
                         request.getPurpose(),
                         request.getDataScopes(),
                         request.getFromDate(),
-                        request.getToDate()
+                        request.getToDate(),
+                        fipId
                 );
 
         AaDataRequest dataRequest =
@@ -142,6 +184,7 @@ public class AaDataRequestService {
 
         dataRequest.setFiuId(
                 fiuId);
+        dataRequest.setFipId(fipId);
 
         dataRequest.setPurpose(
                 request.getPurpose());
@@ -168,9 +211,13 @@ public class AaDataRequestService {
         dataRequest.setCreatedAt(
                 LocalDateTime.now());
 
-        return dataRequestRepository.save(
+        AaDataRequest saved = dataRequestRepository.save(
                 dataRequest
         );
+        if (principal.hasRole("FIU")) {
+            partnerSyncService.enqueue(PartnerOperationType.FIU_REQUEST_CREATE, saved.getRequestId(), fiuId);
+        }
+        return saved;
     }
 
     // =========================================================
@@ -187,7 +234,50 @@ public class AaDataRequestService {
                                 "Data request not found"));
     }
 
+    public java.util.List<AaDataRequest> getRequestsForFiu(String fiuId) {
+        if (fiuId == null || fiuId.isBlank()) {
+            throw new RuntimeException("Authenticated FIU institution is missing");
+        }
+        return dataRequestRepository.findByFiuIdOrderByCreatedAtDesc(fiuId);
+    }
+
+    public java.util.List<AaDataRequest> getRequestsForFip(String fipId) {
+        if (!isAllowed(verifiedFipIds, fipId)) throw new RuntimeException("FIP institution is not verified");
+        java.util.List<AaDataRequest> assigned = dataRequestRepository
+                .findByFipIdAndStatusInOrderByCreatedAtDesc(fipId, FIP_VISIBLE_STATUSES);
+        if (fipId.equals(defaultFipId)) {
+            java.util.List<AaDataRequest> legacy = dataRequestRepository
+                    .findByFipIdIsNullAndStatusInOrderByCreatedAtDesc(FIP_VISIBLE_STATUSES);
+            java.util.ArrayList<AaDataRequest> combined = new java.util.ArrayList<>(assigned);
+            combined.addAll(legacy);
+            return combined;
+        }
+        return assigned;
+    }
+
+    public java.util.List<AaDataRequest> getAllRequestsForAdmin() {
+        return dataRequestRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    public java.util.Map<String, Object> getFiuResult(AaDataRequest request) {
+        return fiuClientService.getDataRequestResult(request.getRequestId(), request.getFiuId());
+    }
+
     private String normalizePan(String pan) {
         return pan == null || pan.isBlank() ? null : pan.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    public java.util.List<String> getVerifiedFips() {
+        return java.util.Arrays.stream(verifiedFipIds.split(",")).map(String::trim).filter(value -> !value.isBlank()).toList();
+    }
+
+    public java.util.List<String> getVerifiedFius() {
+        return java.util.Arrays.stream(verifiedFiuIds.split(",")).map(String::trim).filter(value -> !value.isBlank()).toList();
+    }
+
+    private boolean isAllowed(String configured, String value) {
+        if (value == null) return false;
+        return java.util.Arrays.stream(configured.split(",")).map(String::trim)
+                .anyMatch(allowed -> allowed.equalsIgnoreCase(value.trim()));
     }
 }

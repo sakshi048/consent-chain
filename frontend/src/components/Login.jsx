@@ -1,210 +1,106 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-    FaUniversity,
-    FaEye,
-    FaEyeSlash,
-    FaInfoCircle,
-    FaLock,
-    FaUser,
-    FaShieldAlt,
-} from "react-icons/fa";
-import { loginStyles } from "../assets/dummyStyles.js";
+import { Link, useNavigate } from "react-router-dom";
+import { FiCheck, FiEye, FiEyeOff, FiLock, FiUser } from "react-icons/fi";
+import { api } from "../api";
+import { setSession, homeFor } from "../session";
+import architecture from "../assets/illustrations/bank-architecture.png";
+import ConsentChainLogo from "./ConsentChainLogo";
+import "./AuthPages.css";
 
 const Login = () => {
     const navigate = useNavigate();
     const [showPassword, setShowPassword] = useState(false);
+    const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).get("mode") === "user" ? "user" : "institution");
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [formData, setFormData] = useState({ institutionId: "", username: "", password: "" });
 
-    const [formData, setFormData] = useState({
-        institutionId: "",
-        password: "",
-    });
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value,
-        }));
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+        setFormData((previous) => ({ ...previous, [name]: value }));
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-
-        console.log("Login Data:", formData);
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        setError("");
+        setLoading(true);
+        try {
+            const data = mode === "admin"
+                ? await api("aa", "/aa/auth/login", { method: "POST", body: { username: formData.institutionId.trim(), password: formData.password } })
+                : mode === "user"
+                    ? await api("aa", "/aa/auth/login", { method: "POST", body: { username: formData.username.trim(), password: formData.password } })
+                    : await api("bank", "/auth/login", { method: "POST", body: { institutionId: formData.institutionId.trim(), username: formData.username.trim(), password: formData.password } });
+            if (mode === "admin" && data.role !== "ADMIN") throw new Error("This account is not an administrator.");
+            if (mode === "user" && data.role !== "USER") throw new Error("This account is not an AA user account.");
+            setSession({ accessToken: data.accessToken, role: data.role, userId: data.userId, username: data.username, name: data.name, institutionId: data.institutionId || null });
+            navigate(homeFor(data.role), { replace: true });
+        } catch (requestError) {
+            setError(requestError.message);
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
-        <div className={loginStyles.container}>
-
-            <div className={loginStyles.card}>
-
-                {/* Header */}
-                <div className={loginStyles.header}>
-
-                    <div className={loginStyles.logoContainer}>
-                        <FaUniversity className={loginStyles.logoIcon} />
-                    </div>
-
-                    <h1 className={loginStyles.title}>
-                        Login
-                    </h1>
-
-                    <p className={loginStyles.subtitle}>
-                        FIP Portal
-                    </p>
-
-                    <p className="text-xs md:text-[13px] text-white/80 mt-1">
-                        Financial Information Provider Portal
-                    </p>
-
-                </div>
-
-                {/* Form */}
-                <div className={loginStyles.formContainer}>
-
-                    <form
-                        onSubmit={handleSubmit}
-                        className={loginStyles.form}
-                    >
-
-                        {/* Institution ID */}
-                        <div className={loginStyles.formGroup}>
-
-                            <label
-                                htmlFor="institutionId"
-                                className={loginStyles.label}
-                            >
-                                Institution ID / Username
-                            </label>
-
-                            <div className={loginStyles.inputWrapper}>
-
-                                <FaUser className={loginStyles.inputIcon} />
-
-                                <input
-                                    type="text"
-                                    id="institutionId"
-                                    name="institutionId"
-                                    value={formData.institutionId}
-                                    onChange={handleChange}
-                                    placeholder="Enter Institution ID"
-                                    className={loginStyles.input}
-                                    autoComplete="username"
-                                />
-
-                            </div>
-
+        <main className="auth-screen auth-login">
+            <section className="auth-login-card" aria-label="ConsentChain sign in">
+                <aside className="auth-login-brand" style={{ "--auth-architecture": `url(${architecture})` }}>
+                    <div className="auth-login-brand-content">
+                        <ConsentChainLogo dark />
+                        <div className="auth-login-message">
+                            <p className="auth-login-eyebrow">FINANCIAL DATA CONSENT PLATFORM</p>
+                            <h1>Secure, Compliant<br />and User-Controlled<br />Data Sharing</h1>
+                            <span className="auth-brand-rule" />
+                            <ul>
+                                <li><FiCheck /> Give explicit consent</li>
+                                <li><FiCheck /> Share data securely</li>
+                                <li><FiCheck /> Track and manage anytime</li>
+                            </ul>
                         </div>
+                    </div>
+                </aside>
 
-                        {/* Password */}
-                        <div className={loginStyles.formGroup}>
+                <section className="auth-login-form-side">
+                    <div className="auth-login-form-wrap">
+                        <div className="auth-page-tabs" role="tablist" aria-label="Authentication page">
+                            <button type="button" role="tab" aria-selected="true">Login</button>
+                            {mode !== "admin" && <Link role="tab" aria-selected="false" to="/signup">Sign Up</Link>}
+                        </div>
+                        <h2 className="auth-form-title">Sign in</h2>
 
-                            <label
-                                htmlFor="password"
-                                className={loginStyles.label}
-                            >
-                                Password
-                            </label>
-
-                            <div className={loginStyles.inputWrapper}>
-
-                                <FaLock className={loginStyles.inputIcon} />
-
-                                <input
-                                    type={showPassword ? "text" : "password"}
-                                    id="password"
-                                    name="password"
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    placeholder="Enter Password"
-                                    className={loginStyles.input}
-                                    autoComplete="current-password"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowPassword(!showPassword)
-                                    }
-                                    className={loginStyles.passwordToggle}
-                                    aria-label={
-                                        showPassword
-                                            ? "Hide password"
-                                            : "Show password"
-                                    }
-                                >
-                                    {showPassword ? (
-                                        <FaEyeSlash className={loginStyles.passwordIcon} />
-                                    ) : (
-                                        <FaEye className={loginStyles.passwordIcon} />
-                                    )}
+                        <div className="auth-role-tabs" role="tablist" aria-label="Choose account type">
+                            {[["institution", "FIP / FIU"], ["user", "AA User"], ["admin", "Admin"]].map(([key, label]) => (
+                                <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => { setMode(key); setError(""); }}>
+                                    {label}
                                 </button>
-
-                            </div>
-
+                            ))}
                         </div>
 
-                        {/* Login */}
-                        <button
-                            type="submit"
-                            className={loginStyles.loginButton}
-                        >
-                            Login
-                        </button>
+                        <form className="auth-login-form" onSubmit={handleSubmit}>
+                            {mode !== "user" && <label className="auth-field" htmlFor="institutionId">
+                                <span>{mode === "admin" ? "Admin username" : "Institution ID"}</span>
+                                <div className="auth-input-wrap"><FiUser aria-hidden="true" /><input type="text" id="institutionId" name="institutionId" value={formData.institutionId} onChange={handleChange} placeholder={mode === "admin" ? "Enter admin username" : "Enter institution ID"} autoComplete={mode === "admin" ? "username" : "organization"} required /></div>
+                            </label>}
 
-                    </form>
+                            {mode !== "admin" && <label className="auth-field" htmlFor="username">
+                                <span>Username</span>
+                                <div className="auth-input-wrap"><FiUser aria-hidden="true" /><input type="text" id="username" name="username" value={formData.username} onChange={handleChange} placeholder={mode === "user" ? "Enter your AA username" : "Enter institution username"} autoComplete="username" required /></div>
+                            </label>}
 
-                    {/* Forgot Password */}
-                    <button
-                        type="button"
-                        className={loginStyles.forgotPassword}
-                    >
-                        Forgot Password?
-                    </button>
+                            <label className="auth-field" htmlFor="password">
+                                <span>Password</span>
+                                <div className="auth-input-wrap"><FiLock aria-hidden="true" /><input type={showPassword ? "text" : "password"} id="password" name="password" value={formData.password} onChange={handleChange} placeholder="Enter your password" autoComplete="current-password" required /><button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <FiEyeOff /> : <FiEye />}</button></div>
+                            </label>
 
-                    {/* Information */}
-                    <div className={loginStyles.infoBox}>
+                            {error && <p role="alert" className="auth-error">{error}</p>}
+                            <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Login"}</button>
+                        </form>
 
-                        <div className={loginStyles.infoIconContainer}>
-                            <FaInfoCircle className={loginStyles.infoIcon} />
-                        </div>
-
-                        <div className={loginStyles.infoContent}>
-
-                            <p className={loginStyles.infoText}>
-                                This is the FIP portal login.
-                            </p>
-
-                            <p className={loginStyles.infoTextSecondary}>
-                                This is{" "}
-                                <span className={loginStyles.infoStrong}>
-                                    NOT
-                                </span>{" "}
-                                customer internet banking login.
-                            </p>
-
-                        </div>
-
+                        {mode !== "admin" && <p className="auth-signup-prompt">New here? <Link to="/signup">Create an account</Link></p>}
                     </div>
-
-                    <div className="mt-4 pt-3 border-t border-gray-100 text-center">
-                        <button
-                            type="button"
-                            onClick={() => navigate("/admin")}
-                            className="inline-flex items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900 hover:underline transition-colors"
-                        >
-                            <FaShieldAlt className="text-blue-600" />
-                            <span>Go to ConsentChain Admin Dashboard</span>
-                        </button>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
+                </section>
+            </section>
+        </main>
     );
 };
 

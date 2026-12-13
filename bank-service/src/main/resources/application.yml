@@ -17,3 +17,5 @@ server:
 
 bank:
   aa-api-key: ${BANK_AA_API_KEY}
+  authorization:
+    allowed-redirect-uri: ${BANK_AUTH_REDIRECT_URI:http://localhost:5174/aa/bank-callback}

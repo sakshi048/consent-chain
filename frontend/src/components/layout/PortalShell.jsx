@@ -1,0 +1,76 @@
+import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import {
+  FiActivity, FiBriefcase, FiChevronDown, FiFileText, FiGrid,
+  FiLayers, FiLink2, FiLogOut, FiRefreshCw, FiShield, FiUser, FiUsers,
+  FiMenu, FiX,
+} from "react-icons/fi";
+import { clearSession, getSession } from "../../session";
+import ConsentChainLogo from "../ConsentChainLogo";
+import "./portal.css";
+
+const iconMap = {
+  dashboard: FiGrid,
+  consents: FiLayers,
+  accounts: FiLink2,
+  audit: FiShield,
+  requests: FiFileText,
+  integrations: FiActivity,
+  users: FiUsers,
+  profile: FiUser,
+  operations: FiBriefcase,
+};
+
+const roleNames = { USER: "Account Aggregator", FIU: "Financial Information User", FIP: "Financial Information Provider", ADMIN: "Platform administration" };
+
+export default function PortalShell({ role, active = "dashboard", navItems, onNavSelect, children, showSecureBadge = true, showSidebarNote = true, showRefreshButton = true }) {
+  const navigate = useNavigate();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const session = getSession();
+  const initials = (session?.name || session?.username || role || "C").slice(0, 1).toUpperCase();
+
+  const signOut = () => {
+    clearSession();
+    navigate("/login", { replace: true });
+  };
+
+  return (
+    <div className={`portal-shell ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
+      {mobileNavOpen && <button className="portal-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
+      <aside className="portal-sidebar">
+        <Link className="portal-brand" to={role === "USER" ? "/aa/dashboard" : role === "ADMIN" ? "/admin" : `/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home">
+          <ConsentChainLogo dark size="sidebar" />
+        </Link>
+        <div className="portal-workspace-label">WORKSPACE</div>
+        <nav className="portal-nav" aria-label={`${roleNames[role]} navigation`}>
+          {navItems.map((item) => {
+            const Icon = item.icon || iconMap[item.iconName] || FiGrid;
+            const isActive = active === item.key;
+            const content = <><Icon aria-hidden="true" /><span>{item.label}</span>{item.count > 0 && <em>{item.count}</em>}</>;
+            return item.onClick || onNavSelect ? (
+              <button key={item.key} className={`portal-nav-item ${isActive ? "is-active" : ""}`} title={item.label} onClick={() => { (item.onClick || onNavSelect)(item); setMobileNavOpen(false); }}>{content}</button>
+            ) : (
+              <a key={item.key} className={`portal-nav-item ${isActive ? "is-active" : ""}`} title={item.label} href={item.href || "#"} onClick={() => setMobileNavOpen(false)}>{content}</a>
+            );
+          })}
+        </nav>
+        <div className="portal-sidebar-bottom">
+          {showSidebarNote && <div className="portal-security-note"><FiShield /><span>Consent stays explicit.<br />Every share is traceable.</span></div>}
+          <button className="portal-nav-item portal-signout" onClick={signOut}><FiLogOut /><span>Sign out</span></button>
+          <div className="portal-version">CONSENTCHAIN · LOCAL WORKSPACE</div>
+        </div>
+      </aside>
+      <section className="portal-workspace">
+        <header className="portal-topbar">
+          <div className="portal-topbar-leading"><button className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button><div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{roleNames[role] || role}</strong></div></div>
+          <div className="portal-topbar-actions">
+            {showSecureBadge && <span className="portal-demo-badge"><i /> Secure workspace</span>}
+            {showRefreshButton && <button className="portal-icon-button" type="button" aria-label="Refresh current page" onClick={() => window.location.reload()}><FiRefreshCw /></button>}
+            <div className="portal-user-menu"><span className="portal-avatar">{initials}</span><span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || role}</small></span><FiChevronDown /></div>
+          </div>
+        </header>
+        <div className="portal-page-content">{children}</div>
+      </section>
+    </div>
+  );
+}

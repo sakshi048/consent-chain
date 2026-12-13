@@ -1,6 +1,5 @@
 package com.consentchain.aggregatorservice.controller;
 
-import com.consentchain.aggregatorservice.dto.LinkBankRequest;
 import com.consentchain.aggregatorservice.dto.LinkedBankAccountResponse;
 import com.consentchain.aggregatorservice.service.AccountService;
 import com.consentchain.aggregatorservice.security.AuthenticatedPrincipal;
@@ -9,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/aa/accounts")
@@ -24,15 +24,28 @@ public class AccountController {
 
     @PostMapping("/link")
     public ResponseEntity<?> linkBank(
-            @RequestBody LinkBankRequest request,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
+        return ResponseEntity.status(410).body(Map.of("success", false,
+                "message", "Password-based linking is disabled. Use /aa/accounts/authorization/start."));
+    }
 
+    @PostMapping("/authorization/start")
+    public ResponseEntity<?> startAuthorization(
+            @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
         authorizationService.requireRole(principal, "USER");
-        request.setUserId(principal.userId());
+        return ResponseEntity.ok(Map.of("authorizationUrl", accountService.startHostedAuthorization(principal.userId())));
+    }
 
-        return ResponseEntity.ok(
-                accountService.linkBank(request)
-        );
+    @PostMapping("/authorization/exchange")
+    public ResponseEntity<?> exchangeAuthorization(
+            @RequestBody Map<String, String> request,
+            @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
+        authorizationService.requireRole(principal, "USER");
+        if (request.get("code") == null || request.get("state") == null) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Bank authorization code and state are required"));
+        }
+        return ResponseEntity.ok(accountService.exchangeHostedAuthorization(
+                principal.userId(), request.get("code"), request.get("state")));
     }
 
     @GetMapping("/{userId}")
