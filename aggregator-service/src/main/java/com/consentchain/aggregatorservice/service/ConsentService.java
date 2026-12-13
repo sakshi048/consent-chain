@@ -6,11 +6,14 @@ import com.consentchain.aggregatorservice.model.AuditAction;
 import com.consentchain.aggregatorservice.model.Consent;
 import com.consentchain.aggregatorservice.model.ConsentStatus;
 import com.consentchain.aggregatorservice.model.DataRequestStatus;
+import com.consentchain.aggregatorservice.model.PartnerOperationType;
 import com.consentchain.aggregatorservice.model.User;
 import com.consentchain.aggregatorservice.repository.AaDataRequestRepository;
 import com.consentchain.aggregatorservice.repository.ConsentRepository;
 import com.consentchain.aggregatorservice.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +29,10 @@ public class ConsentService {
     private final FipClientService fipClientService;
     private final AaDataRequestRepository dataRequestRepository;
     private final BlockchainAuditService blockchainAuditService;
+    private final PartnerSyncService partnerSyncService;
+
+    @Value("${institutions.default-fip-id:HDFC}")
+    private String defaultFipId;
 
     public ConsentService(
             ConsentRepository consentRepository,
@@ -33,7 +40,8 @@ public class ConsentService {
             AuditService auditService,
             FipClientService fipClientService,
             AaDataRequestRepository dataRequestRepository,
-            BlockchainAuditService blockchainAuditService) {
+            BlockchainAuditService blockchainAuditService,
+            PartnerSyncService partnerSyncService) {
 
         this.consentRepository = consentRepository;
         this.userRepository = userRepository;
@@ -41,12 +49,14 @@ public class ConsentService {
         this.fipClientService = fipClientService;
         this.dataRequestRepository = dataRequestRepository;
         this.blockchainAuditService = blockchainAuditService;
+        this.partnerSyncService = partnerSyncService;
     }
 
     // =========================================================
     // CREATE CONSENT
     // =========================================================
 
+    @Transactional
     public Consent createConsent(
             String requestId,
             Long userId,
@@ -54,7 +64,8 @@ public class ConsentService {
             String purpose,
             List<String> dataScopes,
             LocalDate fromDate,
-            LocalDate toDate) {
+            LocalDate toDate,
+            String fipId) {
 
         // -----------------------------------------------------
         // VALIDATION
@@ -79,6 +90,8 @@ public class ConsentService {
             throw new RuntimeException(
                     "FIU ID is required");
         }
+
+        if (fipId == null || fipId.isBlank()) fipId = defaultFipId;
 
         if (purpose == null ||
                 purpose.isBlank()) {
@@ -151,6 +164,7 @@ public class ConsentService {
 
         consent.setFiuId(
                 fiuId);
+        consent.setFipId(fipId);
 
         consent.setPurpose(
                 purpose);
@@ -200,6 +214,7 @@ public class ConsentService {
     // APPROVE CONSENT
     // =========================================================
 
+    @Transactional
     public Consent approveConsent(
             String consentId) {
 
@@ -247,85 +262,17 @@ public class ConsentService {
         // "ACCOUNT,TRANSACTIONS,LOANS"
         // -----------------------------------------------------
 
-        String dataScope =
-                String.join(
-                        ",",
-                        consent.getDataScopes());
-
-        // -----------------------------------------------------
-        // REGISTER CONSENT AT FIP
-        // -----------------------------------------------------
-
-        try {
-
-            fipClientService.registerConsentAtFip(
-                    consent.getConsentId(),
-                    consent.getPurpose(),
-                    dataScope,
-                    consent.getExpiresAt()
-            );
-
-        } catch (Exception e) {
-
-            /*
-             * If FIP registration fails,
-             * AA consent remains PENDING.
-             */
-
-            throw new RuntimeException(
-                    "FIP consent registration failed: "
-                            + extractErrorMessage(e));
-        }
-
-        // -----------------------------------------------------
-        // ACTIVATE AA CONSENT
-        // -----------------------------------------------------
-
-        consent.setStatus(
-                ConsentStatus.ACTIVE);
-
-        Consent saved =
-                consentRepository.save(
-                        consent);
-
-        // -----------------------------------------------------
-        // UPDATE RELATED DATA REQUEST
-        // -----------------------------------------------------
-
-        AaDataRequest dataRequest =
-                dataRequestRepository
-                        .findByConsentId(
-                                consent.getConsentId())
-                        .orElse(null);
-
-        if (dataRequest != null) {
-
-            dataRequest.setStatus(
-                    DataRequestStatus.CONSENT_APPROVED);
-
-            dataRequestRepository.save(
-                    dataRequest);
-        }
-
-        // -----------------------------------------------------
-        // AUDIT
-        // -----------------------------------------------------
-
-        auditService.log(
-                consent.getUser(),
-                AuditAction.CONSENT_APPROVED,
-                "Approved consent "
-                        + consent.getConsentId()
-                        + " and registered it at FIP");
-        blockchainAuditService.queueConsentEvent(saved, BlockchainConsentEventType.APPROVED);
-
-        return saved;
+        // Persist the user's approval intent and let the durable outbox register it at the FIP.
+        // The AA consent remains PENDING until the FIP acknowledges registration.
+        partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REGISTER, consent.getConsentId(), consent.getFipId());
+        return consent;
     }
 
     // =========================================================
     // REJECT CONSENT
     // =========================================================
 
+    @Transactional
     public Consent rejectConsent(
             String consentId) {
 
@@ -356,6 +303,7 @@ public class ConsentService {
         // REJECT CONSENT
         // -----------------------------------------------------
 
+        partnerSyncService.cancelUnsentConsentRegistration(consent.getConsentId());
         consent.setStatus(
                 ConsentStatus.REJECTED);
 
@@ -400,6 +348,7 @@ public class ConsentService {
     // REVOKE CONSENT
     // =========================================================
 
+    @Transactional
     public Consent revokeConsent(
             String consentId) {
 
@@ -427,30 +376,7 @@ public class ConsentService {
         }
 
         // -----------------------------------------------------
-        // REVOKE AT FIP FIRST
-        // -----------------------------------------------------
-
-        try {
-
-            fipClientService.revokeConsentAtFip(
-                    consent.getConsentId());
-
-        } catch (Exception e) {
-
-            /*
-             * If FIP revoke fails,
-             * AA consent remains ACTIVE.
-             */
-
-            throw new RuntimeException(
-                    "FIP consent revocation failed: "
-                            + extractErrorMessage(e));
-        }
-
-        // -----------------------------------------------------
-        // REVOKE AA CONSENT
-        // -----------------------------------------------------
-
+        partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REVOKE, consent.getConsentId(), consent.getFipId());
         consent.setStatus(
                 ConsentStatus.REVOKED);
 

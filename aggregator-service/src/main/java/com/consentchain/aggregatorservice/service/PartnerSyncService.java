@@ -1,0 +1,168 @@
+package com.consentchain.aggregatorservice.service;
+
+import com.consentchain.aggregatorservice.dto.AaDataRequestCreateRequest;
+import com.consentchain.aggregatorservice.model.*;
+import com.consentchain.aggregatorservice.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class PartnerSyncService {
+    private static final Logger log = LoggerFactory.getLogger(PartnerSyncService.class);
+    private final PartnerSyncOperationRepository operations;
+    private final AaDataRequestRepository requests;
+    private final ConsentRepository consents;
+    private final UserRepository users;
+    private final FiuClientService fiuClient;
+    private final FipClientService fipClient;
+    private final AuditService audit;
+    private final BlockchainAuditService blockchainAudit;
+    private final TransactionTemplate transactionTemplate;
+
+    @Value("${partners.http.max-attempts:3}")
+    private int maxAttempts;
+
+    public PartnerSyncService(PartnerSyncOperationRepository operations, AaDataRequestRepository requests,
+                              ConsentRepository consents, UserRepository users, FiuClientService fiuClient,
+                              FipClientService fipClient, AuditService audit, BlockchainAuditService blockchainAudit,
+                              PlatformTransactionManager transactionManager) {
+        this.operations = operations;
+        this.requests = requests;
+        this.consents = consents;
+        this.users = users;
+        this.fiuClient = fiuClient;
+        this.fipClient = fipClient;
+        this.audit = audit;
+        this.blockchainAudit = blockchainAudit;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
+
+    @Transactional
+    public PartnerSyncOperation enqueue(PartnerOperationType type, String referenceId, String institutionId) {
+        String key = type.name() + ":" + referenceId;
+        return operations.findByOperationKey(key).orElseGet(() -> operations.save(
+                new PartnerSyncOperation(key, type, referenceId, institutionId)));
+    }
+
+    @Scheduled(fixedDelayString = "${partners.sync-poll-delay-ms:5000}")
+    public void processDueOperations() {
+        if (maxAttempts < 1) return;
+        List<PartnerSyncOperation> due = operations.findTop50ByStatusInAndNextAttemptAtLessThanEqualOrderByCreatedAtAsc(
+                List.of(PartnerOperationStatus.PENDING, PartnerOperationStatus.RETRY), LocalDateTime.now());
+        for (PartnerSyncOperation operation : due) {
+            try {
+                transactionTemplate.execute(status -> processInTransaction(operation.getId()));
+            } catch (RuntimeException e) {
+                log.error("Partner sync operation {} could not be processed", operation.getId(), e);
+            }
+        }
+    }
+
+    @Transactional
+    public PartnerSyncOperation retry(Long id) {
+        PartnerSyncOperation operation = operations.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Partner operation not found"));
+        operation.queueRetry();
+        return operations.save(operation);
+    }
+
+    @Transactional
+    public void cancelUnsentConsentRegistration(String consentId) {
+        operations.findByOperationKey(PartnerOperationType.FIP_CONSENT_REGISTER.name() + ":" + consentId)
+                .filter(op -> op.getStatus() != PartnerOperationStatus.SUCCEEDED && op.getStatus() != PartnerOperationStatus.CANCELLED)
+                .ifPresent(op -> {
+                    if (op.getAttempts() > 0) throw new IllegalStateException("FIP registration is already being reconciled; wait for it to finish before rejecting this consent");
+                    op.cancel();
+                    operations.save(op);
+                });
+    }
+
+    @Transactional
+    public boolean hasPendingRevocation(String consentId) {
+        return operations.findByOperationKey(PartnerOperationType.FIP_CONSENT_REVOKE.name() + ":" + consentId)
+                .map(op -> op.getStatus() != PartnerOperationStatus.SUCCEEDED && op.getStatus() != PartnerOperationStatus.CANCELLED)
+                .orElse(false);
+    }
+
+    private PartnerSyncOperation processInTransaction(Long id) {
+        PartnerSyncOperation operation = operations.findByIdForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Partner operation not found"));
+        if (operation.getStatus() == PartnerOperationStatus.SUCCEEDED || operation.getStatus() == PartnerOperationStatus.CANCELLED
+                || operation.getStatus() == PartnerOperationStatus.FAILED) return operation;
+        operation.beginAttempt();
+        operations.saveAndFlush(operation);
+        try {
+            switch (operation.getOperationType()) {
+                case FIU_REQUEST_CREATE -> syncFiuRequest(operation.getReferenceId(), operation.getInstitutionId());
+                case FIP_CONSENT_REGISTER -> syncFipConsent(operation.getReferenceId());
+                case FIP_CONSENT_REVOKE -> syncFipRevocation(operation.getReferenceId());
+            }
+            operation.succeeded();
+        } catch (Exception e) {
+            operation.failed(safeMessage(e), maxAttempts);
+            log.warn("Partner operation {} for {} failed on attempt {}: {}", operation.getOperationType(),
+                    operation.getReferenceId(), operation.getAttempts(), operation.getLastError());
+        }
+        return operations.save(operation);
+    }
+
+    private void syncFiuRequest(String requestId, String fiuId) {
+        AaDataRequest request = requests.findByRequestId(requestId)
+                .orElseThrow(() -> new IllegalStateException("Local data request no longer exists"));
+        String pan = users.findById(request.getUserId()).orElseThrow().getPanNumber();
+        AaDataRequestCreateRequest payload = new AaDataRequestCreateRequest();
+        payload.setRequestId(request.getRequestId());
+        payload.setCustomerPan(pan);
+        payload.setFiuId(fiuId);
+        payload.setFipId(request.getFipId());
+        payload.setPurpose(request.getPurpose());
+        payload.setDataScopes(List.of(request.getDataScopes().split(",")));
+        payload.setFromDate(request.getFromDate());
+        payload.setToDate(request.getToDate());
+        fiuClient.createDataRequest(payload, fiuId);
+    }
+
+    private void syncFipConsent(String consentId) {
+        Consent consent = consents.findByConsentId(consentId).orElseThrow(() -> new IllegalStateException("Consent no longer exists"));
+        if (consent.getStatus() != ConsentStatus.PENDING) return;
+        String scope = String.join(",", consent.getDataScopes());
+        fipClient.registerConsentAtFip(consentId, consent.getPurpose(), scope, consent.getExpiresAt(),
+                consent.getUser().getPanNumber(), consent.getFromDate(), consent.getToDate(), consent.getFipId());
+        consent.setStatus(ConsentStatus.ACTIVE);
+        consents.save(consent);
+        requests.findByConsentId(consentId).ifPresent(request -> {
+            request.setStatus(DataRequestStatus.CONSENT_APPROVED);
+            requests.save(request);
+        });
+        audit.log(consent.getUser(), AuditAction.CONSENT_APPROVED, "Approved consent " + consentId + " and registered it at FIP");
+        blockchainAudit.queueConsentEvent(consent, BlockchainConsentEventType.APPROVED);
+    }
+
+    private void syncFipRevocation(String consentId) {
+        Consent consent = consents.findByConsentId(consentId).orElseThrow(() -> new IllegalStateException("Consent no longer exists"));
+        fipClient.revokeConsentAtFip(consentId, consent.getFipId());
+        if (consent.getStatus() == ConsentStatus.REVOKED) return;
+        consent.setStatus(ConsentStatus.REVOKED);
+        Consent saved = consents.save(consent);
+        requests.findByConsentId(consentId).ifPresent(request -> {
+            request.setStatus(DataRequestStatus.REJECTED);
+            requests.save(request);
+        });
+        audit.log(consent.getUser(), AuditAction.CONSENT_REVOKED, "Revoked consent " + consentId + " at FIP");
+        blockchainAudit.queueConsentEvent(saved, BlockchainConsentEventType.REVOKED);
+    }
+
+    private String safeMessage(Exception e) {
+        String message = e.getMessage();
+        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+    }
+}

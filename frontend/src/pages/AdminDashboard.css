@@ -1,0 +1,48 @@
+.admin-workspace { display: grid; gap: 22px; color: #20252b; }
+.admin-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.admin-page-heading h1 { margin: 0; font: 700 30px/1.2 Manrope, Inter, sans-serif; letter-spacing: -.04em; }
+.admin-page-heading p:not(.admin-kicker) { margin: 6px 0 0; color: #69717a; font-size: 14px; }
+.admin-kicker { margin: 0 0 6px; color: #a66b48; font: 800 10px/1.2 Inter, sans-serif; letter-spacing: .15em; }
+.admin-page-heading > button,.admin-refresh-row > button { min-height: 42px; padding: 0 15px; border: 1px solid #e5e1dc; border-radius: 8px; background: #fff; color: #30343b; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.admin-page-heading > button:hover,.admin-refresh-row > button:hover { border-color: #c9a68e; background: #fbf7f3; }
+.admin-refresh-row { display: flex; justify-content: flex-end; }
+.admin-metric-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+.admin-metric-card { display: grid; min-height: 100px; align-content: center; gap: 6px; padding: 18px 21px; border: 1px solid #e5e1dc; border-radius: 8px; background: #fff; box-shadow: 0 2px 7px #30343b0a; }
+.admin-metric-card p { margin: 0; color: #69717a; font: 500 13px Inter,sans-serif; }
+.admin-metric-card strong { color: #20252b; font: 700 27px/1 Manrope,Inter,sans-serif; }
+.admin-operations-grid { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(300px,1fr); align-items: start; gap: 20px; }
+.admin-panel { min-width: 0; overflow: hidden; border: 1px solid #e5e1dc; border-radius: 8px; background: #fff; box-shadow: 0 2px 7px #30343b0a; }
+.admin-panel > header { display: flex; min-height: 68px; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-bottom: 1px solid #e5e1dc; }
+.admin-panel > header h2 { margin: 0; color: #20252b; font: 600 18px/1.25 Manrope,Inter,sans-serif; }
+.admin-panel > header p { margin: 4px 0 0; color: #69717a; font-size: 11px; }
+.admin-panel > header button { flex: none; border: 0; background: none; color: #925b3d; font: 600 11px Inter,sans-serif; cursor: pointer; }
+.admin-panel > header button:hover { text-decoration: underline; }
+.admin-panel table { min-width: 640px; }
+.admin-panel table th { height: 44px; white-space: nowrap; }
+.admin-panel table td { max-width: 230px; overflow-wrap: anywhere; }
+.admin-health-list { display: grid; padding: 10px 20px; }
+.admin-health-list > p { color: #69717a; font-size: 12px; }
+.admin-health-row { display: flex; min-height: 54px; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #efedea; }
+.admin-health-row:last-child { border-bottom: 0; }
+.admin-health-row > span { display: grid; gap: 3px; min-width: 0; }
+.admin-health-row strong { color: #30343b; font: 600 13px Inter,sans-serif; }
+.admin-health-row small { color: #69717a; font-size: 10px; }
+.admin-health-row > b { flex: none; border-radius: 999px; padding: 5px 9px; background: #e8f4ec; color: #287a50; font: 700 10px Inter,sans-serif; text-transform: uppercase; }
+.admin-health-row > b.is-unhealthy { background: #fcebea; color: #b84040; }
+.admin-dataset-panel table { min-width: 760px; }
+.admin-data-note { margin: 0; color: #69717a; font-size: 11px; line-height: 1.6; }
+
+@media(max-width:1000px) {
+  .admin-operations-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width:680px) {
+  .admin-workspace { gap: 16px; }
+  .admin-page-heading { align-items: flex-start; flex-direction: column; }
+  .admin-page-heading h1 { font-size: 23px; }
+  .admin-page-heading > button { align-self: flex-end; }
+  .admin-metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .admin-metric-card { min-height: 82px; padding: 13px; }
+  .admin-metric-card strong { font-size: 23px; }
+  .admin-panel > header { padding: 12px 14px; }
+  .admin-health-list { padding: 8px 14px; }
+}

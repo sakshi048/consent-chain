@@ -4,6 +4,11 @@ import com.consentchain.aggregatorservice.repository.AuditLogRepository;
 import com.consentchain.aggregatorservice.repository.ConsentRepository;
 import com.consentchain.aggregatorservice.repository.LinkedBankAccountRepository;
 import com.consentchain.aggregatorservice.repository.UserRepository;
+import com.consentchain.aggregatorservice.repository.AaDataRequestRepository;
+import com.consentchain.aggregatorservice.repository.BlockchainAuditEventRepository;
+import com.consentchain.aggregatorservice.repository.PartnerSyncOperationRepository;
+import com.consentchain.aggregatorservice.service.IntegrationHealthService;
+import com.consentchain.aggregatorservice.service.PartnerSyncService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -28,6 +33,11 @@ class AdminAuthorizationTest {
     @MockBean private LinkedBankAccountRepository accountRepository;
     @MockBean private ConsentRepository consentRepository;
     @MockBean private AuditLogRepository auditLogRepository;
+    @MockBean private AaDataRequestRepository dataRequestRepository;
+    @MockBean private IntegrationHealthService integrationHealthService;
+    @MockBean private BlockchainAuditEventRepository blockchainAuditEventRepository;
+    @MockBean private PartnerSyncOperationRepository partnerSyncOperationRepository;
+    @MockBean private PartnerSyncService partnerSyncService;
 
     @Test
     void unauthenticatedRequestIsRejected() throws Exception {
@@ -45,6 +55,15 @@ class AdminAuthorizationTest {
         when(userRepository.findAll()).thenReturn(List.of());
         mockMvc.perform(get("/aa/admin/users").header("Authorization", bearer("ADMIN")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void nonAdminCannotReadOrRetryPartnerOperations() throws Exception {
+        mockMvc.perform(get("/aa/admin/partner-operations").header("Authorization", bearer("USER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/aa/admin/partner-operations/1/retry").header("Authorization", bearer("USER")))
+                .andExpect(status().isForbidden());
     }
 
     private String bearer(String role) {

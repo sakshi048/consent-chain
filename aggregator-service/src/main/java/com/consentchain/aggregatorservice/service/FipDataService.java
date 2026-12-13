@@ -1,6 +1,5 @@
 package com.consentchain.aggregatorservice.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -13,14 +12,13 @@ public class FipDataService {
 
     private final RestTemplate restTemplate;
 
-    @Value("${fip.base-url}")
-    private String fipBaseUrl;
-
-    @Value("${fip.aa-api-key}")
+    private final PartnerEndpointResolver endpoints;
+    @org.springframework.beans.factory.annotation.Value("${fip.aa-api-key}")
     private String aaApiKey;
 
-    public FipDataService(RestTemplate restTemplate) {
+    public FipDataService(RestTemplate restTemplate, PartnerEndpointResolver endpoints) {
         this.restTemplate = restTemplate;
+        this.endpoints = endpoints;
     }
 
     // =========================================================
@@ -29,9 +27,10 @@ public class FipDataService {
 
     public String fetchAccountData(
             String accountNumber,
-            String consentId) {
+            String consentId,
+            String fipId) {
 
-        String url = fipBaseUrl
+        String url = endpoints.fip(fipId)
                 + "/fip/data/account"
                 + "?accountNumber=" + accountNumber
                 + "&consentId=" + consentId;
@@ -60,10 +59,11 @@ public class FipDataService {
             String accountNumber,
             String consentId,
             String fromDate,
-            String toDate) {
+            String toDate,
+            String fipId) {
 
         StringBuilder url = new StringBuilder(
-                fipBaseUrl
+                endpoints.fip(fipId)
                         + "/fip/data/transactions"
                         + "?accountNumber=" + accountNumber
                         + "&consentId=" + consentId
@@ -105,9 +105,10 @@ public class FipDataService {
 
     public String fetchLoans(
             String accountNumber,
-            String consentId) {
+            String consentId,
+            String fipId) {
 
-        String url = fipBaseUrl
+        String url = endpoints.fip(fipId)
                 + "/fip/data/loans"
                 + "?accountNumber=" + accountNumber
                 + "&consentId=" + consentId;

@@ -54,12 +54,24 @@ public class FipConsentService {
                     "Valid till is required");
         }
 
-        if (consentArtefactRepository
-                .findByConsentId(request.getConsentId())
-                .isPresent()) {
+        if (request.getCustomerPan() == null || request.getCustomerPan().isBlank()
+                || request.getFromDate() == null || request.getToDate() == null
+                || request.getToDate().isBefore(request.getFromDate())) {
+            throw new RuntimeException("Customer identity and valid data period are required");
+        }
 
-            throw new RuntimeException(
-                    "Consent already exists");
+        var existing = consentArtefactRepository.findByConsentId(request.getConsentId());
+        if (existing.isPresent()) {
+            ConsentArtefact saved = existing.get();
+            boolean same = java.util.Objects.equals(saved.getPurpose(), request.getPurpose())
+                    && saved.getDataScope() != null && saved.getDataScope().equalsIgnoreCase(request.getDataScope())
+                    && java.util.Objects.equals(saved.getValidTill(), request.getValidTill())
+                    && saved.getCustomerPan() != null && saved.getCustomerPan().equalsIgnoreCase(request.getCustomerPan())
+                    && java.util.Objects.equals(saved.getFromDate(), request.getFromDate())
+                    && java.util.Objects.equals(saved.getToDate(), request.getToDate())
+                    && java.util.Objects.equals(saved.getFipId(), request.getFipId());
+            if (same && saved.getStatus() == ConsentStatus.ACTIVE) return saved;
+            throw new RuntimeException("Consent ID already exists with different or inactive authorization");
         }
 
         if (!request.getValidTill()
@@ -80,6 +92,10 @@ public class FipConsentService {
 
         consent.setDataScope(
                 request.getDataScope());
+        consent.setCustomerPan(request.getCustomerPan().trim().toUpperCase(java.util.Locale.ROOT));
+        consent.setFipId(request.getFipId());
+        consent.setFromDate(request.getFromDate());
+        consent.setToDate(request.getToDate());
 
         consent.setValidTill(
                 request.getValidTill());
@@ -114,9 +130,8 @@ public class FipConsentService {
 
         if (consent.getStatus() ==
                 ConsentStatus.REVOKED) {
-
-            throw new RuntimeException(
-                    "Consent already revoked");
+            // Idempotent acknowledgement lets the AA safely retry after a lost response.
+            return consent;
         }
 
         consent.setStatus(

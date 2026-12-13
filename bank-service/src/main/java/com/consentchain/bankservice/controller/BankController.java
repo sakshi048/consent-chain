@@ -8,6 +8,7 @@ import com.consentchain.bankservice.dto.VerifiedBankAccount;
 import com.consentchain.bankservice.model.*;
 import com.consentchain.bankservice.repository.*;
 import com.consentchain.bankservice.service.ServiceToServiceAuthService;
+import com.consentchain.bankservice.service.FipDataService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,7 @@ public class BankController {
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
     private final ServiceToServiceAuthService serviceAuthService;
+    private final FipDataService fipDataService;
 
     public BankController(ConsentArtefactRepository consentArtefactRepository,
                           AccountRepository accountRepository,
@@ -44,7 +46,8 @@ public class BankController {
                           TransactionRepository transactionRepository,
                           LoanHistoryRepository loanHistoryRepository,
                           PasswordEncoder passwordEncoder,
-                          ServiceToServiceAuthService serviceAuthService) {
+                          ServiceToServiceAuthService serviceAuthService,
+                          FipDataService fipDataService) {
         this.consentArtefactRepository = consentArtefactRepository;
         this.accountRepository = accountRepository;
         this.customerRepository = customerRepository;
@@ -52,20 +55,10 @@ public class BankController {
         this.loanHistoryRepository = loanHistoryRepository;
         this.passwordEncoder = passwordEncoder;
         this.serviceAuthService = serviceAuthService;
+        this.fipDataService = fipDataService;
     }
 
     // Shared helper: re-validate consent before releasing any data
-    private boolean isConsentUsable(String consentId) {
-        Optional<ConsentArtefact> consentOpt = consentArtefactRepository.findByConsentId(consentId);
-        if (consentOpt.isEmpty()) {
-            return false;
-        }
-        ConsentArtefact consent = consentOpt.get();
-        boolean isActive = consent.getStatus() == ConsentStatus.ACTIVE;
-        boolean notExpired = consent.getValidTill().isAfter(LocalDateTime.now());
-        return isActive && notExpired;
-    }
-
     @GetMapping("/health-check")
     public String healthCheck() {
         return "Bank service is up";
@@ -108,28 +101,8 @@ public class BankController {
             @RequestParam String accountNumber,
             @RequestParam String consentId) {
 
-        log.info("Fetch-data request: accountNumber={}, consentId={}", accountNumber, consentId);
-
-        if (!isConsentUsable(consentId)) {
-            log.warn("Fetch-data rejected — invalid consent: consentId={}", consentId);
-            return ResponseEntity
-                    .status(HttpStatus.FORBIDDEN)
-                    .body(new ConsentValidationResponse(false, "Consent invalid, data not shared"));
-        }
-
-        Account account = accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
-
-        String rawData = String.format(
-                "{\"accountNumber\":\"%s\",\"bankName\":\"%s\",\"balance\":%.2f,\"ifsc\":\"%s\"}",
-                account.getAccountNumber(), account.getBankName(),
-                account.getBalance(), account.getIfsc()
-        );
-
-        String encodedData = Base64.getEncoder().encodeToString(rawData.getBytes(StandardCharsets.UTF_8));
-
-        log.info("Fetch-data success: accountNumber={}", accountNumber);
-        return ResponseEntity.ok(Map.of("encodedData", encodedData));
+        log.info("Fetch-data request received for account ending={}, consentId={}", lastFour(accountNumber), consentId);
+        return ResponseEntity.ok(fipDataService.fetchAccountData(accountNumber, consentId));
     }
 
     @PostMapping("/fetch-statement")
@@ -139,49 +112,20 @@ public class BankController {
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate) {
 
-        log.info("Fetch-statement request: accountNumber={}, consentId={}, from={}, to={}",
-                accountNumber, consentId, fromDate, toDate);
-
-        if (!isConsentUsable(consentId)) {
-            log.warn("Fetch-statement rejected — invalid consent: consentId={}", consentId);
-            return ResponseEntity
-                    .status(HttpStatus.FORBIDDEN)
-                    .body(new ConsentValidationResponse(false, "Consent invalid, data not shared"));
-        }
-
-        Account account = accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
-
-        List<Transaction> transactions;
-        if (fromDate != null && toDate != null) {
-            transactions = transactionRepository.findByAccountIdAndTxnDateBetween(
-                    account.getId(), LocalDate.parse(fromDate), LocalDate.parse(toDate));
-        } else {
-            transactions = transactionRepository.findByAccountId(account.getId());
-        }
-
-        log.info("Fetch-statement success: accountNumber={}, txnCount={}", accountNumber, transactions.size());
-
-        return ResponseEntity.ok(Map.of(
-                "accountNumber", account.getAccountNumber(),
-                "bankName", account.getBankName(),
-                "transactions", transactions
-        ));
+        log.info("Fetch-statement request received for account ending={}, consentId={}", lastFour(accountNumber), consentId);
+        LocalDate from = fromDate == null || fromDate.isBlank() ? null : LocalDate.parse(fromDate);
+        LocalDate to = toDate == null || toDate.isBlank() ? null : LocalDate.parse(toDate);
+        return ResponseEntity.ok(fipDataService.fetchTransactions(accountNumber, consentId, from, to));
     }
 
     @GetMapping("/loan-history/{accountNumber}")
-    public ResponseEntity<?> loanHistory(@PathVariable String accountNumber) {
+    public ResponseEntity<?> loanHistory(@PathVariable String accountNumber, @RequestParam String consentId) {
+        log.info("Loan-history request received for account ending={}, consentId={}", lastFour(accountNumber), consentId);
+        return ResponseEntity.ok(fipDataService.fetchLoanHistory(accountNumber, consentId));
+    }
 
-        log.info("Loan-history request: accountNumber={}", accountNumber);
-
-        Account account = accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
-
-        List<LoanHistory> loans = loanHistoryRepository.findByAccountId(account.getId());
-
-        log.info("Loan-history success: accountNumber={}, loanCount={}", accountNumber, loans.size());
-
-        return ResponseEntity.ok(loans);
+    private String lastFour(String value) {
+        return value == null ? "unknown" : value.substring(Math.max(0, value.length() - 4));
     }
     @PostMapping("/verify-account")
     public ResponseEntity<VerifyAccountResponse> verifyAccount(

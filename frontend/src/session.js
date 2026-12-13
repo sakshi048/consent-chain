@@ -13,5 +13,6 @@ export function homeFor(role) {
   if (role === "ADMIN") return "/admin";
   if (role === "FIP") return "/fip/dashboard";
   if (role === "FIU") return "/fiu/dashboard";
+  if (role === "USER") return "/aa/dashboard";
   return "/login";
 }

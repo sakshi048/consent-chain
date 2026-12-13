@@ -1,0 +1,498 @@
+From 7f3bdcb80937145b8b41d8b3e80e956b1427ecf4 Mon Sep 17 00:00:00 2001
+From: x <x@x>
+Date: Sun, 25 Oct 2026 09:18:23 +0000
+Subject: [PATCH] Wire real login, token, bank proxy, route guards
+
+---
+ frontend/src/App.jsx                    |  13 +--
+ frontend/src/api.js                     |  33 ++++++++
+ frontend/src/components/Login.jsx       | 102 +++++++++++++++++++-----
+ frontend/src/components/RequireRole.jsx |   9 +++
+ frontend/src/components/Signup.jsx      |  79 ++++++++++++++++--
+ frontend/src/services/adminService.js   |   7 +-
+ frontend/src/session.js                 |  17 ++++
+ frontend/vite.config.js                 |   5 ++
+ 8 files changed, 232 insertions(+), 33 deletions(-)
+ create mode 100644 frontend/src/api.js
+ create mode 100644 frontend/src/components/RequireRole.jsx
+ create mode 100644 frontend/src/session.js
+
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 00b5430..78747c0 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -5,28 +5,29 @@ import Signup from "./components/Signup";
+ import FipDashboard from "./pages/FipDashboard";
+ import FiuDashboard from "./pages/FiuDashboard";
+ import AdminDashboard from "./pages/AdminDashboard";
++import RequireRole from "./components/RequireRole";
+ 
+ function App() {
+   return (
+     <BrowserRouter>
+       <Routes>
+-        <Route path="/" element={<Navigate to="/admin" replace />} />
++        <Route path="/" element={<Navigate to="/login" replace />} />
+ 
+         <Route path="/login" element={<Login />} />
+ 
+         <Route path="/signup" element={<Signup />} />
+ 
+-        <Route path="/admin" element={<AdminDashboard />} />
++        <Route path="/admin" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
+ 
+-        <Route path="/admin/dashboard" element={<AdminDashboard />} />
++        <Route path="/admin/dashboard" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
+ 
+-        <Route path="/fip/dashboard" element={<FipDashboard />} />
++        <Route path="/fip/dashboard" element={<RequireRole role="FIP"><FipDashboard /></RequireRole>} />
+ 
+-        <Route path="/fiu/dashboard" element={<FiuDashboard />} />
++        <Route path="/fiu/dashboard" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+ 
+         <Route
+           path="*"
+-          element={<Navigate to="/admin" replace />}
++          element={<Navigate to="/login" replace />}
+         />
+       </Routes>
+     </BrowserRouter>
+diff --git a/frontend/src/api.js b/frontend/src/api.js
+new file mode 100644
+index 0000000..9d09118
+--- /dev/null
++++ b/frontend/src/api.js
+@@ -0,0 +1,33 @@
++import { authHeaders, clearSession, getSession } from "./session";
++
++// service: "aa" (aggregator, :8082) or "bank" (bank-service, :8081). See vite.config.js proxies.
++export async function api(service, path, { method = "GET", body, query, signal } = {}) {
++  const url = `/api/${service}${path}${query ? "?" + new URLSearchParams(query) : ""}`;
++  let response;
++  try {
++    response = await fetch(url, {
++      method,
++      headers: {
++        ...(body ? { "Content-Type": "application/json" } : {}),
++        ...(service === "aa" ? authHeaders() : {}),
++      },
++      body: body ? JSON.stringify(body) : undefined,
++      signal: signal || AbortSignal.timeout(20000),
++    });
++  } catch {
++    throw new Error("The service could not be reached. Check that both services are running and try again.");
++  }
++  const raw = await response.text();
++  let data;
++  try { data = JSON.parse(raw); } catch { data = raw; }
++
++  // Expired/invalid token on a protected AA call: drop session and go to login.
++  const isLogin = path.endsWith("/auth/login");
++  if (response.status === 401 && service === "aa" && !isLogin && getSession()) {
++    clearSession();
++    window.location.assign("/login");
++  }
++  if (!response.ok || data?.success === false)
++    throw new Error(data?.message || data?.error || (typeof data === "string" && data) || `Request failed (${response.status})`);
++  return data;
++}
+diff --git a/frontend/src/components/Login.jsx b/frontend/src/components/Login.jsx
+index 44f27a9..9d30f1e 100644
+--- a/frontend/src/components/Login.jsx
++++ b/frontend/src/components/Login.jsx
+@@ -7,16 +7,21 @@ import {
+     FaInfoCircle,
+     FaLock,
+     FaUser,
+-    FaShieldAlt,
+ } from "react-icons/fa";
+ import { loginStyles } from "../assets/dummyStyles.js";
++import { api } from "../api";
++import { setSession, homeFor } from "../session";
+ 
+ const Login = () => {
+     const navigate = useNavigate();
+     const [showPassword, setShowPassword] = useState(false);
+ 
++    const [mode, setMode] = useState("institution"); // "institution" (FIP/FIU) | "admin"
++    const [error, setError] = useState("");
++    const [loading, setLoading] = useState(false);
+     const [formData, setFormData] = useState({
+         institutionId: "",
++        username: "",
+         password: "",
+     });
+ 
+@@ -29,10 +34,40 @@ const Login = () => {
+         }));
+     };
+ 
+-    const handleSubmit = (e) => {
++    const handleSubmit = async (e) => {
+         e.preventDefault();
+-
+-        console.log("Login Data:", formData);
++        setError("");
++        setLoading(true);
++        try {
++            const data = mode === "admin"
++                ? await api("aa", "/aa/auth/login", {
++                    method: "POST",
++                    body: { username: formData.institutionId.trim(), password: formData.password },
++                })
++                : await api("bank", "/auth/login", {
++                    method: "POST",
++                    body: {
++                        institutionId: formData.institutionId.trim(),
++                        username: formData.username.trim(),
++                        password: formData.password,
++                    },
++                });
++            if (mode === "admin" && data.role !== "ADMIN") {
++                throw new Error("This account is not an administrator.");
++            }
++            setSession({
++                accessToken: data.accessToken,
++                role: data.role,
++                userId: data.userId,
++                username: data.username,
++                institutionId: data.institutionId || null,
++            });
++            navigate(homeFor(data.role), { replace: true });
++        } catch (err) {
++            setError(err.message);
++        } finally {
++            setLoading(false);
++        }
+     };
+ 
+     return (
+@@ -69,6 +104,21 @@ const Login = () => {
+                         className={loginStyles.form}
+                     >
+ 
++                        <div className="flex gap-2 mb-2" role="tablist">
++                            {[["institution", "FIP / FIU"], ["admin", "Admin"]].map(([key, label]) => (
++                                <button
++                                    key={key}
++                                    type="button"
++                                    role="tab"
++                                    aria-selected={mode === key}
++                                    onClick={() => { setMode(key); setError(""); }}
++                                    className={`flex-1 rounded-md border px-3 py-1.5 text-sm font-semibold ${mode === key ? "bg-blue-700 text-white border-blue-700" : "bg-white text-gray-600 border-gray-300"}`}
++                                >
++                                    {label}
++                                </button>
++                            ))}
++                        </div>
++
+                         {/* Institution ID */}
+                         <div className={loginStyles.formGroup}>
+ 
+@@ -76,7 +126,7 @@ const Login = () => {
+                                 htmlFor="institutionId"
+                                 className={loginStyles.label}
+                             >
+-                                Institution ID / Username
++                                {mode === "admin" ? "Admin username" : "Institution ID"}
+                             </label>
+ 
+                             <div className={loginStyles.inputWrapper}>
+@@ -89,7 +139,8 @@ const Login = () => {
+                                     name="institutionId"
+                                     value={formData.institutionId}
+                                     onChange={handleChange}
+-                                    placeholder="Enter Institution ID"
++                                    placeholder={mode === "admin" ? "Enter admin username" : "Enter Institution ID"}
++                                    required
+                                     className={loginStyles.input}
+                                     autoComplete="username"
+                                 />
+@@ -98,6 +149,26 @@ const Login = () => {
+ 
+                         </div>
+ 
++                        {mode === "institution" && (
++                            <div className={loginStyles.formGroup}>
++                                <label htmlFor="username" className={loginStyles.label}>Username</label>
++                                <div className={loginStyles.inputWrapper}>
++                                    <FaUser className={loginStyles.inputIcon} />
++                                    <input
++                                        type="text"
++                                        id="username"
++                                        name="username"
++                                        value={formData.username}
++                                        onChange={handleChange}
++                                        placeholder="Enter username"
++                                        className={loginStyles.input}
++                                        autoComplete="username"
++                                        required
++                                    />
++                                </div>
++                            </div>
++                        )}
++
+                         {/* Password */}
+                         <div className={loginStyles.formGroup}>
+ 
+@@ -121,6 +192,7 @@ const Login = () => {
+                                     placeholder="Enter Password"
+                                     className={loginStyles.input}
+                                     autoComplete="current-password"
++                                    required
+                                 />
+ 
+                                 <button
+@@ -146,12 +218,17 @@ const Login = () => {
+ 
+                         </div>
+ 
++                        {error && (
++                            <p role="alert" className="text-sm text-red-600">{error}</p>
++                        )}
++
+                         {/* Login */}
+                         <button
+                             type="submit"
++                            disabled={loading}
+                             className={loginStyles.loginButton}
+                         >
+-                            Login
++                            {loading ? "Signing in…" : "Login"}
+                         </button>
+ 
+                     </form>
+@@ -189,17 +266,6 @@ const Login = () => {
+ 
+                     </div>
+ 
+-                    <div className="mt-4 pt-3 border-t border-gray-100 text-center">
+-                        <button
+-                            type="button"
+-                            onClick={() => navigate("/admin")}
+-                            className="inline-flex items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900 hover:underline transition-colors"
+-                        >
+-                            <FaShieldAlt className="text-blue-600" />
+-                            <span>Go to ConsentChain Admin Dashboard</span>
+-                        </button>
+-                    </div>
+-
+                 </div>
+ 
+             </div>
+diff --git a/frontend/src/components/RequireRole.jsx b/frontend/src/components/RequireRole.jsx
+new file mode 100644
+index 0000000..9717809
+--- /dev/null
++++ b/frontend/src/components/RequireRole.jsx
+@@ -0,0 +1,9 @@
++import { Navigate } from "react-router-dom";
++import { getSession } from "../session";
++
++export default function RequireRole({ role, children }) {
++  const s = getSession();
++  if (!s?.accessToken) return <Navigate to="/login" replace />;
++  if (s.role !== role) return <Navigate to="/login" replace />;
++  return children;
++}
+diff --git a/frontend/src/components/Signup.jsx b/frontend/src/components/Signup.jsx
+index 0f8a5e7..0e55c5b 100644
+--- a/frontend/src/components/Signup.jsx
++++ b/frontend/src/components/Signup.jsx
+@@ -9,9 +9,14 @@ import {
+     FaInfoCircle,
+ } from "react-icons/fa";
+ 
++import { useNavigate } from "react-router-dom";
+ import { signupStyles } from "../assets/dummyStyles";
++import { api } from "../api";
+ 
+ const Signup = () => {
++    const navigate = useNavigate();
++    const [error, setError] = useState("");
++    const [loading, setLoading] = useState(false);
+     const [showPassword, setShowPassword] = useState(false);
+     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+ 
+@@ -19,6 +24,8 @@ const Signup = () => {
+         name: "",
+         email: "",
+         institutionId: "",
++        username: "",
++        role: "FIP",
+         password: "",
+         confirmPassword: "",
+     });
+@@ -32,10 +39,30 @@ const Signup = () => {
+         }));
+     };
+ 
+-    const handleSubmit = (e) => {
++    const handleSubmit = async (e) => {
+         e.preventDefault();
+-
+-        console.log("Signup Data:", formData);
++        setError("");
++        if (formData.password !== formData.confirmPassword) {
++            setError("Passwords do not match.");
++            return;
++        }
++        setLoading(true);
++        try {
++            await api("bank", "/auth/register", {
++                method: "POST",
++                body: {
++                    institutionId: formData.institutionId.trim(),
++                    username: formData.username.trim(),
++                    password: formData.password,
++                    role: formData.role,
++                },
++            });
++            navigate("/login", { replace: true });
++        } catch (err) {
++            setError(err.message);
++        } finally {
++            setLoading(false);
++        }
+     };
+ 
+     return (
+@@ -162,14 +189,54 @@ const Signup = () => {
+                             </div>
+                         </div>
+ 
+-                        <button type="submit" className={signupStyles.signupButton}>
+-                            Create Account
++                        <div className={signupStyles.formGroup}>
++                            <label htmlFor="username" className={signupStyles.label}>Username</label>
++                            <div className={signupStyles.inputWrapper}>
++                                <FaUser className={signupStyles.inputIcon} />
++                                <input type="text" id="username" name="username" value={formData.username}
++                                    onChange={handleChange} placeholder="Choose a username"
++                                    className={signupStyles.input} autoComplete="username" required />
++                            </div>
++                        </div>
++
++                        <div className={signupStyles.formGroup}>
++                            <label htmlFor="role" className={signupStyles.label}>Account type</label>
++                            <div className={signupStyles.inputWrapper}>
++                                <FaUniversity className={signupStyles.inputIcon} />
++                                <select id="role" name="role" value={formData.role}
++                                    onChange={handleChange} className={signupStyles.input}>
++                                    <option value="FIP">FIP (bank / data provider)</option>
++                                    <option value="FIU">FIU (data user)</option>
++                                </select>
++                            </div>
++                        </div>
++
++                        <div className={signupStyles.formGroup}>
++                            <label htmlFor="confirmPassword" className={signupStyles.label}>Confirm password</label>
++                            <div className={signupStyles.inputWrapper}>
++                                <FaLock className={signupStyles.inputIcon} />
++                                <input type={showConfirmPassword ? "text" : "password"} id="confirmPassword"
++                                    name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
++                                    placeholder="Repeat the password" className={signupStyles.input}
++                                    autoComplete="new-password" required />
++                                <button type="button" className={signupStyles.passwordToggle}
++                                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
++                                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}>
++                                    {showConfirmPassword ? <FaEyeSlash className={signupStyles.passwordIcon} /> : <FaEye className={signupStyles.passwordIcon} />}
++                                </button>
++                            </div>
++                        </div>
++
++                        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
++
++                        <button type="submit" disabled={loading} className={signupStyles.signupButton}>
++                            {loading ? "Creating…" : "Create Account"}
+                         </button>
+                     </form>
+ 
+                     <p className={signupStyles.loginText}>
+                         Already have an account?{" "}
+-                        <button type="button" className={signupStyles.loginLink}>
++                        <button type="button" className={signupStyles.loginLink} onClick={() => navigate("/login")}>
+                             Sign In
+                         </button>
+                     </p>
+diff --git a/frontend/src/services/adminService.js b/frontend/src/services/adminService.js
+index a4d8f27..0734e36 100644
+--- a/frontend/src/services/adminService.js
++++ b/frontend/src/services/adminService.js
+@@ -2,6 +2,7 @@
+ // Handles real-world data synchronization for ConsentChain Admin Dashboard
+ // Integrates with local backend (/aa/admin/*), public Web3 RPC, and provides real-time streaming simulation.
+ 
++import { authHeaders } from "../session";
+ const BACKEND_BASE = "/api/aa/aa/admin";
+ const POLYGON_RPC_URL = "https://rpc-amoy.polygon.technology";
+ 
+@@ -228,7 +229,7 @@ export async function fetchBackendUsers() {
+   try {
+     const controller = new AbortController();
+     const timeoutId = setTimeout(() => controller.abort(), 2000);
+-    const res = await fetch(`${BACKEND_BASE}/users`, { signal: controller.signal });
++    const res = await fetch(`${BACKEND_BASE}/users`, { signal: controller.signal, headers: authHeaders() });
+     clearTimeout(timeoutId);
+     if (res.ok) {
+       const data = await res.json();
+@@ -245,7 +246,7 @@ export async function fetchBackendConsents() {
+   try {
+     const controller = new AbortController();
+     const timeoutId = setTimeout(() => controller.abort(), 2000);
+-    const res = await fetch(`${BACKEND_BASE}/consents`, { signal: controller.signal });
++    const res = await fetch(`${BACKEND_BASE}/consents`, { signal: controller.signal, headers: authHeaders() });
+     clearTimeout(timeoutId);
+     if (res.ok) {
+       const data = await res.json();
+@@ -262,7 +263,7 @@ export async function fetchBackendAuditLogs() {
+   try {
+     const controller = new AbortController();
+     const timeoutId = setTimeout(() => controller.abort(), 2000);
+-    const res = await fetch(`${BACKEND_BASE}/audit-logs`, { signal: controller.signal });
++    const res = await fetch(`${BACKEND_BASE}/audit-logs`, { signal: controller.signal, headers: authHeaders() });
+     clearTimeout(timeoutId);
+     if (res.ok) {
+       const data = await res.json();
+diff --git a/frontend/src/session.js b/frontend/src/session.js
+new file mode 100644
+index 0000000..45b0e2d
+--- /dev/null
++++ b/frontend/src/session.js
+@@ -0,0 +1,17 @@
++// Single place that knows how the login session is stored (tab-scoped).
++const KEY = "cc-session";
++export function getSession() {
++  try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
++}
++export function setSession(session) { sessionStorage.setItem(KEY, JSON.stringify(session)); }
++export function clearSession() { sessionStorage.removeItem(KEY); }
++export function authHeaders() {
++  const token = getSession()?.accessToken;
++  return token ? { Authorization: `Bearer ${token}` } : {};
++}
++export function homeFor(role) {
++  if (role === "ADMIN") return "/admin";
++  if (role === "FIP") return "/fip/dashboard";
++  if (role === "FIU") return "/fiu/dashboard";
++  return "/login";
++}
+diff --git a/frontend/vite.config.js b/frontend/vite.config.js
+index d7d90f1..9ef771e 100644
+--- a/frontend/vite.config.js
++++ b/frontend/vite.config.js
+@@ -7,6 +7,11 @@ export default defineConfig({
+     port: 5174,
+     strictPort: true,
+     proxy: {
++      "/api/bank": {
++        target: "http://127.0.0.1:8081",
++        changeOrigin: true,
++        rewrite: (p) => p.replace(/^\/api\/bank/, ""),
++      },
+       "/api/aa": {
+         target: "http://127.0.0.1:8082",
+         changeOrigin: true,
+-- 
+2.43.0
+

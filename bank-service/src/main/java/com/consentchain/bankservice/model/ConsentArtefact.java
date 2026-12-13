@@ -3,6 +3,7 @@ package com.consentchain.bankservice.model;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "consent_artefacts")
@@ -19,6 +20,11 @@ public class ConsentArtefact {
     private String purpose;
 
     private String dataScope;
+
+    private String customerPan;
+    private String fipId;
+    private LocalDate fromDate;
+    private LocalDate toDate;
 
     private LocalDateTime validTill;
 

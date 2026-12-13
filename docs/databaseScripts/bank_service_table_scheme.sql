@@ -47,3 +47,4 @@ CREATE TABLE consent_artefacts (
     valid_till DATETIME,
     status VARCHAR(20)
 );
+

@@ -1,0 +1,65 @@
+param([string]$RepoRoot = (Split-Path -Parent $PSScriptRoot))
+$ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+$TempLogs = Join-Path $env:TEMP "consentchain-demo"
+New-Item -ItemType Directory -Force -Path $TempLogs | Out-Null
+
+$envFile = Join-Path $RepoRoot ".env"
+if (-not (Test-Path -LiteralPath $envFile)) {
+    throw "Create $envFile from .env.example and fill local-only credentials first."
+}
+Get-Content -LiteralPath $envFile | ForEach-Object {
+    $line = $_.Trim()
+    if (-not $line -or $line.StartsWith("#")) { return }
+    $separator = $line.IndexOf("=")
+    if ($separator -lt 1) { return }
+    $name = $line.Substring(0, $separator).Trim()
+    $value = $line.Substring($separator + 1).Trim().Trim('"').Trim("'")
+    [Environment]::SetEnvironmentVariable($name, $value, "Process")
+}
+
+$required = @("SPRING_DATASOURCE_USERNAME", "SPRING_DATASOURCE_PASSWORD", "AA_AUTH_TOKEN_SECRET",
+    "INSTITUTION_AUTH_TOKEN_SECRET", "BANK_SERVICE_AUTH_TOKEN", "FIP_AA_API_KEY", "BANK_AA_API_KEY")
+$missing = @($required | Where-Object { -not [Environment]::GetEnvironmentVariable($_, "Process") })
+if ($missing.Count) { throw "Missing values in .env: $($missing -join ', ')" }
+
+function Test-Port([int]$Port) {
+    $client = [System.Net.Sockets.TcpClient]::new()
+    try { $task = $client.ConnectAsync("127.0.0.1", $Port); return $task.Wait(500) -and $client.Connected }
+    catch { return $false }
+    finally { $client.Dispose() }
+}
+
+if (-not (Test-Port 3306)) { throw "MySQL is not reachable on 3306. Start MySQL and initialize the demo databases before continuing." }
+
+function Start-LoggedProcess([string]$Name, [string]$WorkingDirectory, [string]$Command) {
+    $port = @{ bank = 8081; aggregator = 8082; frontend = 5174 }[$Name]
+    if (Test-Port $port) { Write-Host "$Name already responds on $port"; return }
+    $stdout = Join-Path $TempLogs "$Name.out.log"
+    $stderr = Join-Path $TempLogs "$Name.err.log"
+    $proc = Start-Process -FilePath $env:ComSpec -ArgumentList @("/c", $Command) -WorkingDirectory $WorkingDirectory `
+        -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    Write-Host "Started $Name (PID $($proc.Id)); logs: $stdout"
+}
+
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/bank_service_db"
+Start-LoggedProcess "bank" (Join-Path $RepoRoot "bank-service") 'mvn.cmd spring-boot:run'
+$deadline = (Get-Date).AddSeconds(90)
+while (-not (Test-Port 8081) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+if (-not (Test-Port 8081)) { throw "bank-service did not open 8081. Inspect $TempLogs\bank.err.log" }
+
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/aggregator_service_db"
+Start-LoggedProcess "aggregator" (Join-Path $RepoRoot "aggregator-service") 'mvn.cmd spring-boot:run'
+$deadline = (Get-Date).AddSeconds(120)
+while (-not (Test-Port 8082) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+if (-not (Test-Port 8082)) { throw "aggregator-service did not open 8082. Inspect $TempLogs\aggregator.err.log" }
+
+Start-LoggedProcess "frontend" (Join-Path $RepoRoot "frontend") 'npm.cmd run dev'
+$deadline = (Get-Date).AddSeconds(60)
+while (-not (Test-Port 5174) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+if (-not (Test-Port 5174)) { throw "frontend did not open 5174. Inspect $TempLogs\frontend.err.log" }
+
+Write-Host "ConsentChain local services are listening: MySQL 3306, bank 8081, aggregator 8082, frontend 5174."
+if ($env:BLOCKCHAIN_ENABLED -eq "true" -and -not (Test-Port 8545)) {
+    Write-Warning "BLOCKCHAIN_ENABLED=true but Besu RPC 8545 is unavailable. Start the existing Besu network separately."
+}

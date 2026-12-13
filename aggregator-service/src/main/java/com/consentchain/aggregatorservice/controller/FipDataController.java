@@ -36,14 +36,16 @@ public class FipDataController {
             @RequestParam String consentId,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
 
-        authorizationService.requireConsentOwner(consentService.getConsent(consentId), principal);
+        var consent = consentService.getConsent(consentId);
+        authorizationService.requireConsentOwner(consent, principal);
 
         try {
 
             String response =
                     fipDataService.fetchAccountData(
                             accountNumber,
-                            consentId
+                            consentId,
+                            consent.getFipId()
                     );
 
             return ResponseEntity.ok(response);
@@ -70,7 +72,8 @@ public class FipDataController {
             String toDate,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
 
-        authorizationService.requireConsentOwner(consentService.getConsent(consentId), principal);
+        var consent = consentService.getConsent(consentId);
+        authorizationService.requireConsentOwner(consent, principal);
 
         try {
 
@@ -79,7 +82,8 @@ public class FipDataController {
                             accountNumber,
                             consentId,
                             fromDate,
-                            toDate
+                            toDate,
+                            consent.getFipId()
                     );
 
             return ResponseEntity.ok(response);
@@ -102,14 +106,16 @@ public class FipDataController {
             @RequestParam String consentId,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
 
-        authorizationService.requireConsentOwner(consentService.getConsent(consentId), principal);
+        var consent = consentService.getConsent(consentId);
+        authorizationService.requireConsentOwner(consent, principal);
 
         try {
 
             String response =
                     fipDataService.fetchLoans(
                             accountNumber,
-                            consentId
+                            consentId,
+                            consent.getFipId()
                     );
 
             return ResponseEntity.ok(response);

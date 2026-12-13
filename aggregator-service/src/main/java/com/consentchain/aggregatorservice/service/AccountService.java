@@ -1,7 +1,4 @@
 package com.consentchain.aggregatorservice.service;
-import com.consentchain.aggregatorservice.dto.LinkBankRequest;
-import com.consentchain.aggregatorservice.dto.AccountLinkResult;
-import com.consentchain.aggregatorservice.dto.BankAccountOption;
 import com.consentchain.aggregatorservice.dto.LinkedBankAccountResponse;
 import com.consentchain.aggregatorservice.model.AuditAction;
 import com.consentchain.aggregatorservice.model.LinkedBankAccount;
@@ -9,7 +6,6 @@ import com.consentchain.aggregatorservice.model.User;
 import com.consentchain.aggregatorservice.repository.LinkedBankAccountRepository;
 import com.consentchain.aggregatorservice.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -18,8 +14,12 @@ import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.time.Instant;
+import java.util.concurrent.ConcurrentHashMap;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @Service
 public class AccountService {
@@ -34,6 +34,11 @@ public class AccountService {
     @Value("${BANK_SERVICE_AUTH_TOKEN:}")
     private String bankServiceAuthToken;
 
+    @Value("${frontend.base-url:http://localhost:5174}")
+    private String frontendBaseUrl;
+
+    private final Map<String, PendingAuthorization> pendingAuthorizations = new ConcurrentHashMap<>();
+
 
     public AccountService(
             UserRepository userRepository,
@@ -47,92 +52,63 @@ public class AccountService {
         this.auditService = auditService;
     }
 
-    public AccountLinkResult linkBank(LinkBankRequest request) {
+    public String startHostedAuthorization(Long userId) {
+        userRepository.findById(userId).orElseThrow(() -> new RuntimeException("AA user not found"));
+        String state = UUID.randomUUID().toString();
+        pendingAuthorizations.put(state, new PendingAuthorization(userId, Instant.now().plusSeconds(300)));
+        String redirect = frontendBaseUrl.replaceAll("/$", "") + "/aa/bank-callback";
+        return fipBaseUrl + "/bank/authorization/start?state=" + state + "&redirectUri="
+                + URLEncoder.encode(redirect, StandardCharsets.UTF_8);
+    }
 
-        User user = userRepository
-                .findById(request.getUserId())
-                .orElseThrow(() ->
-                        new RuntimeException("AA user not found"));
-
-        if (bankServiceAuthToken == null || bankServiceAuthToken.isBlank()) {
-            throw new IllegalStateException("BANK_SERVICE_AUTH_TOKEN is required for bank verification");
+    public LinkedBankAccountResponse exchangeHostedAuthorization(Long userId, String code, String state) {
+        PendingAuthorization pending = pendingAuthorizations.get(state);
+        if (pending == null || !pending.userId().equals(userId) || !pending.expiresAt().isAfter(Instant.now())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Bank authorization state is invalid or expired");
         }
-        String url = fipBaseUrl + "/bank/verify-account";
+        if (bankServiceAuthToken == null || bankServiceAuthToken.isBlank()) {
+            throw new IllegalStateException("BANK_SERVICE_AUTH_TOKEN is required for bank authorization exchange");
+        }
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Internal-Service-Token", bankServiceAuthToken);
-        Map<String, Object> verificationRequest = new LinkedHashMap<>();
-        verificationRequest.put("username", request.getUsername());
-        verificationRequest.put("password", request.getPassword());
-        if (request.getBankAccountId() != null) verificationRequest.put("bankAccountId", request.getBankAccountId());
-        ResponseEntity<BankVerificationResponse> response = restTemplate.exchange(
-                url, HttpMethod.POST, new HttpEntity<>(verificationRequest, headers), BankVerificationResponse.class);
-
-        BankVerificationResponse bank =
-                response.getBody();
-
-        if (bank == null || !bank.isVerified()) {
-            throw new RuntimeException(
-                    "Bank account verification failed"
-            );
+        Map<String, String> request = Map.of("code", code);
+        var grant = restTemplate.exchange(fipBaseUrl + "/bank/authorization/exchange", HttpMethod.POST,
+                new HttpEntity<>(request, headers), HostedAuthorizationGrant.class).getBody();
+        if (grant == null || !state.equals(grant.state()) || grant.account() == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Bank authorization response is invalid");
         }
-
-        String aaPan = normalizePan(user.getPanNumber());
-        String bankPan = normalizePan(bank.getPanNumber());
-        if (aaPan == null || bankPan == null || !aaPan.equals(bankPan)) {
+        pendingAuthorizations.remove(state, pending);
+        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("AA user not found"));
+        if (normalizePan(user.getPanNumber()) == null || normalizePan(grant.panNumber()) == null
+                || !normalizePan(user.getPanNumber()).equals(normalizePan(grant.panNumber()))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.FORBIDDEN, "Bank customer PAN does not match AA user");
         }
-
-        if (request.getBankAccountId() == null) {
-            List<BankAccountOption> options = bank.getAccounts().stream()
-                    .map(account -> new BankAccountOption(account.getAccountId(), account.getBankName(),
-                            account.getAccountNumber().substring(Math.max(0, account.getAccountNumber().length() - 4)),
-                            account.getIfsc()))
-                    .toList();
-            return new AccountLinkResult(true, false, "Select the bank account to link", options, null);
+        var selected = grant.account();
+        if (accountRepository.existsByUserIdAndAccountNumber(userId, selected.accountNumber())) {
+            throw new RuntimeException("Account already linked");
         }
-
-        BankVerificationResponse.BankAccount selected = bank.getAccounts().stream()
-                .filter(account -> request.getBankAccountId().equals(account.getAccountId()))
-                .findFirst().orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.FORBIDDEN, "Selected account was not verified for this customer"));
-
-        if (accountRepository.existsByUserIdAndAccountNumber(
-                user.getId(),
-                selected.getAccountNumber())) {
-
-            throw new RuntimeException(
-                    "Account already linked"
-            );
-        }
-
-        LinkedBankAccount linked =
-                new LinkedBankAccount();
-
+        LinkedBankAccount linked = new LinkedBankAccount();
         linked.setUser(user);
-        linked.setBankName(selected.getBankName());
-        linked.setAccountNumber(selected.getAccountNumber());
-        linked.setIfsc(selected.getIfsc());
-        linked.setBankCustomerId(
-                String.valueOf(bank.getCustomerId())
-        );
-        linked.setCustomerPan(bank.getPanNumber());
+        linked.setBankName(selected.bankName());
+        linked.setAccountNumber(selected.accountNumber());
+        linked.setIfsc(selected.ifsc());
+        linked.setBankCustomerId(String.valueOf(grant.customerId()));
+        linked.setCustomerPan(grant.panNumber());
         linked.setStatus("LINKED");
         linked.setLinkedAt(LocalDateTime.now());
-
-        LinkedBankAccount saved =
-                accountRepository.save(linked);
-
-        auditService.log(
-                user,
-                AuditAction.BANK_LINKED,
-                "Linked " + selected.getBankName()
-                + " account ending "
-                        + selected.getAccountNumber().substring(Math.max(0, selected.getAccountNumber().length() - 4))
-        );
-
-        return new AccountLinkResult(true, true, "Bank account linked", List.of(), LinkedBankAccountResponse.from(saved));
+        LinkedBankAccount saved = accountRepository.save(linked);
+        auditService.log(user, AuditAction.BANK_LINKED, "Linked " + selected.bankName()
+                + " account ending " + selected.accountNumber().substring(Math.max(0, selected.accountNumber().length() - 4)));
+        return LinkedBankAccountResponse.from(saved);
     }
+
+    private record PendingAuthorization(Long userId, Instant expiresAt) {}
+    public record HostedAuthorizationAccount(Long accountId, String bankName, String accountNumber, String ifsc) {}
+    public record HostedAuthorizationGrant(String state, Long customerId, String panNumber, String customerName,
+                                           HostedAuthorizationAccount account) {}
 
     private String normalizePan(String pan) {
         return pan == null || pan.isBlank() ? null : pan.trim().toUpperCase(java.util.Locale.ROOT);
@@ -147,93 +123,4 @@ public class AccountService {
         return accountRepository.findByUserId(userId);
     }
 
-    /*
-     * This class represents the response
-     * coming from the FIP.
-     */
-    public static class BankVerificationResponse {
-
-        private boolean verified;
-        private Long customerId;
-        private String customerName;
-        private String panNumber;
-        private String bankName;
-        private String accountNumber;
-        private String ifsc;
-        private List<BankAccount> accounts = List.of();
-
-        public boolean isVerified() {
-            return verified;
-        }
-
-        public void setVerified(boolean verified) {
-            this.verified = verified;
-        }
-
-        public Long getCustomerId() {
-            return customerId;
-        }
-
-        public void setCustomerId(Long customerId) {
-            this.customerId = customerId;
-        }
-
-        public String getCustomerName() {
-            return customerName;
-        }
-
-        public void setCustomerName(String customerName) {
-            this.customerName = customerName;
-        }
-
-        public String getPanNumber() {
-            return panNumber;
-        }
-
-        public void setPanNumber(String panNumber) {
-            this.panNumber = panNumber;
-        }
-
-        public String getBankName() {
-            return bankName;
-        }
-
-        public void setBankName(String bankName) {
-            this.bankName = bankName;
-        }
-
-        public String getAccountNumber() {
-            return accountNumber;
-        }
-
-        public void setAccountNumber(String accountNumber) {
-            this.accountNumber = accountNumber;
-        }
-
-        public String getIfsc() {
-            return ifsc;
-        }
-
-        public void setIfsc(String ifsc) {
-            this.ifsc = ifsc;
-        }
-
-        public List<BankAccount> getAccounts() { return accounts == null ? List.of() : accounts; }
-        public void setAccounts(List<BankAccount> accounts) { this.accounts = accounts; }
-
-        public static class BankAccount {
-            private Long accountId;
-            private String bankName;
-            private String accountNumber;
-            private String ifsc;
-            public Long getAccountId() { return accountId; }
-            public void setAccountId(Long accountId) { this.accountId = accountId; }
-            public String getBankName() { return bankName; }
-            public void setBankName(String bankName) { this.bankName = bankName; }
-            public String getAccountNumber() { return accountNumber; }
-            public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
-            public String getIfsc() { return ifsc; }
-            public void setIfsc(String ifsc) { this.ifsc = ifsc; }
-        }
-    }
 }

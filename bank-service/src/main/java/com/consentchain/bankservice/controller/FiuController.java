@@ -4,6 +4,7 @@ import com.consentchain.bankservice.dto.DataRequestCreateRequest;
 import com.consentchain.bankservice.dto.DataRequestResponse;
 import com.consentchain.bankservice.dto.DataRequestResultRequest;
 import com.consentchain.bankservice.service.FiuDataRequestService;
+import com.consentchain.bankservice.service.ServiceToServiceAuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,13 +15,16 @@ import org.springframework.web.bind.annotation.*;
 public class FiuController {
 
     private final FiuDataRequestService fiuDataRequestService;
+    private final ServiceToServiceAuthService serviceAuthService;
 
 
     public FiuController(
-            FiuDataRequestService fiuDataRequestService) {
+            FiuDataRequestService fiuDataRequestService,
+            ServiceToServiceAuthService serviceAuthService) {
 
         this.fiuDataRequestService =
                 fiuDataRequestService;
+        this.serviceAuthService = serviceAuthService;
     }
 
 
@@ -30,10 +34,12 @@ public class FiuController {
 
     @PostMapping("/data-request")
     public ResponseEntity<DataRequestResponse> createDataRequest(
+            @RequestHeader(value = ServiceToServiceAuthService.HEADER_NAME, required = false) String serviceToken,
             @Valid
             @RequestBody
             DataRequestCreateRequest request) {
 
+        serviceAuthService.requireAggregator(serviceToken);
         DataRequestResponse response =
                 fiuDataRequestService
                         .createDataRequest(
@@ -51,7 +57,10 @@ public class FiuController {
 
     @GetMapping("/data-request/{requestId}")
     public ResponseEntity<DataRequestResponse> getDataRequest(
-            @PathVariable String requestId) {
+            @PathVariable String requestId,
+            @RequestHeader(value = ServiceToServiceAuthService.HEADER_NAME, required = false) String serviceToken) {
+
+        serviceAuthService.requireAggregator(serviceToken);
 
         DataRequestResponse response =
                 fiuDataRequestService
@@ -71,9 +80,11 @@ public class FiuController {
             "/data-request/{requestId}/result")
     public ResponseEntity<DataRequestResponse> receiveResult(
             @PathVariable String requestId,
+            @RequestHeader(value = ServiceToServiceAuthService.HEADER_NAME, required = false) String serviceToken,
             @RequestBody
             DataRequestResultRequest request) {
 
+        serviceAuthService.requireAggregator(serviceToken);
         DataRequestResponse response =
                 fiuDataRequestService
                         .updateDataRequestResult(

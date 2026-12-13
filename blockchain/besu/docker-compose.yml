@@ -8,7 +8,9 @@ services:
       - validator1-data:/data
     ports:
       - "8545:8545"
-    networks: [consent-chain]
+    networks:
+      consent-chain:
+        ipv4_address: 172.30.0.2
     restart: unless-stopped
   validator2:
     image: hyperledger/besu:24.12.2
@@ -17,7 +19,9 @@ services:
     volumes:
       - ./network:/network:ro
       - validator2-data:/data
-    networks: [consent-chain]
+    networks:
+      consent-chain:
+        ipv4_address: 172.30.0.3
     restart: unless-stopped
   validator3:
     image: hyperledger/besu:24.12.2
@@ -26,7 +30,9 @@ services:
     volumes:
       - ./network:/network:ro
       - validator3-data:/data
-    networks: [consent-chain]
+    networks:
+      consent-chain:
+        ipv4_address: 172.30.0.4
     restart: unless-stopped
   validator4:
     image: hyperledger/besu:24.12.2
@@ -35,12 +41,17 @@ services:
     volumes:
       - ./network:/network:ro
       - validator4-data:/data
-    networks: [consent-chain]
+    networks:
+      consent-chain:
+        ipv4_address: 172.30.0.5
     restart: unless-stopped
 
 networks:
   consent-chain:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 volumes:
   validator1-data:
   validator2-data:

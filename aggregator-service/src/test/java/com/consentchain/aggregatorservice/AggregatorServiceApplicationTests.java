@@ -9,7 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "fiu.base-url=http://localhost:8081"
+        "fiu.base-url=http://localhost:8081",
+        "partners.sync-poll-delay-ms=60000"
 })
 class AggregatorServiceApplicationTests {
 

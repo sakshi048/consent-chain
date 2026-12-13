@@ -17,8 +17,27 @@ server:
   port: 8082
 
 fip:
-  base-url: ${FIP_BASE_URL}
-  aa-api-key: ${FIP_AA_API_KEY}
+  base-url: ${FIP_BASE_URL:http://localhost:8081}
+  aa-api-key: ${FIP_AA_API_KEY:}
+
+fiu:
+  base-url: ${FIU_BASE_URL:${FIP_BASE_URL:http://localhost:8081}}
+
+partners:
+  fip-connectors: ${FIP_CONNECTORS:}
+  fiu-connectors: ${FIU_CONNECTORS:}
+  http:
+    connect-timeout-ms: ${PARTNER_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${PARTNER_READ_TIMEOUT_MS:10000}
+    max-attempts: ${PARTNER_MAX_ATTEMPTS:3}
+
+institutions:
+  verified-fiu-ids: ${VERIFIED_FIU_IDS:BAJAJ}
+  verified-fip-ids: ${VERIFIED_FIP_IDS:HDFC,ICICI}
+  default-fip-id: ${DEFAULT_FIP_ID:HDFC}
+
+frontend:
+  base-url: ${FRONTEND_BASE_URL:http://localhost:5174}
 
 blockchain:
   enabled: ${BLOCKCHAIN_ENABLED:false}

@@ -31,21 +31,18 @@ public class DataRequestExecutionController {
     @PostMapping("/{requestId}/execute")
     public ResponseEntity<?> executeDataRequest(
             @PathVariable String requestId,
-            @RequestParam String accountNumber,
+            @RequestParam Long accountId,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
 
         authorizationService.requireDataRequestOwner(dataRequestService.getDataRequest(requestId), principal);
 
         try {
 
-            Map<String, Object> response =
-                    executionService
-                            .executeDataRequest(
-                                    requestId,
-                                    accountNumber);
-
-            return ResponseEntity.ok(
-                    response);
+            Map<String, Object> result = executionService.executeDataRequest(requestId, accountId);
+            if (Boolean.FALSE.equals(result.get("success"))) {
+                return ResponseEntity.status(502).body(result);
+            }
+            return ResponseEntity.ok(result);
 
         } catch (RuntimeException e) {
 

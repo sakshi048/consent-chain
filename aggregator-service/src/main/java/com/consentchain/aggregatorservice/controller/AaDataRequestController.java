@@ -1,6 +1,7 @@
 package com.consentchain.aggregatorservice.controller;
 
 import com.consentchain.aggregatorservice.dto.AaDataRequestCreateRequest;
+import com.consentchain.aggregatorservice.dto.InstitutionDataRequestResponse;
 import com.consentchain.aggregatorservice.model.AaDataRequest;
 import com.consentchain.aggregatorservice.service.AaDataRequestService;
 import com.consentchain.aggregatorservice.security.AuthenticatedPrincipal;
@@ -43,7 +44,7 @@ public class AaDataRequestController {
 
             return ResponseEntity
                     .status(HttpStatus.CREATED)
-                    .body(response);
+                    .body(InstitutionDataRequestResponse.from(response));
 
         } catch (RuntimeException e) {
 
@@ -56,6 +57,29 @@ public class AaDataRequestController {
     // =========================================================
     // GET DATA REQUEST
     // =========================================================
+
+    @GetMapping
+    public ResponseEntity<?> listDataRequests(
+            @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
+        if (principal.hasRole("FIU")) {
+            return ResponseEntity.ok(dataRequestService.getRequestsForFiu(principal.institutionId()).stream()
+                    .map(InstitutionDataRequestResponse::from).toList());
+        }
+        if (principal.hasRole("FIP") || principal.hasRole("ADMIN")) {
+            if (principal.hasRole("ADMIN")) return ResponseEntity.ok(dataRequestService.getAllRequestsForAdmin().stream()
+                    .map(InstitutionDataRequestResponse::from).toList());
+            return ResponseEntity.ok(dataRequestService.getRequestsForFip(principal.institutionId()).stream()
+                    .map(InstitutionDataRequestResponse::from).toList());
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Institution role required");
+    }
+
+    @GetMapping("/available-fips")
+    public ResponseEntity<?> availableFips(
+            @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
+        if (!principal.hasRole("FIU")) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("FIU role required");
+        return ResponseEntity.ok(dataRequestService.getVerifiedFips());
+    }
 
     @GetMapping("/{requestId}")
     public ResponseEntity<?> getDataRequest(
@@ -73,6 +97,23 @@ public class AaDataRequestController {
                     .body(e.getMessage());
         }
         authorizationService.requireDataRequestRead(response, principal);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(InstitutionDataRequestResponse.from(response));
+    }
+
+    @GetMapping("/{requestId}/result")
+    public ResponseEntity<?> getDataRequestResult(
+            @PathVariable String requestId,
+            @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
+        if (!principal.hasRole("FIU")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("FIU role required");
+        }
+        AaDataRequest request;
+        try {
+            request = dataRequestService.getDataRequest(requestId);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+        authorizationService.requireDataRequestRead(request, principal);
+        return ResponseEntity.ok(dataRequestService.getFiuResult(request));
     }
 }

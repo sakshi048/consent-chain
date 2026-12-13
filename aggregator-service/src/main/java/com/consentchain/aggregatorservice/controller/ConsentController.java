@@ -51,7 +51,8 @@ public class ConsentController {
                             request.getPurpose(),
                             request.getDataScopes(),
                             request.getFromDate(),
-                            request.getToDate()
+                            request.getToDate(),
+                            request.getFipId()
                     );
 
             return ResponseEntity

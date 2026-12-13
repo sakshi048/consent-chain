@@ -26,6 +26,9 @@ public class AaDataRequest {
     @Column(nullable = false)
     private String fiuId;
 
+    @Column(name = "fip_id")
+    private String fipId;
+
     @Column(nullable = false)
     private String purpose;
 
@@ -45,6 +48,15 @@ public class AaDataRequest {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private DataRequestStatus status;
+
+    @Column(name = "fulfillment_attempts", nullable = false)
+    private int fulfillmentAttempts;
+
+    @Column(name = "last_attempt_at")
+    private LocalDateTime lastAttemptAt;
+
+    @Column(name = "last_error", length = 1000)
+    private String lastError;
 
     @Column(
             name = "created_at",
@@ -82,6 +94,9 @@ public class AaDataRequest {
     public void setFiuId(String fiuId) {
         this.fiuId = fiuId;
     }
+
+    public String getFipId() { return fipId; }
+    public void setFipId(String fipId) { this.fipId = fipId; }
 
     public String getPurpose() {
         return purpose;
@@ -130,6 +145,13 @@ public class AaDataRequest {
     public void setStatus(DataRequestStatus status) {
         this.status = status;
     }
+
+    public int getFulfillmentAttempts() { return fulfillmentAttempts; }
+    public void setFulfillmentAttempts(int fulfillmentAttempts) { this.fulfillmentAttempts = fulfillmentAttempts; }
+    public LocalDateTime getLastAttemptAt() { return lastAttemptAt; }
+    public void setLastAttemptAt(LocalDateTime lastAttemptAt) { this.lastAttemptAt = lastAttemptAt; }
+    public String getLastError() { return lastError; }
+    public void setLastError(String lastError) { this.lastError = lastError; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

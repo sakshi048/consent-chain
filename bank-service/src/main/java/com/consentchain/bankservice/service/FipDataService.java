@@ -9,6 +9,7 @@ import com.consentchain.bankservice.repository.AccountRepository;
 import com.consentchain.bankservice.repository.ConsentArtefactRepository;
 import com.consentchain.bankservice.repository.LoanHistoryRepository;
 import com.consentchain.bankservice.repository.TransactionRepository;
+import com.consentchain.bankservice.repository.CustomerRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -24,24 +25,27 @@ public class FipDataService {
     private final TransactionRepository transactionRepository;
     private final LoanHistoryRepository loanHistoryRepository;
     private final ConsentArtefactRepository consentArtefactRepository;
+    private final CustomerRepository customerRepository;
 
     public FipDataService(
             AccountRepository accountRepository,
             TransactionRepository transactionRepository,
             LoanHistoryRepository loanHistoryRepository,
-            ConsentArtefactRepository consentArtefactRepository) {
+            ConsentArtefactRepository consentArtefactRepository,
+            CustomerRepository customerRepository) {
 
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.loanHistoryRepository = loanHistoryRepository;
         this.consentArtefactRepository = consentArtefactRepository;
+        this.customerRepository = customerRepository;
     }
 
     // =========================================================
     // COMMON CONSENT VALIDATION
     // =========================================================
 
-    private ConsentArtefact validateConsent(String consentId) {
+    private ConsentArtefact validateConsent(String consentId, String requiredScope) {
 
         if (consentId == null || consentId.isBlank()) {
             throw new RuntimeException("Consent ID is required");
@@ -73,6 +77,14 @@ public class FipDataService {
                     "Consent has expired");
         }
 
+        boolean scopeAllowed = consent.getDataScope() != null
+                && java.util.Arrays.stream(consent.getDataScope().split(","))
+                .map(String::trim)
+                .anyMatch(scope -> scope.equalsIgnoreCase(requiredScope));
+        if (!scopeAllowed) {
+            throw new RuntimeException("Consent does not authorize " + requiredScope + " data");
+        }
+
         return consent;
     }
 
@@ -80,7 +92,7 @@ public class FipDataService {
     // FIND ACCOUNT
     // =========================================================
 
-    private Account findAccount(String accountNumber) {
+    private Account findAccount(String accountNumber, ConsentArtefact consent) {
 
         if (accountNumber == null ||
                 accountNumber.isBlank()) {
@@ -89,11 +101,23 @@ public class FipDataService {
                     "Account number is required");
         }
 
-        return accountRepository
+        Account account = accountRepository
                 .findByAccountNumber(accountNumber)
                 .orElseThrow(() ->
                         new RuntimeException(
                                 "Account not found"));
+        String accountPan = customerRepository.findById(account.getCustomerId())
+                .map(customer -> customer.getPanNumber())
+                .orElse(null);
+        if (consent.getCustomerPan() == null || accountPan == null
+                || !consent.getCustomerPan().trim().equalsIgnoreCase(accountPan.trim())) {
+            throw new RuntimeException("Account does not belong to the customer authorized by this consent");
+        }
+        if (consent.getFipId() == null || account.getBankName() == null
+                || !consent.getFipId().equalsIgnoreCase(account.getBankName())) {
+            throw new RuntimeException("Account is not held by the FIP named in this consent");
+        }
+        return account;
     }
 
     // =========================================================
@@ -106,11 +130,11 @@ public class FipDataService {
 
         // 1. Validate consent
         ConsentArtefact consent =
-                validateConsent(consentId);
+                validateConsent(consentId, "ACCOUNT");
 
         // 2. Find account
         Account account =
-                findAccount(accountNumber);
+                findAccount(accountNumber, consent);
 
         // 3. Prepare response
         Map<String, Object> response =
@@ -159,28 +183,34 @@ public class FipDataService {
 
         // 1. Validate consent
         ConsentArtefact consent =
-                validateConsent(consentId);
+                validateConsent(consentId, "TRANSACTIONS");
 
         // 2. Find account
         Account account =
-                findAccount(accountNumber);
+                findAccount(accountNumber, consent);
+
+        if (consent.getFromDate() == null || consent.getToDate() == null) {
+            throw new RuntimeException("Consent data period is missing");
+        }
+        LocalDate requestedFrom = fromDate == null ? consent.getFromDate() : fromDate;
+        LocalDate requestedTo = toDate == null ? consent.getToDate() : toDate;
+        if (requestedFrom.isBefore(consent.getFromDate()) || requestedTo.isAfter(consent.getToDate())) {
+            throw new RuntimeException("Requested transaction dates exceed the consent period");
+        }
+        if (requestedFrom.isAfter(requestedTo)) {
+            throw new RuntimeException("fromDate cannot be after toDate");
+        }
 
         // 3. Fetch transactions
         List<Transaction> transactions;
 
-        if (fromDate != null && toDate != null) {
-
-            if (fromDate.isAfter(toDate)) {
-                throw new RuntimeException(
-                        "fromDate cannot be after toDate");
-            }
-
+        if (requestedFrom != null && requestedTo != null) {
             transactions =
                     transactionRepository
                             .findByAccountIdAndTxnDateBetween(
                                     account.getId(),
-                                    fromDate,
-                                    toDate);
+                                    requestedFrom,
+                                    requestedTo);
 
         } else {
 
@@ -231,11 +261,11 @@ public class FipDataService {
 
         // 1. Validate consent
         ConsentArtefact consent =
-                validateConsent(consentId);
+                validateConsent(consentId, "LOANS");
 
         // 2. Find account
         Account account =
-                findAccount(accountNumber);
+                findAccount(accountNumber, consent);
 
         // 3. Fetch loans
         List<LoanHistory> loans =

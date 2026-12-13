@@ -10,5 +10,7 @@ public interface BlockchainAuditEventRepository extends JpaRepository<Blockchain
     boolean existsByEventKey(String eventKey);
     Optional<BlockchainAuditEvent> findByEventKey(String eventKey);
     List<BlockchainAuditEvent> findByConsentIdOrderByCreatedAtAsc(String consentId);
+    List<BlockchainAuditEvent> findAllByOrderByCreatedAtDesc();
     List<BlockchainAuditEvent> findTop50ByStatusInOrderByCreatedAtAsc(List<BlockchainAuditStatus> statuses);
+    long countByStatus(BlockchainAuditStatus status);
 }

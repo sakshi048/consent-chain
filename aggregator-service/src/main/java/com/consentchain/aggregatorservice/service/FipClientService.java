@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -16,18 +17,18 @@ import java.util.Map;
 public class FipClientService {
 
     private final RestTemplate restTemplate;
-
-    @Value("${fip.base-url}")
-    private String fipBaseUrl;
+    private final PartnerEndpointResolver endpoints;
 
     @Value("${fip.aa-api-key}")
     private String aaApiKey;
 
 
     public FipClientService(
-            RestTemplate restTemplate) {
+            RestTemplate restTemplate,
+            PartnerEndpointResolver endpoints) {
 
         this.restTemplate = restTemplate;
+        this.endpoints = endpoints;
     }
 
 
@@ -39,10 +40,14 @@ public class FipClientService {
             String consentId,
             String purpose,
             String dataScope,
-            LocalDateTime validTill) {
+            LocalDateTime validTill,
+            String customerPan,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String fipId) {
 
         String url =
-                fipBaseUrl +
+                endpoints.fip(fipId) +
                         "/fip/consents";
 
 
@@ -59,6 +64,10 @@ public class FipClientService {
         body.put("purpose", purpose);
         body.put("dataScope", dataScope);
         body.put("validTill", validTill);
+        body.put("customerPan", customerPan);
+        body.put("fromDate", fromDate);
+        body.put("toDate", toDate);
+        body.put("fipId", fipId);
 
 
         HttpHeaders headers =
@@ -100,11 +109,10 @@ public class FipClientService {
     // REVOKE CONSENT AT FIP
     // =========================================================
 
-    public void revokeConsentAtFip(
-            String consentId) {
+    public void revokeConsentAtFip(String consentId, String fipId) {
 
         String url =
-                fipBaseUrl
+                endpoints.fip(fipId)
                         + "/fip/consents/"
                         + consentId
                         + "/revoke";

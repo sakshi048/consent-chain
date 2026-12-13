@@ -12,5 +12,7 @@ public enum RequestStatus {
 
     DATA_RECEIVED,
 
+    FULFILLMENT_FAILED,
+
     REJECTED
 }
