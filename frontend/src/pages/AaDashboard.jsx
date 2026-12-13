@@ -3,6 +3,7 @@ import { FiActivity, FiAlertCircle, FiArrowRight, FiCheckCircle, FiClock, FiFile
 import { api } from "../api";
 import { getSession, setSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
+import { BankLogo, hasBankBrand, resolveBankBrand } from "../components/BankBrand";
 import "./AaDashboard.css";
 
 const panel = "rounded-xl border border-slate-200 bg-white shadow-sm";
@@ -10,7 +11,14 @@ const primaryButton = "inline-flex items-center justify-center gap-2 rounded-lg 
 
 const date = (value) => value ? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
 const dateTime = (value) => value ? new Date(value).toLocaleString() : "—";
-const stateText = (value) => String(value || "UNKNOWN").replaceAll("_", " ");
+const REQUEST_STATUS_LABELS = {
+    PENDING_CONSENT: "Waiting for your decision",
+    CONSENT_APPROVED: "Approved · choose an account",
+    DATA_REQUESTED: "Data fulfillment in progress",
+    DATA_RECEIVED: "Data delivered",
+    FULFILLMENT_FAILED: "Delivery failed · retry available",
+};
+const stateText = (value) => REQUEST_STATUS_LABELS[value] || String(value || "UNKNOWN").replaceAll("_", " ");
 
 function Status({ value }) {
     const tone = value === "ACTIVE" || value === "VERIFIED" || value === "SUBMITTED"
@@ -27,7 +35,7 @@ function ConsentTable({ rows, selectedId, onSelect, emptyMessage }) {
         <table className="w-full min-w-[790px] table-fixed border-collapse text-left text-sm">
             <colgroup><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /><col style={{ width: "25%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /><col style={{ width: "15%" }} /></colgroup>
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr><th className="px-4 py-3">Consent ID</th><th className="px-4 py-3">FIU</th><th className="px-4 py-3">Purpose</th><th className="px-4 py-3">Valid till</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr>
+                <tr><th className="px-4 py-3">Consent ID</th><th className="px-4 py-3">FIU</th><th className="px-4 py-3">Purpose</th><th className="px-4 py-3">Data through</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
                 {rows.map((consent) => <tr key={consent.consentId} tabIndex={0} onClick={() => onSelect(consent)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(consent); } }} className={`aa-consent-row transition-colors hover:bg-teal-50/60 ${selectedId === consent.consentId ? "is-selected" : ""}`}>
@@ -225,7 +233,7 @@ export default function AaDashboard() {
             {activeView === "accounts" && <section className="aa-account-page">
                 <article className={`${panel} aa-connect-card`}><div className="aa-connect-icon"><FiLink2 /></div><div><p className="aa-overline">SECURE BANK AUTHORIZATION</p><h2>Link a bank account</h2><p className="aa-muted-copy">Your bank credentials are entered on the bank-hosted page. ConsentChain receives only the account you choose.</p><button className={primaryButton} onClick={startBankAuthorization} disabled={working}>{working ? "Opening bank page…" : "Connect to your bank"}<FiArrowRight /></button></div></article>
                 <section className={`${panel} aa-linked-list`}><header className="aa-panel-heading"><div><h2>Linked Accounts</h2><p>Only masked account numbers are shown.</p></div><span className="aa-record-count">{accounts.length} accounts</span></header>
-                    {loading ? <p className="aa-empty-message">Loading linked accounts…</p> : accounts.length === 0 ? <div className="aa-empty-message"><FiLink2 /><strong>No bank accounts linked yet</strong><span>Connect a bank to choose an account for future data requests.</span></div> : <div className="aa-account-grid">{accounts.map((account) => <article className="aa-account-card" key={account.id}><div className="aa-bank-avatar"><FiLink2 /></div><div className="aa-account-main"><strong>{account.bankName || "Bank account"}</strong><p>Account ending {account.accountNumberLastFour || "••••"}</p><small>{account.ifsc ? `IFSC ${account.ifsc}` : "IFSC not provided"}{account.linkedAt ? ` · linked ${date(account.linkedAt)}` : ""}</small></div><Status value={account.status} /></article>)}</div>}
+                    {loading ? <p className="aa-empty-message">Loading linked accounts…</p> : accounts.length === 0 ? <div className="aa-empty-message"><FiLink2 /><strong>No bank accounts linked yet</strong><span>Connect a bank to choose an account for future data requests.</span></div> : <div className="aa-account-grid">{accounts.map((account) => <article className="aa-account-card" key={account.id}><BankLogo name={account.bankName} className="aa-bank-logo" />{!hasBankBrand(account.bankName) && <div className="aa-bank-avatar"><FiLink2 /></div>}<div className="aa-account-main"><strong>{account.bankName || "Bank account"}</strong><p>Account ending {account.accountNumberLastFour || "••••"}</p><small>{account.ifsc ? `IFSC ${account.ifsc}` : "IFSC not provided"}{account.linkedAt ? ` · linked ${date(account.linkedAt)}` : ""}</small></div><Status value={account.status} /></article>)}</div>}
                 </section>
             </section>}
 
@@ -249,15 +257,21 @@ function SummaryCard({ icon: Icon, label, value, tone = "neutral", loading }) {
 }
 
 function ConsentDetails({ consent, request, accounts, working, onApprove, onReject, onRevoke, onAccountChange, selectedAccountId, onRelease, onAudit, auditCount }) {
+    const requestFip = resolveBankBrand(request?.fipId)?.id || String(request?.fipId || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const compatibleAccounts = accounts.filter((account) => {
+        if (account.status !== "LINKED") return false;
+        const bank = resolveBankBrand(account.bankName)?.id || String(account.bankName || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace("BANK", "");
+        return !requestFip || bank === requestFip;
+    });
     return <aside className={`${panel} aa-details-panel`}>
         <header className="aa-panel-heading"><div><h2>Consent Details</h2><p>{consent ? "Review this permission and its status." : "Select a consent to inspect its terms."}</p></div></header>
         {!consent ? <div className="aa-empty-message"><FiFileText /><span>Select a consent from the list to view its details.</span></div> : <div className="aa-detail-content">
-            <DetailRow label="Consent ID" value={consent.consentId} /><DetailRow label="Request ID" value={consent.requestId} /><DetailRow label="FIU" value={consent.fiuId} /><DetailRow label="Purpose" value={consent.purpose} /><DetailRow label="Data scope" value={Array.isArray(consent.dataScopes) ? consent.dataScopes.join(", ") : "—"} /><DetailRow label="Valid from" value={date(consent.fromDate)} /><DetailRow label="Valid till" value={date(consent.toDate || consent.expiresAt)} /><div className="aa-detail-row"><span>Status</span><Status value={consent.status} /></div>
+            <DetailRow label="Consent ID" value={consent.consentId} /><DetailRow label="Request ID" value={consent.requestId} /><DetailRow label="FIU" value={consent.fiuId} /><DetailRow label="Purpose" value={consent.purpose} /><DetailRow label="Data scope" value={Array.isArray(consent.dataScopes) ? consent.dataScopes.join(", ") : "—"} /><DetailRow label="Requested data from" value={date(consent.fromDate)} /><DetailRow label="Requested data through" value={date(consent.toDate)} /><DetailRow label="Consent expires" value={date(consent.expiresAt)} /><div className="aa-detail-row"><span>Consent status</span><Status value={consent.status} /></div>
             {request?.status && <div className="aa-workflow-state"><span>Request workflow</span><Status value={request.status} />{request.fulfillmentAttempts > 0 && <small>Delivery attempts: {request.fulfillmentAttempts}</small>}</div>}
             {request?.lastError && <div role="alert" className="aa-workflow-error"><strong>Delivery needs attention</strong><p>{request.lastError}</p></div>}
             {consent.status === "PENDING" && <div className="aa-action-row"><button className={primaryButton} onClick={onApprove} disabled={working}>Approve consent</button><button className="aa-danger-button" onClick={onReject} disabled={working}>Reject</button></div>}
             {consent.status === "ACTIVE" && <button className="aa-danger-button aa-revoke-button" onClick={onRevoke} disabled={working}>Revoke consent</button>}
-            {consent.status === "ACTIVE" && ["CONSENT_APPROVED", "DATA_REQUESTED", "FULFILLMENT_FAILED"].includes(request?.status) && <div className="aa-release-box"><h3>Data delivery</h3><p>Choose a linked account to fulfill the approved request. A failed delivery can be retried.</p><label>Account<select value={selectedAccountId} onChange={(event) => onAccountChange(event.target.value)}><option value="">Select linked account</option>{accounts.filter((account) => account.status === "LINKED").map((account) => <option key={account.id} value={account.id}>{account.bankName} · ending {account.accountNumberLastFour}</option>)}</select></label><button className={primaryButton} onClick={onRelease} disabled={working || !selectedAccountId}>{working ? "Sending data…" : request?.status === "FULFILLMENT_FAILED" ? "Retry delivery" : "Send approved data"}</button></div>}
+            {consent.status === "ACTIVE" && ["CONSENT_APPROVED", "DATA_REQUESTED", "FULFILLMENT_FAILED"].includes(request?.status) && <div className="aa-release-box"><h3>{request?.status === "CONSENT_APPROVED" ? "Choose the account to continue" : request?.status === "FULFILLMENT_FAILED" ? "Retry data delivery" : "Data delivery"}</h3><p>{request?.status === "CONSENT_APPROVED" ? `Consent is active. Select a linked ${request?.fipId || "bank"} account to start the authorized fetch.` : "Choose the linked account for this approved request. A failed delivery can be retried."}</p><label>Account<select value={selectedAccountId} onChange={(event) => onAccountChange(event.target.value)}><option value="">Select linked account</option>{compatibleAccounts.map((account) => <option key={account.id} value={account.id}>{account.bankName} · ending {account.accountNumberLastFour}</option>)}</select></label>{compatibleAccounts.length === 0 && <small>No linked account is available for {request?.fipId || "this provider"}. Link the matching bank account first.</small>}<button className={primaryButton} onClick={onRelease} disabled={working || !selectedAccountId || compatibleAccounts.length === 0}>{working ? "Sending data…" : request?.status === "FULFILLMENT_FAILED" ? "Retry delivery" : "Send approved data"}</button></div>}
             <button className="aa-audit-button" onClick={onAudit}><FiActivity /> View Audit Trail <span>{auditCount}</span></button>
         </div>}
     </aside>;

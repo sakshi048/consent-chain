@@ -1,0 +1,25 @@
+.bank-logo { display: flex; min-width: 0; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #e6e2dd; border-radius: 9px; background: #fff; }
+.bank-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bank-logo-wordmark { display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; color: #173f75; font-family: Arial, sans-serif; line-height: 1; }
+.bank-logo-wordmark strong { font-size: 18px; font-weight: 800; letter-spacing: .02em; }
+.bank-logo-wordmark small { font-size: 8px; font-weight: 700; letter-spacing: .08em; }
+.bank-logo-sbi .bank-logo-wordmark { color: #2875ad; }
+.bank-logo-icici .bank-logo-wordmark { color: #9c1b32; }
+.bank-logo-bajaj .bank-logo-wordmark { color: #1472b8; }
+.portal-topbar-actions > .portal-bank-logo .bank-logo-wordmark strong { font-size: 15px; }
+.portal-topbar-actions > .portal-bank-logo .bank-logo-wordmark small { font-size: 7px; }
+.portal-topbar-actions > .portal-bank-logo { width: 142px; height: 48px; flex: none; padding: 3px 7px; }
+.portal-institution-identity { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; color: #30343b; }
+.portal-institution-identity strong { font-size: 12px; font-weight: 700; }
+.portal-institution-identity small { color: #69717a; font-size: 10px; }
+.aa-account-card .aa-bank-logo { width: 118px; height: 54px; flex: none; padding: 4px; }
+
+@media (max-width: 900px) {
+  .portal-topbar-actions > .portal-bank-logo { width: 122px; height: 42px; }
+}
+
+@media (max-width: 680px) {
+  .portal-topbar-actions > .portal-bank-logo { width: 105px; height: 37px; padding: 2px 5px; }
+  .portal-institution-identity strong { font-size: 11px; }
+  .portal-institution-identity small { font-size: 9px; }
+}

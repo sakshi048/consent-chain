@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 public record InstitutionDataRequestResponse(
         String requestId,
+        String fiuId,
         String purpose,
         String dataScopes,
         LocalDate fromDate,
@@ -21,7 +22,7 @@ public record InstitutionDataRequestResponse(
         String lastError) {
 
     public static InstitutionDataRequestResponse from(AaDataRequest request) {
-        return new InstitutionDataRequestResponse(request.getRequestId(), request.getPurpose(),
+        return new InstitutionDataRequestResponse(request.getRequestId(), request.getFiuId(), request.getPurpose(),
                 request.getDataScopes(), request.getFromDate(), request.getToDate(), request.getConsentId(), request.getFipId(),
                 request.getStatus(), request.getCreatedAt(), request.getFulfillmentAttempts(),
                 request.getLastAttemptAt(), request.getLastError());

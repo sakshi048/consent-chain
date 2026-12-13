@@ -125,6 +125,12 @@ public class ConsentService {
                     "To date cannot be before from date");
         }
 
+        if (toDate.isAfter(LocalDate.now())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Requested data end date cannot be in the future");
+        }
+
         // -----------------------------------------------------
         // CHECK USER
         // -----------------------------------------------------

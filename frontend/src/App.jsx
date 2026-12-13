@@ -4,6 +4,7 @@ import Login from "./components/Login";
 import Signup from "./components/Signup";
 import FipDashboard from "./pages/FipDashboard";
 import FiuDashboard from "./pages/FiuDashboard";
+import FiuCreateRequest from "./pages/FiuCreateRequest";
 import AdminDashboard from "./pages/AdminDashboard";
 import AaDashboard from "./pages/AaDashboard";
 import BankAuthorizationCallback from "./pages/BankAuthorizationCallback";
@@ -26,6 +27,8 @@ function App() {
         <Route path="/fip/dashboard" element={<RequireRole role="FIP"><FipDashboard /></RequireRole>} />
 
         <Route path="/fiu/dashboard" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+        <Route path="/fiu/requests" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+        <Route path="/fiu/requests/new" element={<RequireRole role="FIU"><FiuCreateRequest /></RequireRole>} />
 
         <Route path="/aa/dashboard" element={<RequireRole role="USER"><AaDashboard /></RequireRole>} />
         <Route path="/aa/bank-callback" element={<RequireRole role="USER"><BankAuthorizationCallback /></RequireRole>} />

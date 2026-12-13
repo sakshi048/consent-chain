@@ -62,6 +62,32 @@ class AuthServiceTest {
     }
 
     @Test
+    void registrationReturnsConflictForExistingEmail() {
+        RegisterRequest request = registerRequest();
+        when(userRepository.findByUsername("new-demo-user")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("new-demo-user@example.test"))
+                .thenReturn(Optional.of(userWithPassword("unused")));
+
+        org.springframework.web.server.ResponseStatusException exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> authService.register(request));
+
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("already registered"));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void registrationRejectsMissingRequiredFieldsAsBadRequest() {
+        org.springframework.web.server.ResponseStatusException exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> authService.register(new RegisterRequest()));
+
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
     void loginSucceedsWithCorrectRawPasswordAndStoredBcryptHash() {
         User user = userWithPassword(passwordEncoder.encode("correct-test-password"));
         when(userRepository.findByUsername("demo-user")).thenReturn(Optional.of(user));

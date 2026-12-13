@@ -143,6 +143,12 @@ public class AaDataRequestService {
                     "To date cannot be before from date");
         }
 
+        if (request.getToDate().isAfter(java.time.LocalDate.now())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Requested data end date cannot be in the future");
+        }
+
         if (fipId == null || !isAllowed(verifiedFipIds, fipId)) {
             throw new RuntimeException("Selected FIP is not verified for this demo environment");
         }

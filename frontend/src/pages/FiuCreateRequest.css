@@ -1,0 +1,40 @@
+.fiu-create-page { --fiu-copper:#a66b48; --fiu-graphite:#30343b; --fiu-line:#e8e1da; }
+.fiu-create-back { display:inline-flex; align-items:center; gap:8px; margin-bottom:20px; border:0; background:transparent; color:#855538; font-size:13px; font-weight:700; cursor:pointer; }
+.fiu-create-back svg { width:16px; height:16px; }
+.fiu-create-heading { margin-bottom:22px; }
+.fiu-create-eyebrow { margin:0 0 5px; color:var(--fiu-copper); font-size:10px; font-weight:800; letter-spacing:.14em; }
+.fiu-create-heading h1 { margin:0 0 6px; font-size:clamp(27px,3vw,34px); letter-spacing:-.04em; }
+.fiu-create-heading>p:last-child { margin:0; color:#69717a; font-size:14px; }
+.fiu-create-card { overflow:hidden; border:1px solid var(--fiu-line); border-radius:14px; background:#fff; box-shadow:0 5px 18px #30343b08; }
+.fiu-create-section { padding:22px 25px 24px; border-bottom:1px solid #eee9e4; }
+.fiu-create-section-title { display:flex; align-items:flex-start; gap:12px; margin-bottom:18px; }
+.fiu-create-section-title>span { display:grid; width:36px; height:36px; flex:none; place-items:center; border-radius:10px; background:#f7efe9; color:var(--fiu-copper); }
+.fiu-create-section-title>span svg { width:17px; height:17px; }
+.fiu-create-section-title h2 { margin:0 0 3px; color:var(--fiu-graphite); font-size:16px; }
+.fiu-create-section-title p { margin:0; color:#69717a; font-size:12px; line-height:1.5; }
+.fiu-create-fields { display:grid; gap:16px; }
+.fiu-create-fields.two-col { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.fiu-create-fields>label { display:grid; gap:7px; color:#30343b; font-size:12px; font-weight:700; }
+.fiu-date-hint { color:#7a8085; font-size:10px; font-weight:400; line-height:1.4; }
+.fiu-create-fields input:not([type=checkbox]),.fiu-create-fields select { width:100%; min-height:46px; padding:0 13px; border:1px solid #ded8d1; border-radius:8px; background:#fff; color:#30343b; font-size:13px; font-weight:400; }
+.fiu-create-fields input::placeholder { color:#9a9da0; }
+.fiu-create-fields input:focus,.fiu-create-fields select:focus { border-color:var(--fiu-copper); outline:0; box-shadow:0 0 0 3px #a66b4822; }
+.fiu-create-fields fieldset { min-width:0; margin:0; padding:0; border:0; }
+.fiu-create-fields legend { margin-bottom:9px; color:#30343b; font-size:12px; font-weight:700; }
+.fiu-scope-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.fiu-scope-option { display:flex; min-height:48px; align-items:center; gap:9px; padding:9px 11px; border:1px solid #e5dfd9; border-radius:8px; background:#fff; color:#4c5054; cursor:pointer; }
+.fiu-scope-option.is-selected { border-color:#c6997d; background:#fbf5f0; color:#74472f; }
+.fiu-scope-option input { width:15px; height:15px; accent-color:var(--fiu-copper); }
+.fiu-scope-option>span { display:grid; place-items:center; }
+.fiu-scope-option>span svg { width:15px; height:15px; }
+.fiu-scope-option strong { font-size:12px; }
+.fiu-create-footer { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px 25px; background:#fcfaf8; }
+.fiu-create-footer p { max-width:54ch; margin:0; color:#69717a; font-size:11px; line-height:1.55; }
+.fiu-create-footer>div { display:flex; flex:none; gap:9px; }
+.fiu-cancel-button,.fiu-submit-button { display:inline-flex; min-height:42px; align-items:center; justify-content:center; gap:8px; padding:0 15px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; }
+.fiu-cancel-button { border:1px solid #ded8d1; background:#fff; color:#4d5155; }
+.fiu-submit-button { border:1px solid var(--fiu-copper); background:var(--fiu-copper); color:#fff; }
+.fiu-submit-button:hover:not(:disabled) { background:#925b3d; }
+.fiu-submit-button:disabled { opacity:.55; cursor:not-allowed; }
+.fiu-submit-button svg { width:15px; height:15px; }
+@media(max-width:640px) { .fiu-create-fields.two-col { grid-template-columns:1fr; } .fiu-create-section { padding:18px 16px 20px; } .fiu-create-footer { align-items:stretch; flex-direction:column; padding:16px; } .fiu-create-footer>div { display:grid; grid-template-columns:1fr 1.5fr; } .fiu-scope-options { grid-template-columns:1fr; } }

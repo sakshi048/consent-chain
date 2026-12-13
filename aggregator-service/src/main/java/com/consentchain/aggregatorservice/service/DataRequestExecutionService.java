@@ -2,6 +2,7 @@ package com.consentchain.aggregatorservice.service;
 
 import com.consentchain.aggregatorservice.model.AaDataRequest;
 import com.consentchain.aggregatorservice.model.DataRequestStatus;
+import com.consentchain.aggregatorservice.model.LinkedBankAccount;
 import com.consentchain.aggregatorservice.repository.AaDataRequestRepository;
 import com.consentchain.aggregatorservice.repository.LinkedBankAccountRepository;
 import org.springframework.stereotype.Service;
@@ -89,12 +90,15 @@ public class DataRequestExecutionService {
                     "A linked bank account must be selected");
         }
 
-        String accountNumber = linkedBankAccountRepository
+        LinkedBankAccount selectedAccount = linkedBankAccountRepository
                 .findByIdAndUserId(linkedAccountId, request.getUserId())
                 .filter(account -> "LINKED".equalsIgnoreCase(account.getStatus()))
-                .map(com.consentchain.aggregatorservice.model.LinkedBankAccount::getAccountNumber)
                 .orElseThrow(() -> new RuntimeException(
                         "Selected account is not linked to the user who owns this request"));
+        if (!sameInstitution(selectedAccount.getBankName(), request.getFipId())) {
+            throw new RuntimeException("Select a linked account from the FIP named in this request");
+        }
+        String accountNumber = selectedAccount.getAccountNumber();
 
         // -----------------------------------------------------
         // DATA REQUESTED
@@ -278,5 +282,15 @@ public class DataRequestExecutionService {
         }
 
         return false;
+    }
+
+    private boolean sameInstitution(String bankName, String fipId) {
+        String bank = normalizeInstitution(bankName).replace("BANK", "").replace("LIMITED", "").replace("LTD", "");
+        String fip = normalizeInstitution(fipId).replace("BANK", "").replace("LIMITED", "").replace("LTD", "");
+        return !bank.isBlank() && bank.equals(fip);
+    }
+
+    private String normalizeInstitution(String value) {
+        return value == null ? "" : value.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
 }

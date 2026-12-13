@@ -33,7 +33,7 @@ partners:
 
 institutions:
   verified-fiu-ids: ${VERIFIED_FIU_IDS:BAJAJ}
-  verified-fip-ids: ${VERIFIED_FIP_IDS:HDFC,ICICI}
+  verified-fip-ids: ${VERIFIED_FIP_IDS:HDFC,SBI,ICICI}
   default-fip-id: ${DEFAULT_FIP_ID:HDFC}
 
 frontend:

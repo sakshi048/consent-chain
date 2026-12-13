@@ -1,14 +1,33 @@
-# Windows PowerShell. Usage:
-#   .\setup-db.ps1 -MysqlPassword yourpass -RepoRoot C:\path\to\consent-chain [-Mysql "C:\...\mysql.exe"]
-param([string]$MysqlUser="root",[Parameter(Mandatory=$true)][string]$MysqlPassword,[Parameter(Mandatory=$true)][string]$RepoRoot,[string]$Mysql="mysql")
-$db="$RepoRoot\docs\databaseScripts"
-function Run($label,$file){
-  Write-Host $label
-  Get-Content $file -Raw | & $Mysql -u $MysqlUser "-p$MysqlPassword"
-  if($LASTEXITCODE -ne 0){ Write-Host "FAILED at: $label ($file)" -ForegroundColor Red; exit 1 }
+# Resets only the local ConsentChain demo databases and reloads the canonical
+# three-customer bank dataset. Run seed-users.ps1 after both services start.
+# Example: .\setup-db.ps1 -MysqlPassword <local-mysql-password>
+param(
+  [string]$MysqlUser = "root",
+  [Parameter(Mandatory = $true)][string]$MysqlPassword,
+  [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot),
+  [string]$Mysql = "mysql",
+  [string]$MysqlHost = "127.0.0.1",
+  [int]$MysqlPort = 3306
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+$dbScripts = Join-Path $RepoRoot "docs\databaseScripts"
+$confirm = Read-Host "This replaces local bank_service_db and aggregator_service_db, including their current records. Type RESET LOCAL DEMO to continue"
+if ($confirm -cne "RESET LOCAL DEMO") {
+  throw "Reset cancelled. No database was changed."
 }
-Run "1/4 drop old DBs, create aggregator DB" "$PSScriptRoot\01_create_databases.sql"
-Run "2/4 bank tables"                          "$db\bank_service_table_scheme.sql"
-Run "3/4 bank seed"                            "$db\bank_data_seed.sql"
-Run "4/4 extra test data"                      "$PSScriptRoot\02_bank_test_data_extra.sql"
-Write-Host "DONE. Aggregator tables Spring Boot start hone par khud banenge (aggregator seed SQL OLD hai, use mat chala)." -ForegroundColor Green
+
+function Invoke-MySqlScript([string]$label, [string]$file) {
+  if (-not (Test-Path -LiteralPath $file)) { throw "Missing SQL file: $file" }
+  Write-Host $label
+  Get-Content -LiteralPath $file -Raw | & $Mysql --host=$MysqlHost --port=$MysqlPort --protocol=TCP --user=$MysqlUser "--password=$MysqlPassword"
+  if ($LASTEXITCODE -ne 0) { throw "Failed at: $label ($file)" }
+}
+
+Invoke-MySqlScript "1/3 remove old local demo databases and create aggregator database" (Join-Path $PSScriptRoot "01_create_databases.sql")
+Invoke-MySqlScript "2/3 create bank-service schema" (Join-Path $dbScripts "bank_service_table_scheme.sql")
+Invoke-MySqlScript "3/3 load canonical customers, accounts, rolling transactions, and loans" (Join-Path $dbScripts "bank_data_seed.sql")
+
+Write-Host "Database reset complete. Aggregator tables are created by Spring JPA; the admin account is bootstrapped from .env."
+Write-Host "After both services are healthy, run: .\run-scripts\seed-users.ps1"

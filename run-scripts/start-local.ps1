@@ -24,10 +24,16 @@ $missing = @($required | Where-Object { -not [Environment]::GetEnvironmentVariab
 if ($missing.Count) { throw "Missing values in .env: $($missing -join ', ')" }
 
 function Test-Port([int]$Port) {
-    $client = [System.Net.Sockets.TcpClient]::new()
-    try { $task = $client.ConnectAsync("127.0.0.1", $Port); return $task.Wait(500) -and $client.Connected }
-    catch { return $false }
-    finally { $client.Dispose() }
+    foreach ($address in @([System.Net.IPAddress]::Loopback, [System.Net.IPAddress]::IPv6Loopback)) {
+        $client = $null
+        try {
+            $client = [System.Net.Sockets.TcpClient]::new($address.AddressFamily)
+            $task = $client.ConnectAsync($address, $Port)
+            if ($task.Wait(500) -and $client.Connected) { return $true }
+        } catch { }
+        finally { if ($client) { $client.Dispose() } }
+    }
+    return $false
 }
 
 if (-not (Test-Port 3306)) { throw "MySQL is not reachable on 3306. Start MySQL and initialize the demo databases before continuing." }

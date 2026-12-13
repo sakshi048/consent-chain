@@ -7,6 +7,7 @@ import {
 } from "react-icons/fi";
 import { clearSession, getSession } from "../../session";
 import ConsentChainLogo from "../ConsentChainLogo";
+import { BankLogo, hasBankBrand } from "../BankBrand";
 import "./portal.css";
 
 const iconMap = {
@@ -23,11 +24,14 @@ const iconMap = {
 
 const roleNames = { USER: "Account Aggregator", FIU: "Financial Information User", FIP: "Financial Information Provider", ADMIN: "Platform administration" };
 
-export default function PortalShell({ role, active = "dashboard", navItems, onNavSelect, children, showSecureBadge = true, showSidebarNote = true, showRefreshButton = true }) {
+export default function PortalShell({ role, active = "dashboard", pageTitle, navItems, onNavSelect, children, showSecureBadge = true, showSidebarNote = true, showRefreshButton = true }) {
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const session = getSession();
   const initials = (session?.name || session?.username || role || "C").slice(0, 1).toUpperCase();
+  const institutionLabel = session?.institutionId || session?.username;
+  const institutionRole = role === "FIP" || role === "FIU";
+  const recognizedInstitution = institutionRole && hasBankBrand(institutionLabel);
 
   const signOut = () => {
     clearSession();
@@ -62,11 +66,14 @@ export default function PortalShell({ role, active = "dashboard", navItems, onNa
       </aside>
       <section className="portal-workspace">
         <header className="portal-topbar">
-          <div className="portal-topbar-leading"><button className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button><div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{roleNames[role] || role}</strong></div></div>
+          <div className="portal-topbar-leading"><button className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button><div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{pageTitle || roleNames[role] || role}</strong></div></div>
           <div className="portal-topbar-actions">
-            {showSecureBadge && <span className="portal-demo-badge"><i /> Secure workspace</span>}
             {showRefreshButton && <button className="portal-icon-button" type="button" aria-label="Refresh current page" onClick={() => window.location.reload()}><FiRefreshCw /></button>}
-            <div className="portal-user-menu"><span className="portal-avatar">{initials}</span><span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || role}</small></span><FiChevronDown /></div>
+            {institutionRole
+              ? recognizedInstitution
+                ? <BankLogo name={institutionLabel} className="portal-bank-logo" />
+                : <div className="portal-institution-identity"><strong>{session?.username || session?.institutionId || role}</strong><small>{session?.institutionId || role} · {role}</small></div>
+              : <div className="portal-user-menu"><span className="portal-avatar">{initials}</span><span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || role}</small></span><FiChevronDown /></div>}
           </div>
         </header>
         <div className="portal-page-content">{children}</div>

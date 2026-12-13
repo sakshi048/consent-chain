@@ -1,35 +1,49 @@
-# ConsentChain test accounts
+# ConsentChain local demo logins
 
-## Bank customers (net-banking, used when an AA user LINKS an account)
-| Name | PAN | Net-banking user / pass | Accounts | Profile |
+These fictional demo credentials are for the local environment only. Run `setup-db.ps1`, start both backend services, then run `seed-users.ps1` to create the listed accounts.
+
+## AA users
+
+Use the **AA User** login option. After signing in, link the matching bank account with that bank customer's net-banking username and password, then review/approve requests.
+
+| Name | Username | Password | PAN | Bank account(s) to link |
 |---|---|---|---|---|
-| Ramlal Patil | ABCPL1234D | ramlal.patil / REDACTED | HDFC AC1000234567, SBI AC2000998877 | farmer, ongoing tractor loan, **2 accounts** (tests account chooser) |
-| Anita Sharma | BXYPS5678E | anita.sharma / REDACTED | HDFC AC1000234568 | salaried, closed personal loan |
-| Vikram Deshmukh | CQRTV9012F | vikram.deshmukh / REDACTED | ICICI AC3000556644 | risky, DEFAULTED loan |
-| Priya Nair | DKLMN4567P | priya.nair / REDACTED | HDFC AC1000234569 | high balance, **no loans** |
-| Rahul Verma | EFGHJ8901Q | rahul.verma / REDACTED | SBI AC2000998878 | irregular income, 2 loans |
-| Meera Iyer | PQRST1234R | meera.iyer / REDACTED | ICICI AC3000556645 | tiny balance, **no loans** |
+| Ramlal Patil | `aa.ramlal` | `REDACTED` | `ABCPL1234D` | HDFC `AC1000234567`; SBI `AC2000998877` |
+| Anita Sharma | `aa.anita` | `REDACTED` | `BXYPS5678E` | HDFC `AC1000234568` |
+| Vikram Deshmukh | `aa.vikram` | `REDACTED` | `CQRTV9012F` | ICICI `AC3000556644` |
 
-## AA users (created by seed-users.ps1; login at /aa/auth/login). PAN must match the bank customer.
-| Username | Password | PAN |
+## Bank-hosted authorization accounts
+
+These are the fictional customer credentials entered only on the bank authorization screen when linking an account. They are not ConsentChain login credentials.
+
+| Bank customer | Net-banking username | Password |
 |---|---|---|
-| aa.ramlal | REDACTED | ABCPL1234D |
-| aa.anita | REDACTED | BXYPS5678E |
-| aa.vikram | REDACTED | CQRTV9012F |
-| aa.priya | REDACTED | DKLMN4567P |
-| aa.rahul | REDACTED | EFGHJ8901Q |
-| aa.meera | REDACTED | PQRST1234R |
+| Ramlal Patil | `ramlal.patil` | `REDACTED` |
+| Anita Sharma | `anita.sharma` | `REDACTED` |
+| Vikram Deshmukh | `vikram.deshmukh` | `REDACTED` |
 
-## Institution users (frontend login tab "FIP / FIU": Institution ID + Username + Password)
+## FIP and FIU institution users
+
+Use the **FIP / FIU** login option and enter institution ID, username, and password.
+
 | Role | Institution ID | Username | Password |
 |---|---|---|---|
-| FIP | HDFC | hdfc.fip | REDACTED |
-| FIP | SBI | sbi.fip | REDACTED |
-| FIP | ICICI | icici.fip | REDACTED |
-| FIU | BAJAJ | bajaj.fiu | REDACTED |
-| FIU | CREDITCO | creditco.fiu | REDACTED |
+| FIP | `HDFC` | `hdfc.fip` | `REDACTED` |
+| FIP | `SBI` | `sbi.fip` | `REDACTED` |
+| FIP | `ICICI` | `icici.fip` | `REDACTED` |
+| FIU | `BAJAJ` | `bajaj.fiu` | `REDACTED` |
 
-## Admin (Admin tab; created at aggregator startup from env)
-admin / REDACTED   (AA_ADMIN_BOOTSTRAP_USERNAME / _PASSWORD)
+## Administrator
 
-## Scopes: ACCOUNT, TRANSACTIONS, LOANS.  Date window for "last 6 months": today-6mo .. today.
+Use the **Admin** login option. The account is bootstrapped when the aggregator starts from local `.env` values.
+
+| Username | Password |
+|---|---|
+| `admin` | `REDACTED` |
+
+## Demo data and flow
+
+- The bank database contains 3 fictional customers, 4 accounts, 39 transactions, and 3 loan records. Transaction dates are generated inside the current six-month demo window.
+- The aggregator starts with no sample consent or data request. Create a fresh request from the FIU portal after reset.
+- For the Anita flow, Bajaj FIU requests PAN `BXYPS5678E` from HDFC; Anita signs in as `aa.anita`, links HDFC, reviews and approves the consent, then explicitly selects the linked account to release the approved data. The delivered transaction result appears in the FIU request details.
+- Signup is for new AA identities. Use the seeded AA login for these three demo PANs; registering a PAN already in the seed correctly returns a conflict.

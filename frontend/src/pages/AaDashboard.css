@@ -236,7 +236,7 @@
   .aa-subtitle { max-width: 45ch; font-size: 12px; line-height: 1.5; }
   .aa-panel-heading { padding: 13px; }
   .aa-account-card { align-items: flex-start; flex-wrap: wrap; }
-  .aa-account-card > .rounded-full { margin-left: 54px; }
+  .aa-account-card > .rounded-full { margin-left: auto; }
   .aa-profile-card { flex-direction: column; padding: 18px; }
   .aa-profile-fields { grid-template-columns: 1fr; }
   .aa-profile-form { grid-template-columns: 1fr; }

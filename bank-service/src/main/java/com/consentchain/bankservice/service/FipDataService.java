@@ -200,6 +200,9 @@ public class FipDataService {
         if (requestedFrom.isAfter(requestedTo)) {
             throw new RuntimeException("fromDate cannot be after toDate");
         }
+        if (requestedTo.isAfter(LocalDate.now())) {
+            throw new RuntimeException("Requested transaction end date cannot be in the future");
+        }
 
         // 3. Fetch transactions
         List<Transaction> transactions;

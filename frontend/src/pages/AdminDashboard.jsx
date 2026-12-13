@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { clearSession, getSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
+import { BankLogo } from "../components/BankBrand";
 import "./AdminDashboard.css";
 
 const DATASETS = [
@@ -18,7 +19,14 @@ const DATASETS = [
 
 const emptyData = () => ({ users: [], accounts: [], consents: [], auditLogs: [], blockchainAudit: [], workflows: [], partnerOperations: [], integrations: [] });
 const display = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
-const date = (value) => value ? new Date(value).toLocaleString() : "—";
+const date = (value) => {
+  if (!value) return "—";
+  const text = String(value);
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(text)
+    ? new Date(Number(text.slice(0, 4)), Number(text.slice(5, 7)) - 1, Number(text.slice(8, 10)))
+    : new Date(value);
+  return parsed.toLocaleString();
+};
 const mask = (value) => value ? `••••${String(value).slice(-4)}` : "—";
 
 function userName(user) {
@@ -38,7 +46,7 @@ function Table({ columns, rows, emptyMessage }) {
   if (!rows.length) return <p className="p-6 text-sm text-slate-500">{emptyMessage}</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="w-full min-w-[900px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase text-slate-500">
           <tr>{columns.map((column) => <th className="px-4 py-3 font-semibold" key={column.label}>{column.label}</th>)}</tr>
         </thead>
@@ -119,7 +127,7 @@ export default function AdminDatabaseDashboard() {
       title: "Linked bank accounts from database",
       columns: [
         { label: "Owner", render: (row) => userName(row.user) },
-        { label: "Bank", render: (row) => display(row.bankName) },
+        { label: "Bank", render: (row) => <span className="admin-bank-cell"><BankLogo name={row.bankName} className="admin-bank-logo" />{display(row.bankName)}</span> },
         { label: "Account", render: (row) => mask(row.accountNumber) },
         { label: "IFSC", render: (row) => display(row.ifsc) },
         { label: "Status", render: (row) => display(row.status) },
@@ -170,7 +178,8 @@ export default function AdminDatabaseDashboard() {
         { label: "Request", render: (row) => display(row.requestId) },
         { label: "FIU", render: (row) => display(row.fiuId) },
         { label: "FIP", render: (row) => display(row.fipId) },
-        { label: "Status", render: (row) => display(row.status) },
+        { label: "Data period", render: (row) => `${date(row.fromDate)} – ${date(row.toDate)}` },
+        { label: "Status", render: (row) => ({ PENDING_CONSENT: "WAITING FOR AA CONSENT", CONSENT_APPROVED: "APPROVED · AWAITING AA ACCOUNT SELECTION", DATA_REQUESTED: "FULFILLMENT IN PROGRESS", DATA_RECEIVED: "DATA DELIVERED", FULFILLMENT_FAILED: "DELIVERY FAILED", REJECTED: "REJECTED" }[row.status] || display(row.status)) },
         { label: "Attempts", render: (row) => display(row.fulfillmentAttempts) },
         { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
         { label: "Exception", render: (row) => display(row.lastError) },

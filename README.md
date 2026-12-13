@@ -742,17 +742,13 @@ The outbox table tracks events using statuses such as `PENDING`, `SUBMITTED`, an
 
 ### Database Setup Files
 
-The SQL scripts are located in:
+Use the guarded local reset script instead of manually running the legacy aggregator SQL files:
 
 ```text
-docs/databaseScripts/
-├── bank_service_table_scheme.sql
-├── bank_data_seed.sql
-├── aggregator_table_scheme.sql
-└── aggregator_data_seed.sql
+run-scripts/setup-db.ps1
 ```
 
-Check the filenames in the actual repository before executing the commands below. The setup instructions assume these filenames exist exactly as shown.
+It recreates only the local `bank_service_db` and `aggregator_service_db`, loads three fictional bank customers, four accounts, 39 recent transactions, and three loan records. It asks for `RESET LOCAL DEMO` before dropping either database. Current aggregator tables are created by JPA when the service starts; `aggregator_table_scheme.sql` is a legacy schema snapshot, and `aggregator_data_seed.sql` intentionally inserts no stale sample consent/request.
 
 ---
 
@@ -821,21 +817,13 @@ If you have already cloned the repository, open PowerShell in its root directory
 
 ### Step 2: Configure MySQL
 
-Start MySQL and create or prepare the two project databases.
+Start MySQL on localhost. For a clean local demo, run this from the repository root:
 
-Open a MySQL client and execute the schema and seed scripts in the correct order:
-
-```sql
-SOURCE docs/databaseScripts/bank_service_table_scheme.sql;
-SOURCE docs/databaseScripts/bank_data_seed.sql;
-
-SOURCE docs/databaseScripts/aggregator_table_scheme.sql;
-SOURCE docs/databaseScripts/aggregator_data_seed.sql;
+```powershell
+.\run-scripts\setup-db.ps1 -MysqlPassword '<your-local-mysql-password>'
 ```
 
-If the `SOURCE` command cannot resolve relative paths, use the full path to each SQL file.
-
-Verify that both databases and their tables were created successfully.
+Type `RESET LOCAL DEMO` only when prompted. This permanently replaces current local demo records in both databases. Then copy `.env.example` to `.env` and set its MySQL password to the same local password.
 
 ### Step 3: Start the Bank Service
 
@@ -853,7 +841,7 @@ $env:BANK_AA_API_KEY = "your-local-development-secret"
 .\mvnw.cmd spring-boot:run
 ```
 
-Replace the database password and API key with your own local development values.
+Set the database password and API key to the same values in your local `.env` file. The `.env.example` admin bootstrap defaults are demo-only.
 
 If your project does not include the Maven Wrapper, use an installed Maven version supported by the project.
 
@@ -887,6 +875,16 @@ $env:BLOCKCHAIN_ENABLED = "false"
 ```
 
 The bank and aggregator API-key configuration must match wherever the implementation expects the same shared secret.
+
+### Step 5: Seed Known Local Logins
+
+After both backend services respond, run:
+
+```powershell
+.\run-scripts\seed-users.ps1
+```
+
+The local demo logins and matching bank authorization credentials are listed in [`run-scripts/TEST_ACCOUNTS.md`](run-scripts/TEST_ACCOUNTS.md). The aggregator database starts with no sample consent or request; create a new request from the FIU portal to test the current workflow.
 
 Blockchain integration is disabled in this example so that the core services can be tested independently of Besu.
 

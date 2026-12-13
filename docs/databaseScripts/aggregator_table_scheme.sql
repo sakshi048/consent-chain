@@ -1,3 +1,6 @@
+-- LEGACY SPEC SNAPSHOT ONLY: current aggregator tables are created by the
+-- service's JPA entities on startup. Do not run this script for local setup;
+-- its pre-JPA consent/request schema differs from the current application.
 CREATE DATABASE aggregator_service_db;
 USE aggregator_service_db;
  

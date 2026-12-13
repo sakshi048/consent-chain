@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 
@@ -37,29 +38,58 @@ public class AuthService {
 
     public User register(RegisterRequest request) {
 
-        if (userRepository.findByUsername(request.getUsername()).isPresent()) {
-            throw new RuntimeException("Username already exists");
+        String name = normalized(request.getName());
+        String email = normalized(request.getEmail()).toLowerCase();
+        String username = normalized(request.getUsername());
+        String password = request.getPassword();
+        String mobile = normalized(request.getMobile());
+        String panNumber = normalized(request.getPanNumber()).toUpperCase();
+
+        if (name.isBlank() || email.isBlank() || username.isBlank() || password == null || password.isBlank()
+                || mobile.isBlank() || panNumber.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Complete all required registration fields");
+        }
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email address");
+        }
+        if (password.length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 8 characters");
         }
 
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("Email already exists");
+        if (userRepository.findByUsername(username).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists. Choose another username.");
+        }
+
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email address is already registered. Sign in or use another email.");
+        }
+        if (userRepository.findByPanNumber(panNumber).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This PAN is already linked to an AA account. Sign in or contact support.");
         }
 
         User user = new User();
 
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
-        user.setUsername(request.getUsername());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setMobile(request.getMobile());
-        user.setPanNumber(request.getPanNumber());
+        user.setName(name);
+        user.setEmail(email);
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setMobile(mobile);
+        user.setPanNumber(panNumber);
 
         // New customers are always USER
         user.setRole(Role.USER);
 
         user.setCreatedAt(LocalDateTime.now());
 
-        User saved = userRepository.save(user);
+        User saved;
+        try {
+            saved = userRepository.save(user);
+        } catch (DataIntegrityViolationException exception) {
+            // Covers concurrent registrations that pass the pre-check at the same time.
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This username or email is already registered. Sign in or choose different details.", exception);
+        }
 
         auditService.log(
                 saved,
@@ -68,6 +98,10 @@ public class AuthService {
         );
 
         return saved;
+    }
+
+    private String normalized(String value) {
+        return value == null ? "" : value.trim();
     }
 
     public LoginResponse login(LoginRequest request) {
