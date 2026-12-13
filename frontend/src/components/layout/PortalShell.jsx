@@ -3,10 +3,11 @@ import { useState } from "react";
 import {
   FiActivity, FiBriefcase, FiChevronDown, FiFileText, FiGrid,
   FiLayers, FiLink2, FiLogOut, FiRefreshCw, FiShield, FiUser, FiUsers,
-  FiMenu, FiX,
+  FiMenu, FiX, FiBell,
 } from "react-icons/fi";
 import { clearSession, getSession } from "../../session";
 import ConsentChainLogo from "../ConsentChainLogo";
+import AdminMark from "../AdminMark";
 import { BankLogo, hasBankBrand } from "../BankBrand";
 import "./portal.css";
 
@@ -39,12 +40,13 @@ export default function PortalShell({ role, active = "dashboard", pageTitle, nav
   };
 
   return (
-    <div className={`portal-shell ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
+    <div className={`portal-shell portal-shell-${String(role).toLowerCase()} ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
       {mobileNavOpen && <button className="portal-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside className="portal-sidebar">
         <Link className="portal-brand" to={role === "USER" ? "/aa/dashboard" : role === "ADMIN" ? "/admin" : `/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home">
           <ConsentChainLogo dark size="sidebar" />
         </Link>
+        {role === "ADMIN" && <span className="portal-role-badge"><AdminMark size={13} />ADMIN</span>}
         <div className="portal-workspace-label">WORKSPACE</div>
         <nav className="portal-nav" aria-label={`${roleNames[role]} navigation`}>
           {navItems.map((item) => {
@@ -68,12 +70,13 @@ export default function PortalShell({ role, active = "dashboard", pageTitle, nav
         <header className="portal-topbar">
           <div className="portal-topbar-leading"><button className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button><div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{pageTitle || roleNames[role] || role}</strong></div></div>
           <div className="portal-topbar-actions">
+            {role === "ADMIN" && <span className="portal-admin-notification" aria-label="Notifications"><FiBell /></span>}
             {showRefreshButton && <button className="portal-icon-button" type="button" aria-label="Refresh current page" onClick={() => window.location.reload()}><FiRefreshCw /></button>}
             {institutionRole
               ? recognizedInstitution
                 ? <BankLogo name={institutionLabel} className="portal-bank-logo" />
                 : <div className="portal-institution-identity"><strong>{session?.username || session?.institutionId || role}</strong><small>{session?.institutionId || role} · {role}</small></div>
-              : <div className="portal-user-menu"><span className="portal-avatar">{initials}</span><span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || role}</small></span><FiChevronDown /></div>}
+              : <div className="portal-user-menu">{role === "ADMIN" ? <AdminMark className="portal-admin-avatar" size={34} /> : <span className="portal-avatar">{initials}</span>}<span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || role}</small></span><FiChevronDown /></div>}
           </div>
         </header>
         <div className="portal-page-content">{children}</div>

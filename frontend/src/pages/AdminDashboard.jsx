@@ -4,6 +4,7 @@ import { api } from "../api";
 import { clearSession, getSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
 import { BankLogo } from "../components/BankBrand";
+import { FiCheckCircle, FiLayers, FiLink, FiUsers } from "react-icons/fi";
 import "./AdminDashboard.css";
 
 const DATASETS = [
@@ -19,6 +20,13 @@ const DATASETS = [
 
 const emptyData = () => ({ users: [], accounts: [], consents: [], auditLogs: [], blockchainAudit: [], workflows: [], partnerOperations: [], integrations: [] });
 const display = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
+const statusBadge = (value) => {
+  const state = String(value || "UNKNOWN").toUpperCase();
+  const tone = /ACTIVE|APPROVED|LINKED|HEALTHY|SUCCEEDED|DELIVERED|SUBMITTED/.test(state) ? "is-success"
+    : /PENDING|QUEUED|RETRY|IN_PROGRESS|WAITING/.test(state) ? "is-warning"
+      : /FAILED|REJECTED|REVOKED|EXPIRED|ERROR|UNHEALTHY/.test(state) ? "is-danger" : "is-neutral";
+  return <span className={`admin-value-badge ${tone}`}>{display(value)}</span>;
+};
 const date = (value) => {
   if (!value) return "—";
   const text = String(value);
@@ -33,10 +41,22 @@ function userName(user) {
   return user?.name || user?.username || (user?.id ? `User ${user.id}` : "—");
 }
 
+const sectionCopy = {
+  overview: ["Admin Dashboard", "Monitor ConsentChain workflows, integrations and audit activity."],
+  users: ["Users & Roles", "Registered users and platform roles."],
+  workflows: ["Workflow Exceptions", "Requests with workflow failures or retries."],
+  partnerOperations: ["Partner Sync Retries", "Failed partner operations with retry support."],
+  integrations: ["Integration Health", "Connectivity status for partner systems and the blockchain outbox."],
+  auditLogs: ["Audit Logs", "Track platform and data access activities."],
+  blockchainAudit: ["Blockchain Audit", "On-chain audit records for consent lifecycle events."],
+  accounts: ["Linked Accounts", "Bank accounts linked by users with consent."],
+  consents: ["Consents", "Manage and monitor all consents on the platform."],
+};
+
 const workflowColumns = [
   { label: "Request", render: (row) => display(row.requestId) },
   { label: "FIU / FIP", render: (row) => `${display(row.fiuId)} / ${display(row.fipId)}` },
-  { label: "Status", render: (row) => display(row.status) },
+  { label: "Status", render: (row) => statusBadge(row.status) },
   { label: "Attempts", render: (row) => display(row.fulfillmentAttempts) },
   { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
   { label: "Exception", render: (row) => display(row.lastError) },
@@ -118,7 +138,7 @@ export default function AdminDatabaseDashboard() {
         { label: "Name", render: userName },
         { label: "Username", render: (row) => display(row.username) },
         { label: "Email", render: (row) => display(row.email) },
-        { label: "Role", render: (row) => display(row.role) },
+        { label: "Role", render: (row) => <span className={`admin-value-badge ${String(row.role).toUpperCase() === "ADMIN" ? "is-copper" : "is-success"}`}>{display(row.role)}</span> },
         { label: "Created", render: (row) => date(row.createdAt) },
       ],
       rows: data.users,
@@ -130,7 +150,7 @@ export default function AdminDatabaseDashboard() {
         { label: "Bank", render: (row) => <span className="admin-bank-cell"><BankLogo name={row.bankName} className="admin-bank-logo" />{display(row.bankName)}</span> },
         { label: "Account", render: (row) => mask(row.accountNumber) },
         { label: "IFSC", render: (row) => display(row.ifsc) },
-        { label: "Status", render: (row) => display(row.status) },
+        { label: "Status", render: (row) => statusBadge(row.status) },
         { label: "Linked", render: (row) => date(row.linkedAt) },
       ],
       rows: data.accounts,
@@ -143,7 +163,7 @@ export default function AdminDatabaseDashboard() {
         { label: "User", render: (row) => userName(row.user) },
         { label: "FIU ID", render: (row) => display(row.fiuId) },
         { label: "Purpose", render: (row) => display(row.purpose) },
-        { label: "Status", render: (row) => display(row.status) },
+        { label: "Status", render: (row) => statusBadge(row.status) },
         { label: "Created", render: (row) => date(row.createdAt) },
         { label: "Expires", render: (row) => date(row.expiresAt) },
       ],
@@ -192,12 +212,12 @@ export default function AdminDatabaseDashboard() {
         { label: "Operation", render: (row) => display(row.operationType) },
         { label: "Reference", render: (row) => display(row.referenceId) },
         { label: "Institution", render: (row) => display(row.institutionId) },
-        { label: "State", render: (row) => display(row.status) },
+        { label: "State", render: (row) => statusBadge(row.status) },
         { label: "Attempts", render: (row) => display(row.attempts) },
         { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
         { label: "Next attempt", render: (row) => date(row.nextAttemptAt) },
         { label: "Error", render: (row) => display(row.lastError) },
-        { label: "Action", render: (row) => <button type="button" disabled={row.status !== "FAILED" || retryingId === row.id} onClick={() => retryPartnerOperation(row.id)} className="rounded border border-slate-300 px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50">{retryingId === row.id ? "Queueing…" : "Retry"}</button> },
+        { label: "Action", render: (row) => <button type="button" disabled={row.status !== "FAILED" || retryingId === row.id} onClick={() => retryPartnerOperation(row.id)} className="admin-retry-button disabled:cursor-not-allowed disabled:opacity-50">{retryingId === row.id ? "Queueing…" : "Retry"}</button> },
       ],
       rows: data.partnerOperations,
     },
@@ -206,13 +226,20 @@ export default function AdminDatabaseDashboard() {
       columns: [
         { label: "Integration", render: (row) => display(row.type) },
         { label: "Institution", render: (row) => display(row.institutionId) },
-        { label: "Status", render: (row) => display(row.status) },
+        { label: "Status", render: (row) => statusBadge(row.status) },
         { label: "Checked", render: (row) => date(row.checkedAt) },
         { label: "Operational detail", render: (row) => display(row.detail) },
       ],
       rows: data.integrations,
     },
   }[active];
+  const [pageTitle, pageDescription] = sectionCopy[active] || sectionCopy.overview;
+  const recentAuditPanel = (
+    <article className="admin-panel admin-audit-panel">
+      <header><div><h2>Recent audit activity</h2><p>Latest application actions recorded in the database.</p></div><button onClick={() => setActive("auditLogs")}>View all</button></header>
+      <Table columns={currentForLogs(data.auditLogs)} rows={[...data.auditLogs].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 8)} emptyMessage={loading ? "Loading audit logs…" : "No audit records in the database."} />
+    </article>
+  );
 
   return (
     <PortalShell role="ADMIN" active={active} showRefreshButton={false} onNavSelect={(item) => setActive(item.key)} navItems={[
@@ -226,37 +253,33 @@ export default function AdminDatabaseDashboard() {
       { key: "accounts", label: "Linked accounts", iconName: "accounts" },
       { key: "consents", label: "Consents", iconName: "consents" },
     ]}>
-      <div className="admin-workspace space-y-6">
+      <div className="admin-workspace">
         {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Could not load all admin data: {error}</div>}
-        {active === "overview" && <header className="admin-page-heading"><div><p className="admin-kicker">PLATFORM OPERATIONS</p><h1>Admin dashboard</h1><p>Monitor ConsentChain workflows, integrations and audit activity.</p></div><button onClick={refresh} disabled={loading}>{loading ? "Loading…" : "Refresh data"}</button></header>}
-        {active !== "overview" && <div className="admin-refresh-row"><button onClick={refresh} disabled={loading}>{loading ? "Loading…" : "Refresh data"}</button></div>}
+        <header className="admin-page-heading"><div><p className="admin-kicker">PLATFORM OPERATIONS</p><h1>{pageTitle}</h1><p>{pageDescription}</p></div><button onClick={refresh} disabled={loading}>{loading ? "Loading…" : "↻  Refresh data"}</button></header>
 
         {active === "overview" ? (
           <>
             <section className="admin-metric-grid">
               {[
-                ["Users", data.users.length],
-                ["Linked accounts", data.accounts.length],
-                ["Consents", data.consents.length],
-                ["Active consents", activeConsents],
-              ].map(([label, value]) => <article key={label} className="admin-metric-card"><p>{label}</p><strong>{loading ? "…" : value}</strong></article>)}
+                ["Users", data.users.length, FiUsers],
+                ["Linked accounts", data.accounts.length, FiLink],
+                ["Consents", data.consents.length, FiLayers],
+                ["Active consents", activeConsents, FiCheckCircle],
+              ].map(([label, value, Icon], index) => <article key={label} className={`admin-metric-card tone-${index}`}><span className="admin-metric-icon"><Icon aria-hidden="true" /></span><div><p>{label}</p><strong>{loading ? "…" : value}</strong></div></article>)}
             </section>
-            <section className="admin-operations-grid">
-              <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage={loading ? "Loading workflow state…" : "No workflow exceptions need attention."} /></article>
-              <article className="admin-panel"><header><div><h2>Integration health</h2><p>Live status returned by the aggregator service.</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.type)}</strong><small>{display(item.institutionId)}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>
+            <section className={`admin-operations-grid ${exceptions.length === 0 ? "is-clear" : "has-exceptions"}`}>
+              {exceptions.length > 0 && <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage="No workflow exceptions need attention." /></article>}
+              <article className="admin-panel admin-integration-panel"><header><div><h2>Integration health</h2><p>Live status returned by the aggregator service.</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.type)}</strong><small>{display(item.institutionId)}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>
+              {exceptions.length === 0 && recentAuditPanel}
             </section>
-            <section className="admin-panel">
-              <header><div><h2>Recent audit activity</h2><p>Latest application actions recorded in the database.</p></div><button onClick={() => setActive("auditLogs")}>View all</button></header>
-              <Table columns={currentForLogs(data.auditLogs)} rows={[...data.auditLogs].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 8)} emptyMessage={loading ? "Loading audit logs…" : "No audit records in the database."} />
-            </section>
+            {exceptions.length > 0 && recentAuditPanel}
           </>
         ) : (
           <section className="admin-panel admin-dataset-panel">
-            <header><div><h2>{current.title}</h2><p>{current.rows.length} records from the authenticated admin API.</p></div></header>
+            <header><div><h2>{current.title}</h2><p>{current.rows.length} {current.rows.length === 1 ? "record" : "records"} from the authenticated admin API.</p></div></header>
             <Table columns={current.columns} rows={current.rows} emptyMessage={loading ? "Loading database records…" : "No records in the database."} />
           </section>
         )}
-        <p className="admin-data-note">Data is loaded from the authenticated aggregator admin API. This dashboard provides operational visibility; it does not edit or delete records.</p>
       </div>
     </PortalShell>
   );
