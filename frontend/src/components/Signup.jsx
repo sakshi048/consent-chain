@@ -1,15 +1,14 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FiCheck, FiEye, FiEyeOff, FiLock, FiMail, FiPhone, FiUser } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import { FiEye, FiEyeOff, FiLock, FiMail, FiPhone, FiUser } from "react-icons/fi";
 import { api } from "../api";
-import architecture from "../assets/illustrations/bank-architecture.png";
+import AuthBrand from "./AuthBrand";
 import ConsentChainLogo from "./ConsentChainLogo";
 import "./AuthPages.css";
 
 const initialForm = { name: "", email: "", mobile: "", panNumber: "", username: "", password: "", confirmPassword: "" };
 
 export default function Signup() {
-    const navigate = useNavigate();
     const [formData, setFormData] = useState(initialForm);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -47,28 +46,13 @@ export default function Signup() {
     return (
         <main className="auth-screen auth-login">
             <section className="auth-login-card auth-signup-card" aria-label="Create a ConsentChain account">
-                <aside className="auth-login-brand" style={{ "--auth-architecture": `url(${architecture})` }}>
-                    <div className="auth-login-brand-content">
-                        <ConsentChainLogo dark />
-                        <div className="auth-login-message">
-                            <p className="auth-login-eyebrow">FINANCIAL DATA CONSENT PLATFORM</p>
-                            <h1>Your data.<br />Your decision.</h1>
-                            <ul>
-                                <li><FiCheck /> Give explicit consent</li>
-                                <li><FiCheck /> Share data securely</li>
-                                <li><FiCheck /> Track and manage anytime</li>
-                            </ul>
-                        </div>
-                    </div>
-                </aside>
+                <AuthBrand />
                 <section className="auth-login-form-side">
                     <div className="auth-login-form-wrap auth-signup-form-wrap">
-                        <div className="auth-page-tabs" role="tablist" aria-label="Authentication page">
-                            <button type="button" role="tab" aria-selected="false" onClick={() => navigate("/login")}>Login</button>
-                            <button type="button" role="tab" aria-selected="true">Sign Up</button>
-                        </div>
+                        <div className="auth-mobile-brand"><ConsentChainLogo size="compact" /></div>
+                        <p className="auth-context">Academic sandbox</p>
                         <h2 className="auth-form-title">Create a customer account</h2>
-                        <p className="mb-4 text-sm text-slate-700">Academic demonstration. Use fictional details only, including PAN and mobile number.</p>
+                        <p className="auth-guidance">Use fictional details for every field, including PAN and mobile number.</p>
                         <form className="auth-login-form auth-signup-form" onSubmit={handleSubmit}>
                             <div className="auth-signup-grid">
                                 <AuthField label="Full name" name="name" value={formData.name} onChange={handleChange} placeholder="Enter your full name" autoComplete="name" icon={<FiUser />} required />
@@ -84,7 +68,7 @@ export default function Signup() {
                             {success && <p role="status" className="auth-success">{success} <Link to="/login?mode=user">Sign in</Link></p>}
                             <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Creating account…" : "Create account"}</button>
                         </form>
-                        <p className="auth-signup-prompt">Already have an account? <Link to="/login">Sign in</Link></p>
+                        <p className="auth-signup-prompt">Already have an account? <Link to="/login?mode=user">Sign in</Link></p>
                     </div>
                 </section>
             </section>

@@ -283,9 +283,16 @@ export default function AaDashboard() {
                     <SummaryCard icon={FiClock} label="Pending" value={consentCounts.pending} tone="amber" loading={loading} />
                     <SummaryCard icon={FiXCircle} label="Expired" value={consentCounts.expired} tone="red" loading={loading} />
                 </section>
+                {!loading && consentCounts.pending > 0 && (
+                    <button className="aa-review" onClick={() => setActiveView("requests")}>
+                        <FiClock aria-hidden="true" />
+                        <span>{consentCounts.pending} {consentCounts.pending === 1 ? "request needs" : "requests need"} your decision</span>
+                        <strong>Review <FiArrowRight aria-hidden="true" /></strong>
+                    </button>
+                )}
                 <section className="aa-work-area aa-dashboard-work-area">
                     <div className={`${panel} aa-list-panel`}>
-                        <header className="aa-panel-heading"><div><h2>Recent Consents</h2><p>Your latest consent records from the AA service.</p></div><button className="aa-text-button" onClick={() => setActiveView("consents")}>View all <FiArrowRight /></button></header>
+                        <header className="aa-panel-heading"><div><h2>Recent Consents</h2><p>Review the purpose, recipient and status of each request.</p></div><button className="aa-text-button" onClick={() => setActiveView("consents")}>View all <FiArrowRight /></button></header>
                         <ConsentTable rows={sortedConsents.slice(0, 6)} onSelect={openDashboardConsent} emptyMessage={loading ? "Loading consents…" : "No consent records yet. Requests sent to your PAN will appear here."} />
                     </div>
                 </section>

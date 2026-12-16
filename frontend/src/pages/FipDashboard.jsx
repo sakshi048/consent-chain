@@ -102,7 +102,7 @@ export default function FipDashboard() {
         exceptions: requests.filter((r) => r.status === "FULFILLMENT_FAILED").length,
     }), [requests]);
     const stats = [
-        ["Approved · awaiting AA account selection", counts.incoming, FiClock, "awaiting"],
+        ["Awaiting account selection", counts.incoming, FiClock, "awaiting"],
         ["In fulfillment", counts.active, FiActivity, "working"],
         ["Data received", counts.received, FiCheckCircle, "complete"],
         ...(counts.exceptions > 0 ? [["Exceptions", counts.exceptions, FiAlertTriangle, "exception"]] : []),

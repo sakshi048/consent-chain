@@ -275,3 +275,22 @@
   .aa-consents-table .aa-consent-row td:last-child { grid-area: 2 / 2; text-align: right; }
   .aa-expanded-work-area.has-details .aa-details-panel { grid-row: 1; }
 }
+
+.aa-review {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 17px 20px;
+  border-radius: 12px;
+  background: #30363d;
+  color: white;
+  text-align: left;
+  font-size: 14px;
+}
+.aa-review:hover { background: #22272c; }
+.aa-review > svg { color: #ffc89e; flex: none; font-size: 19px; }
+.aa-review strong { display: flex; align-items: center; gap: 7px; margin-left: auto; color: #ffceaa; }
+@media (max-width: 480px) {
+  .aa-review { padding: 14px; gap: 9px; font-size: 13px; }
+}
