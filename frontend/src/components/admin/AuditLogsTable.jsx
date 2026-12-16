@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { FaRegCopy, FaCheck, FaUserCircle } from "react-icons/fa";
+import { useState } from "react";
+import { FaRegCopy, FaCheck } from "react-icons/fa";
 
 export default function AuditLogsTable({
   logs = [],

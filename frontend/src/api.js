@@ -1,9 +1,11 @@
-import { authHeaders, clearSession, getSession } from "./session";
+import { authHeaders, clearSession, getSession } from "./session.js";
 
 // service: "aa" (aggregator, :8082) or "bank" (bank-service, :8081). See vite.config.js proxies.
 export async function api(service, path, { method = "GET", body, query, signal } = {}) {
   const url = `/api/${service}${path}${query ? "?" + new URLSearchParams(query) : ""}`;
   let response;
+  let raw;
+  const timeout = AbortSignal.timeout(path.endsWith("/execute") ? 60000 : 20000);
   try {
     response = await fetch(url, {
       method,
@@ -12,12 +14,18 @@ export async function api(service, path, { method = "GET", body, query, signal }
         ...(service === "aa" ? authHeaders() : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-      signal: signal || AbortSignal.timeout(20000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-  } catch {
-    throw new Error("The service could not be reached. Check that both services are running and try again.");
+    raw = await response.text();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (error.name === "TimeoutError" || timeout.aborted) {
+      throw new Error(method === "GET"
+        ? "The request timed out. Please refresh and try again."
+        : "Confirmation timed out. Check the latest status before retrying.", { cause: error });
+    }
+    throw new Error("The service could not be reached. Check your connection and try again.", { cause: error });
   }
-  const raw = await response.text();
   let data;
   try { data = JSON.parse(raw); } catch { data = raw; }
 

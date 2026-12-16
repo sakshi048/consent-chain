@@ -1,5 +1,4 @@
-import React from "react";
-import { FaExternalLinkAlt, FaCheck } from "react-icons/fa";
+import { FaExternalLinkAlt } from "react-icons/fa";
 
 export default function BlockchainSyncCard({ blockchainStatus, onOpenExplorer }) {
   // Format seconds into human readable time

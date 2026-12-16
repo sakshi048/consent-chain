@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { clearSession, getSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
 import { BankLogo } from "../components/BankBrand";
 import { FiCheckCircle, FiLayers, FiLink, FiUsers } from "react-icons/fi";
@@ -22,7 +20,7 @@ const emptyData = () => ({ users: [], accounts: [], consents: [], auditLogs: [],
 const display = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
 const statusBadge = (value) => {
   const state = String(value || "UNKNOWN").toUpperCase();
-  const tone = /ACTIVE|APPROVED|LINKED|HEALTHY|SUCCEEDED|DELIVERED|SUBMITTED/.test(state) ? "is-success"
+  const tone = /^(ACTIVE|APPROVED|LINKED|HEALTHY|SUCCEEDED|DELIVERED|SUBMITTED|DATA_RECEIVED|CONSENT_APPROVED)$/.test(state) ? "is-success"
     : /PENDING|QUEUED|RETRY|IN_PROGRESS|WAITING/.test(state) ? "is-warning"
       : /FAILED|REJECTED|REVOKED|EXPIRED|ERROR|UNHEALTHY/.test(state) ? "is-danger" : "is-neutral";
   return <span className={`admin-value-badge ${tone}`}>{display(value)}</span>;
@@ -83,8 +81,6 @@ function Table({ columns, rows, emptyMessage }) {
 }
 
 export default function AdminDatabaseDashboard() {
-  const navigate = useNavigate();
-  const session = getSession();
   const [active, setActive] = useState("overview");
   const [data, setData] = useState(emptyData);
   const [loading, setLoading] = useState(true);
@@ -110,6 +106,8 @@ export default function AdminDatabaseDashboard() {
     setLoading(false);
   }, []);
 
+  // This effect starts asynchronous API reads to populate the initial dashboard.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { refresh(); }, [refresh]);
 
   const activeConsents = useMemo(() => data.consents.filter((consent) =>
@@ -137,7 +135,6 @@ export default function AdminDatabaseDashboard() {
         { label: "ID", render: (row) => display(row.id) },
         { label: "Name", render: userName },
         { label: "Username", render: (row) => display(row.username) },
-        { label: "Email", render: (row) => display(row.email) },
         { label: "Role", render: (row) => <span className={`admin-value-badge ${String(row.role).toUpperCase() === "ADMIN" ? "is-copper" : "is-success"}`}>{display(row.role)}</span> },
         { label: "Created", render: (row) => date(row.createdAt) },
       ],
@@ -148,8 +145,7 @@ export default function AdminDatabaseDashboard() {
       columns: [
         { label: "Owner", render: (row) => userName(row.user) },
         { label: "Bank", render: (row) => <span className="admin-bank-cell"><BankLogo name={row.bankName} className="admin-bank-logo" />{display(row.bankName)}</span> },
-        { label: "Account", render: (row) => mask(row.accountNumber) },
-        { label: "IFSC", render: (row) => display(row.ifsc) },
+        { label: "Account", render: (row) => mask(row.accountNumberLastFour) },
         { label: "Status", render: (row) => statusBadge(row.status) },
         { label: "Linked", render: (row) => date(row.linkedAt) },
       ],
@@ -237,7 +233,7 @@ export default function AdminDatabaseDashboard() {
   const recentAuditPanel = (
     <article className="admin-panel admin-audit-panel">
       <header><div><h2>Recent audit activity</h2><p>Latest application actions recorded in the database.</p></div><button onClick={() => setActive("auditLogs")}>View all</button></header>
-      <Table columns={currentForLogs(data.auditLogs)} rows={[...data.auditLogs].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 8)} emptyMessage={loading ? "Loading audit logs…" : "No audit records in the database."} />
+      <Table columns={currentForLogs()} rows={[...data.auditLogs].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 8)} emptyMessage={loading ? "Loading audit logs…" : "No audit records in the database."} />
     </article>
   );
 
@@ -285,7 +281,7 @@ export default function AdminDatabaseDashboard() {
   );
 }
 
-function currentForLogs(logs) {
+function currentForLogs() {
   return [
     { label: "Time", render: (row) => date(row.timestamp) },
     { label: "User", render: (row) => display(row.username || row.userId) },

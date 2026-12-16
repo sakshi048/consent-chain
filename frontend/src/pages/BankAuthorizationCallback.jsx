@@ -8,19 +8,18 @@ export default function BankAuthorizationCallback() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const started = useRef(false);
+    const code = params.get("code");
+    const state = params.get("state");
     const [message, setMessage] = useState("Completing secure bank connection…");
     const [complete, setComplete] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(() => !code || !state
+        ? "The bank authorization response is incomplete. Start the connection again."
+        : "");
 
     useEffect(() => {
         if (started.current) return;
         started.current = true;
-        const code = params.get("code");
-        const state = params.get("state");
-        if (!code || !state) {
-            setError("The bank authorization response is incomplete. Start the connection again.");
-            return;
-        }
+        if (!code || !state) return;
         api("aa", "/aa/accounts/authorization/exchange", { method: "POST", body: { code, state } })
             .then((account) => {
                 setMessage(`${account.bankName} account ending ${account.accountNumberLastFour} connected.`);
@@ -28,7 +27,7 @@ export default function BankAuthorizationCallback() {
                 window.history.replaceState({}, "", "/aa/bank-callback");
             })
             .catch((failure) => setError(failure.message));
-    }, [params]);
+    }, [code, state]);
 
     return <PortalShell role="USER" active="accounts" navItems={[
         { key: "dashboard", label: "Dashboard", iconName: "dashboard", href: "/aa/dashboard" },

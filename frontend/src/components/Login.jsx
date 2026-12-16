@@ -49,7 +49,7 @@ const Login = () => {
                         <ConsentChainLogo dark />
                         <div className="auth-login-message">
                             <p className="auth-login-eyebrow">FINANCIAL DATA CONSENT PLATFORM</p>
-                            <h1>Secure, Compliant<br />and User-Controlled<br />Data Sharing</h1>
+                            <h1>Your financial data.<br />Your consent.<br />Your control.</h1>
                             <span className="auth-brand-rule" />
                             <ul>
                                 <li><FiCheck /> Give explicit consent</li>

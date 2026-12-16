@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   FaTimes,
   FaCheckCircle,
@@ -7,8 +7,6 @@ import {
   FaShieldAlt,
   FaRegCopy,
   FaCheck,
-  FaBolt,
-  FaLock,
   FaServer,
 } from "react-icons/fa";
 

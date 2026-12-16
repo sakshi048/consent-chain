@@ -9,7 +9,8 @@ import { clearSession, getSession } from "../../session";
 import ConsentChainLogo from "../ConsentChainLogo";
 import AdminMark from "../AdminMark";
 import UserMark from "../UserMark";
-import { BankLogo, hasBankBrand } from "../BankBrand";
+import { BankLogo } from "../BankBrand";
+import { hasBankBrand } from "../bankBrandUtils";
 import "./portal.css";
 
 const iconMap = {

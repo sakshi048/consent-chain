@@ -4,7 +4,8 @@ import { api } from "../api";
 import { getSession, setSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
 import UserMark from "../components/UserMark";
-import { BankLogo, hasBankBrand, resolveBankBrand } from "../components/BankBrand";
+import { BankLogo } from "../components/BankBrand";
+import { hasBankBrand, resolveBankBrand } from "../components/bankBrandUtils";
 import "./AaDashboard.css";
 
 const panel = "rounded-xl border border-slate-200 bg-white shadow-sm";
@@ -175,8 +176,11 @@ export default function AaDashboard() {
         try {
             const updated = await api("aa", `/aa/consents/${encodeURIComponent(selectedConsent.consentId)}/${action}`, { method: "PUT" });
             setSelectedConsent(updated);
-            const actionLabel = { approve: "approved", reject: "rejected", revoke: "revoked" }[action];
-            setNotice(`Consent ${actionLabel} successfully.`);
+            setNotice({
+                approve: "Approval requested. Consent becomes active after bank confirmation.",
+                reject: "Consent rejected.",
+                revoke: "Future access through ConsentChain is blocked. Bank confirmation is pending. Previously delivered data is retained.",
+            }[action]);
             await refresh();
             await openConsent(updated);
         } catch (requestError) { setError(requestError.message); }

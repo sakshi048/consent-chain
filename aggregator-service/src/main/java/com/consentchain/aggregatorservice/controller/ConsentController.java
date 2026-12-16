@@ -1,5 +1,6 @@
 package com.consentchain.aggregatorservice.controller;
 
+import com.consentchain.aggregatorservice.dto.AdminViews;
 import com.consentchain.aggregatorservice.dto.ConsentRequest;
 import com.consentchain.aggregatorservice.model.Consent;
 import com.consentchain.aggregatorservice.service.ConsentService;
@@ -63,7 +64,7 @@ public class ConsentController {
 
             return ResponseEntity
                     .badRequest()
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
     }
 
@@ -85,13 +86,16 @@ public class ConsentController {
                     consentService
                             .getUserConsents(userId);
 
+            if (principal.hasRole("ADMIN")) {
+                return ResponseEntity.ok(consents.stream().map(AdminViews.ConsentSummary::from).toList());
+            }
             return ResponseEntity.ok(consents);
 
         } catch (RuntimeException e) {
 
             return ResponseEntity
                     .badRequest()
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
     }
 
@@ -109,9 +113,10 @@ public class ConsentController {
         try {
             consent = consentService.getConsent(consentId);
         } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(RequestError.from(e));
         }
         authorizationService.requireConsentRead(consent, principal);
+        if (principal.hasRole("ADMIN")) return ResponseEntity.ok(AdminViews.ConsentSummary.from(consent));
         return ResponseEntity.ok(consent);
     }
 
@@ -139,7 +144,7 @@ public class ConsentController {
 
             return ResponseEntity
                     .badRequest()
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
     }
 
@@ -167,7 +172,7 @@ public class ConsentController {
 
             return ResponseEntity
                     .badRequest()
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
     }
 
@@ -195,7 +200,7 @@ public class ConsentController {
 
             return ResponseEntity
                     .badRequest()
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.consentchain.aggregatorservice.repository;
 
 import com.consentchain.aggregatorservice.model.Consent;
+import com.consentchain.aggregatorservice.model.ConsentStatus;
+import java.time.LocalDateTime;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -13,6 +15,9 @@ public interface ConsentRepository
 
     Optional<Consent> findByConsentId(
             String consentId);
+
+    boolean existsByConsentIdAndStatusAndExpiresAtAfter(String consentId,
+            ConsentStatus status, LocalDateTime now);
 
     List<Consent> findByUserId(
             Long userId);

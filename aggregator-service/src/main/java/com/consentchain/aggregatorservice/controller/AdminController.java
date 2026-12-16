@@ -1,8 +1,6 @@
 package com.consentchain.aggregatorservice.controller;
 import com.consentchain.aggregatorservice.model.AuditLog;
-import com.consentchain.aggregatorservice.model.Consent;
-import com.consentchain.aggregatorservice.model.LinkedBankAccount;
-import com.consentchain.aggregatorservice.model.User;
+import com.consentchain.aggregatorservice.dto.AdminViews;
 import com.consentchain.aggregatorservice.repository.AuditLogRepository;
 import com.consentchain.aggregatorservice.repository.ConsentRepository;
 import com.consentchain.aggregatorservice.repository.LinkedBankAccountRepository;
@@ -56,18 +54,18 @@ public class AdminController {
     }
 
     @GetMapping("/users")
-    public List<User> users() {
-        return userRepository.findAll();
+    public List<AdminViews.UserSummary> users() {
+        return userRepository.findAll().stream().map(AdminViews.UserSummary::from).toList();
     }
 
     @GetMapping("/accounts")
-    public List<LinkedBankAccount> accounts() {
-        return accountRepository.findAll();
+    public List<AdminViews.AccountSummary> accounts() {
+        return accountRepository.findAll().stream().map(AdminViews.AccountSummary::from).toList();
     }
 
     @GetMapping("/consents")
-    public List<Consent> consents() {
-        return consentRepository.findAll();
+    public List<AdminViews.ConsentSummary> consents() {
+        return consentRepository.findAll().stream().map(AdminViews.ConsentSummary::from).toList();
     }
 
     @GetMapping("/audit-logs")

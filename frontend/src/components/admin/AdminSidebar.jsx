@@ -1,4 +1,3 @@
-import React from "react";
 import {
   FaTachometerAlt,
   FaUsers,
@@ -14,7 +13,6 @@ import {
   FaHeadphones,
   FaChevronDown,
   FaTimes,
-  FaCheckCircle,
 } from "react-icons/fa";
 
 const navItems = [

@@ -69,7 +69,7 @@ public class PartnerSyncService {
 
     @Transactional
     public PartnerSyncOperation retry(Long id) {
-        PartnerSyncOperation operation = operations.findById(id)
+        PartnerSyncOperation operation = operations.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Partner operation not found"));
         operation.queueRetry();
         return operations.save(operation);
@@ -86,29 +86,28 @@ public class PartnerSyncService {
                 });
     }
 
-    @Transactional
-    public boolean hasPendingRevocation(String consentId) {
-        return operations.findByOperationKey(PartnerOperationType.FIP_CONSENT_REVOKE.name() + ":" + consentId)
-                .map(op -> op.getStatus() != PartnerOperationStatus.SUCCEEDED && op.getStatus() != PartnerOperationStatus.CANCELLED)
-                .orElse(false);
-    }
-
     private PartnerSyncOperation processInTransaction(Long id) {
         PartnerSyncOperation operation = operations.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Partner operation not found"));
         if (operation.getStatus() == PartnerOperationStatus.SUCCEEDED || operation.getStatus() == PartnerOperationStatus.CANCELLED
                 || operation.getStatus() == PartnerOperationStatus.FAILED) return operation;
+        if (operation.getNextAttemptAt().isAfter(LocalDateTime.now())) return operation;
         operation.beginAttempt();
         operations.saveAndFlush(operation);
         try {
             switch (operation.getOperationType()) {
                 case FIU_REQUEST_CREATE -> syncFiuRequest(operation.getReferenceId(), operation.getInstitutionId());
-                case FIP_CONSENT_REGISTER -> syncFipConsent(operation.getReferenceId());
+                case FIP_CONSENT_REGISTER -> {
+                    if (!syncFipConsent(operation.getReferenceId())) {
+                        operation.cancel();
+                        return operations.save(operation);
+                    }
+                }
                 case FIP_CONSENT_REVOKE -> syncFipRevocation(operation.getReferenceId());
             }
             operation.succeeded();
-        } catch (Exception e) {
-            operation.failed(safeMessage(e), maxAttempts);
+        } catch (PartnerCallFailure e) {
+            operation.failed(e.getMessage(), maxAttempts);
             log.warn("Partner operation {} for {} failed on attempt {}: {}", operation.getOperationType(),
                     operation.getReferenceId(), operation.getAttempts(), operation.getLastError());
         }
@@ -128,15 +127,20 @@ public class PartnerSyncService {
         payload.setDataScopes(List.of(request.getDataScopes().split(",")));
         payload.setFromDate(request.getFromDate());
         payload.setToDate(request.getToDate());
-        fiuClient.createDataRequest(payload, fiuId);
+        callPartner(() -> fiuClient.createDataRequest(payload, fiuId));
     }
 
-    private void syncFipConsent(String consentId) {
+    private boolean syncFipConsent(String consentId) {
         Consent consent = consents.findByConsentId(consentId).orElseThrow(() -> new IllegalStateException("Consent no longer exists"));
-        if (consent.getStatus() != ConsentStatus.PENDING) return;
+        if (consent.getStatus() != ConsentStatus.PENDING) return consent.getStatus() == ConsentStatus.ACTIVE;
+        if (consent.getExpiresAt() == null || !consent.getExpiresAt().isAfter(LocalDateTime.now())) {
+            consent.setStatus(ConsentStatus.EXPIRED);
+            consents.save(consent);
+            return false;
+        }
         String scope = String.join(",", consent.getDataScopes());
-        fipClient.registerConsentAtFip(consentId, consent.getPurpose(), scope, consent.getExpiresAt(),
-                consent.getUser().getPanNumber(), consent.getFromDate(), consent.getToDate(), consent.getFipId());
+        callPartner(() -> fipClient.registerConsentAtFip(consentId, consent.getPurpose(), scope, consent.getExpiresAt(),
+                consent.getUser().getPanNumber(), consent.getFromDate(), consent.getToDate(), consent.getFipId()));
         consent.setStatus(ConsentStatus.ACTIVE);
         consents.save(consent);
         requests.findByConsentId(consentId).ifPresent(request -> {
@@ -145,24 +149,30 @@ public class PartnerSyncService {
         });
         audit.log(consent.getUser(), AuditAction.CONSENT_APPROVED, "Approved consent " + consentId + " and registered it at FIP");
         blockchainAudit.queueConsentEvent(consent, BlockchainConsentEventType.APPROVED);
+        return true;
     }
 
     private void syncFipRevocation(String consentId) {
         Consent consent = consents.findByConsentId(consentId).orElseThrow(() -> new IllegalStateException("Consent no longer exists"));
-        fipClient.revokeConsentAtFip(consentId, consent.getFipId());
-        if (consent.getStatus() == ConsentStatus.REVOKED) return;
-        consent.setStatus(ConsentStatus.REVOKED);
-        Consent saved = consents.save(consent);
-        requests.findByConsentId(consentId).ifPresent(request -> {
-            request.setStatus(DataRequestStatus.REJECTED);
-            requests.save(request);
-        });
-        audit.log(consent.getUser(), AuditAction.CONSENT_REVOKED, "Revoked consent " + consentId + " at FIP");
-        blockchainAudit.queueConsentEvent(saved, BlockchainConsentEventType.REVOKED);
+        callPartner(() -> fipClient.revokeConsentAtFip(consentId, consent.getFipId()));
+        audit.log(consent.getUser(), AuditAction.CONSENT_REVOKED,
+                "FIP confirmed revocation of consent " + consentId);
     }
 
-    private String safeMessage(Exception e) {
-        String message = e.getMessage();
-        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+    // Persist remote failures for retry. Local persistence or audit errors must roll back the unit of work.
+    private static void callPartner(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException error) {
+            throw new PartnerCallFailure(error);
+        }
+    }
+
+    private static final class PartnerCallFailure extends RuntimeException {
+        PartnerCallFailure(RuntimeException cause) {
+            super(cause instanceof org.springframework.web.client.RestClientResponseException response
+                    ? "Partner returned HTTP " + response.getStatusCode().value()
+                    : "Partner call failed (" + cause.getClass().getSimpleName() + ")", cause);
+        }
     }
 }

@@ -26,7 +26,6 @@ public class ConsentService {
     private final ConsentRepository consentRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
-    private final FipClientService fipClientService;
     private final AaDataRequestRepository dataRequestRepository;
     private final BlockchainAuditService blockchainAuditService;
     private final PartnerSyncService partnerSyncService;
@@ -38,7 +37,6 @@ public class ConsentService {
             ConsentRepository consentRepository,
             UserRepository userRepository,
             AuditService auditService,
-            FipClientService fipClientService,
             AaDataRequestRepository dataRequestRepository,
             BlockchainAuditService blockchainAuditService,
             PartnerSyncService partnerSyncService) {
@@ -46,7 +44,6 @@ public class ConsentService {
         this.consentRepository = consentRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
-        this.fipClientService = fipClientService;
         this.dataRequestRepository = dataRequestRepository;
         this.blockchainAuditService = blockchainAuditService;
         this.partnerSyncService = partnerSyncService;
@@ -106,6 +103,8 @@ public class ConsentService {
             throw new RuntimeException(
                     "At least one data scope is required");
         }
+
+        ConsentScopes.validate(dataScopes);
 
         if (fromDate == null) {
 
@@ -258,15 +257,9 @@ public class ConsentService {
                     "Consent data scope is empty");
         }
 
-        // -----------------------------------------------------
-        // CONVERT DATA SCOPES
-        //
-        // AA:
-        // ["ACCOUNT", "TRANSACTIONS", "LOANS"]
-        //
-        // FIP:
-        // "ACCOUNT,TRANSACTIONS,LOANS"
-        // -----------------------------------------------------
+        if (consent.getExpiresAt() == null || !consent.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException("Expired consent cannot be approved");
+        }
 
         // Persist the user's approval intent and let the durable outbox register it at the FIP.
         // The AA consent remains PENDING until the FIP acknowledges registration.
@@ -382,43 +375,18 @@ public class ConsentService {
         }
 
         // -----------------------------------------------------
-        partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REVOKE, consent.getConsentId(), consent.getFipId());
-        consent.setStatus(
-                ConsentStatus.REVOKED);
-
-        Consent saved =
-                consentRepository.save(
-                        consent);
-
-        // -----------------------------------------------------
-        // UPDATE DATA REQUEST
-        // -----------------------------------------------------
-
-        AaDataRequest dataRequest =
-                dataRequestRepository
-                        .findByConsentId(
-                                consent.getConsentId())
-                        .orElse(null);
-
-        if (dataRequest != null) {
-
-            dataRequest.setStatus(
-                    DataRequestStatus.REJECTED);
-
-            dataRequestRepository.save(
-                    dataRequest);
-        }
-
-        // -----------------------------------------------------
-        // AUDIT
-        // -----------------------------------------------------
-
-        auditService.log(
-                consent.getUser(),
-                AuditAction.CONSENT_REVOKED,
-                "Revoked consent "
-                        + consent.getConsentId()
-                        + " at FIP");
+        // Serialize revocation with delivery. A completed delivery remains part of the request history.
+        dataRequestRepository.findByConsentIdForUpdate(consentId).ifPresent(request -> {
+            if (request.getStatus() != DataRequestStatus.DATA_RECEIVED) {
+                request.setStatus(DataRequestStatus.REVOKED);
+                dataRequestRepository.save(request);
+            }
+        });
+        partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REVOKE, consentId, consent.getFipId());
+        consent.setStatus(ConsentStatus.REVOKED);
+        Consent saved = consentRepository.save(consent);
+        auditService.log(consent.getUser(), AuditAction.CONSENT_REVOKED,
+                "Revoked consent " + consentId + " locally. FIP confirmation pending.");
         blockchainAuditService.queueConsentEvent(saved, BlockchainConsentEventType.REVOKED);
 
         return saved;
@@ -456,25 +424,4 @@ public class ConsentService {
                                 "Consent not found"));
     }
 
-    // =========================================================
-    // ERROR MESSAGE
-    // =========================================================
-
-    private String extractErrorMessage(
-            Exception e) {
-
-        Throwable cause = e;
-
-        while (cause.getCause() != null) {
-            cause = cause.getCause();
-        }
-
-        if (cause.getMessage() != null &&
-                !cause.getMessage().isBlank()) {
-
-            return cause.getMessage();
-        }
-
-        return e.getMessage();
-    }
 }

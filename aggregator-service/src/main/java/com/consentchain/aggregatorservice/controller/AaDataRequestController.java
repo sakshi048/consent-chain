@@ -50,7 +50,7 @@ public class AaDataRequestController {
 
             return ResponseEntity
                     .badRequest()
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
     }
 
@@ -94,7 +94,7 @@ public class AaDataRequestController {
 
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
+                    .body(RequestError.from(e));
         }
         authorizationService.requireDataRequestRead(response, principal);
         return ResponseEntity.ok(InstitutionDataRequestResponse.from(response));
@@ -111,7 +111,7 @@ public class AaDataRequestController {
         try {
             request = dataRequestService.getDataRequest(requestId);
         } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(RequestError.from(e));
         }
         authorizationService.requireDataRequestRead(request, principal);
         return ResponseEntity.ok(dataRequestService.getFiuResult(request));

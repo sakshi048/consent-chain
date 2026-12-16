@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { FaChevronDown, FaFilter, FaCheck } from "react-icons/fa";
 
 export default function ConsentChart({ chartData, activeRange = "Last 7 Days", onRangeChange }) {

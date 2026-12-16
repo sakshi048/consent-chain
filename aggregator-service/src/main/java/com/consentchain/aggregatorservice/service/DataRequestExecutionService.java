@@ -1,6 +1,9 @@
 package com.consentchain.aggregatorservice.service;
 
 import com.consentchain.aggregatorservice.model.AaDataRequest;
+import com.consentchain.aggregatorservice.model.ConsentStatus;
+import com.consentchain.aggregatorservice.repository.ConsentRepository;
+import java.time.LocalDateTime;
 import com.consentchain.aggregatorservice.model.DataRequestStatus;
 import com.consentchain.aggregatorservice.model.LinkedBankAccount;
 import com.consentchain.aggregatorservice.repository.AaDataRequestRepository;
@@ -20,14 +23,14 @@ public class DataRequestExecutionService {
     private final FipDataService fipDataService;
 
     private final FiuClientService fiuClientService;
-    private final PartnerSyncService partnerSyncService;
+    private final ConsentRepository consents;
 
     public DataRequestExecutionService(
             AaDataRequestRepository dataRequestRepository,
             LinkedBankAccountRepository linkedBankAccountRepository,
             FipDataService fipDataService,
             FiuClientService fiuClientService,
-            PartnerSyncService partnerSyncService) {
+            ConsentRepository consents) {
 
         this.dataRequestRepository =
                 dataRequestRepository;
@@ -38,7 +41,7 @@ public class DataRequestExecutionService {
 
         this.fiuClientService =
                 fiuClientService;
-        this.partnerSyncService = partnerSyncService;
+        this.consents = consents;
     }
 
     // =========================================================
@@ -80,8 +83,9 @@ public class DataRequestExecutionService {
                     "Consent ID is missing");
         }
 
-        if (partnerSyncService.hasPendingRevocation(request.getConsentId())) {
-            throw new RuntimeException("Consent revocation is being synchronized; fulfillment is temporarily blocked");
+        if (!consents.existsByConsentIdAndStatusAndExpiresAtAfter(
+                request.getConsentId(), ConsentStatus.ACTIVE, LocalDateTime.now())) {
+            throw new IllegalStateException("An active, unexpired consent is required for delivery");
         }
 
         if (linkedAccountId == null) {
@@ -134,110 +138,25 @@ public class DataRequestExecutionService {
                 accountNumber);
 
         try {
-        // -----------------------------------------------------
-        // ACCOUNT
-        // -----------------------------------------------------
-
-        if (hasScope(
-                request.getDataScopes(),
-                "ACCOUNT")) {
-
-            String accountData =
-                    fipDataService.fetchAccountData(
-                            accountNumber,
-                                    request.getConsentId(), request.getFipId());
-
-            response.put(
-                    "account",
-                    accountData);
-        }
-
-        // -----------------------------------------------------
-        // TRANSACTIONS
-        // -----------------------------------------------------
-
-        if (hasScope(
-                request.getDataScopes(),
-                "TRANSACTIONS")) {
-
-            String transactionData =
-                    fipDataService.fetchTransactions(
-                            accountNumber,
-                            request.getConsentId(),
-                            request.getFromDate()
-                                    .toString(),
-                            request.getToDate()
-                                            .toString(), request.getFipId());
-
-            response.put(
-                    "transactions",
-                    transactionData);
-        }
-
-        // -----------------------------------------------------
-        // LOANS
-        // -----------------------------------------------------
-
-        if (hasScope(
-                request.getDataScopes(),
-                "LOANS")) {
-
-            String loanData =
-                    fipDataService.fetchLoans(
-                            accountNumber,
-                                    request.getConsentId(), request.getFipId());
-
-            response.put(
-                    "loans",
-                    loanData);
-        }
-
-        // -----------------------------------------------------
-        // DATA RECEIVED
-        // -----------------------------------------------------
-
-        response.put(
-                "status",
-                DataRequestStatus.DATA_RECEIVED);
-
-        // -----------------------------------------------------
-        // SEND RESULT TO FIU
-        // -----------------------------------------------------
-
-        try {
-
-            fiuClientService.sendDataRequestResult(
-                    request.getRequestId(),
-                    request.getConsentId(),
-                    request.getFiuId(),
-                    "DATA_RECEIVED",
-                    response
-            );
-
-            request.setStatus(DataRequestStatus.DATA_RECEIVED);
-            request.setLastError(null);
-            dataRequestRepository.save(request);
-
-        } catch (Exception e) {
-            String reason = e.getMessage() == null ? "Partner fulfillment failed" : e.getMessage();
-            if (reason.length() > 1000) reason = reason.substring(0, 1000);
-            request.setStatus(DataRequestStatus.FULFILLMENT_FAILED);
-            request.setLastError(reason);
-            dataRequestRepository.save(request);
-            try {
-                fiuClientService.sendDataRequestResult(request.getRequestId(), request.getConsentId(), request.getFiuId(),
-                        "FULFILLMENT_FAILED", Map.of("message", reason));
-            } catch (Exception ignored) {
-                // The request record remains the source of truth if the FIU is unavailable.
+            String scopes = request.getDataScopes();
+            String consentId = request.getConsentId();
+            String fipId = request.getFipId();
+            if (hasScope(scopes, "ACCOUNT")) {
+                response.put("account", fipDataService.fetchAccountData(accountNumber, consentId, fipId));
             }
-            return Map.of("success", false, "requestId", requestId,
-                    "status", DataRequestStatus.FULFILLMENT_FAILED, "message", reason,
-                    "fulfillmentAttempts", request.getFulfillmentAttempts());
-        }
-
-        return response;
+            if (hasScope(scopes, "TRANSACTIONS")) {
+                response.put("transactions", fipDataService.fetchTransactions(accountNumber, consentId,
+                        request.getFromDate().toString(), request.getToDate().toString(), fipId));
+            }
+            if (hasScope(scopes, "LOANS")) {
+                response.put("loans", fipDataService.fetchLoans(accountNumber, consentId, fipId));
+            }
+            response.put("status", DataRequestStatus.DATA_RECEIVED);
+            fiuClientService.sendDataRequestResult(requestId, consentId, request.getFiuId(), "DATA_RECEIVED", response);
         } catch (RuntimeException e) {
-            String reason = e.getMessage() == null ? "FIP data fetch failed" : e.getMessage();
+            String reason = e instanceof org.springframework.web.client.RestClientException
+                    ? "Partner unavailable or request declined"
+                    : e.getMessage() == null ? "Partner fulfillment failed" : e.getMessage();
             if (reason.length() > 1000) reason = reason.substring(0, 1000);
             request.setStatus(DataRequestStatus.FULFILLMENT_FAILED);
             request.setLastError(reason);
@@ -252,6 +171,10 @@ public class DataRequestExecutionService {
                     "status", DataRequestStatus.FULFILLMENT_FAILED, "message", reason,
                     "fulfillmentAttempts", request.getFulfillmentAttempts());
         }
+        request.setStatus(DataRequestStatus.DATA_RECEIVED);
+        request.setLastError(null);
+        dataRequestRepository.save(request);
+        return response;
     }
 
     // =========================================================

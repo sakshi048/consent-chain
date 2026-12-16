@@ -1,4 +1,3 @@
-import React from "react";
 import { FaExclamationCircle, FaChevronRight } from "react-icons/fa";
 
 export default function AlertBanner({ onViewAlerts }) {

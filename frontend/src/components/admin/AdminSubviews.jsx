@@ -1,19 +1,8 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   FaSearch,
-  FaFilter,
-  FaPlus,
   FaCheck,
-  FaTimes,
   FaRegCopy,
-  FaShieldAlt,
-  FaUserCheck,
-  FaBan,
-  FaFileDownload,
-  FaKey,
-  FaServer,
-  FaCubes,
-  FaExternalLinkAlt,
   FaBook,
   FaHeadset,
 } from "react-icons/fa";

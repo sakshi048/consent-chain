@@ -22,6 +22,10 @@ public interface AaDataRequestRepository
 
     Optional<AaDataRequest> findByConsentId(String consentId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from AaDataRequest r where r.consentId = :consentId")
+    Optional<AaDataRequest> findByConsentIdForUpdate(@Param("consentId") String consentId);
+
     boolean existsByRequestId(String requestId);
 
     List<AaDataRequest> findByFiuIdOrderByCreatedAtDesc(String fiuId);

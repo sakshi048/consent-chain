@@ -153,6 +153,7 @@ public class AaDataRequestService {
             throw new RuntimeException("Selected FIP is not verified for this demo environment");
         }
 
+        ConsentScopes.validate(request.getDataScopes());
         var existing = dataRequestRepository.findByRequestId(request.getRequestId());
         if (existing.isPresent()) {
             AaDataRequest saved = existing.get();

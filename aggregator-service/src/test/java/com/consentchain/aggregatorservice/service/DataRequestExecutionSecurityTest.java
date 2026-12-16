@@ -5,8 +5,12 @@ import com.consentchain.aggregatorservice.model.LinkedBankAccount;
 import com.consentchain.aggregatorservice.model.DataRequestStatus;
 import com.consentchain.aggregatorservice.repository.AaDataRequestRepository;
 import com.consentchain.aggregatorservice.repository.LinkedBankAccountRepository;
+import com.consentchain.aggregatorservice.repository.ConsentRepository;
+import com.consentchain.aggregatorservice.model.ConsentStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Optional;
 
@@ -18,7 +22,7 @@ class DataRequestExecutionSecurityTest {
     private LinkedBankAccountRepository accounts;
     private FipDataService fip;
     private FiuClientService fiu;
-    private PartnerSyncService partnerSync;
+    private ConsentRepository consents;
     private DataRequestExecutionService service;
 
     @BeforeEach
@@ -27,8 +31,20 @@ class DataRequestExecutionSecurityTest {
         accounts = mock(LinkedBankAccountRepository.class);
         fip = mock(FipDataService.class);
         fiu = mock(FiuClientService.class);
-        partnerSync = mock(PartnerSyncService.class);
-        service = new DataRequestExecutionService(requests, accounts, fip, fiu, partnerSync);
+        consents = mock(ConsentRepository.class);
+        when(consents.existsByConsentIdAndStatusAndExpiresAtAfter(eq("C-1"), eq(ConsentStatus.ACTIVE), any()))
+                .thenReturn(true);
+        service = new DataRequestExecutionService(requests, accounts, fip, fiu, consents);
+    }
+
+    @Test
+    void deniesExpiredOrRevokedConsentEvenWhenRequestStillShowsApproved() {
+        when(requests.findByRequestIdForUpdate("REQ-1"))
+                .thenReturn(Optional.of(request(DataRequestStatus.CONSENT_APPROVED)));
+        when(consents.existsByConsentIdAndStatusAndExpiresAtAfter(eq("C-1"), eq(ConsentStatus.ACTIVE), any()))
+                .thenReturn(false);
+        assertThrows(IllegalStateException.class, () -> service.executeDataRequest("REQ-1", 10L));
+        verifyNoInteractions(accounts, fip, fiu);
     }
 
     @Test
@@ -50,11 +66,28 @@ class DataRequestExecutionSecurityTest {
         verifyNoInteractions(accounts, fip, fiu);
     }
 
+    @ParameterizedTest
+    @CsvSource({"SBI,LINKED", ",LINKED", "HDFC,UNLINKED"})
+    void rejectsInvalidAccountBeforeDelivery(String bank, String status) {
+        AaDataRequest request = request(DataRequestStatus.CONSENT_APPROVED);
+        LinkedBankAccount account = new LinkedBankAccount();
+        account.setBankName(bank);
+        account.setStatus(status);
+        when(requests.findByRequestIdForUpdate("REQ-1")).thenReturn(Optional.of(request));
+        when(accounts.findByIdAndUserId(10L, 7L)).thenReturn(Optional.of(account));
+
+        assertThrows(RuntimeException.class, () -> service.executeDataRequest("REQ-1", 10L));
+        verify(accounts).findByIdAndUserId(10L, 7L);
+        verifyNoInteractions(fip, fiu);
+        assertEquals(DataRequestStatus.CONSENT_APPROVED, request.getStatus());
+    }
+
     @Test
     void persistsAttemptAndFailureWhenFipFetchFails() {
         AaDataRequest request = request(DataRequestStatus.CONSENT_APPROVED);
         LinkedBankAccount account = new LinkedBankAccount();
         account.setAccountNumber("12345678");
+        account.setBankName("HDFC");
         account.setStatus("LINKED");
         when(requests.findByRequestIdForUpdate("REQ-1")).thenReturn(Optional.of(request));
         when(accounts.findByIdAndUserId(10L, 7L)).thenReturn(Optional.of(account));

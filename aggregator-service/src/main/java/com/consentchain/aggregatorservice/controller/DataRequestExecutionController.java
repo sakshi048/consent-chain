@@ -46,16 +46,7 @@ public class DataRequestExecutionController {
 
         } catch (RuntimeException e) {
 
-            return ResponseEntity
-                    .badRequest()
-                    .body(
-                            Map.of(
-                                    "success",
-                                    false,
-                                    "message",
-                                    e.getMessage()
-                            )
-                    );
+            return ResponseEntity.badRequest().body(RequestError.from(e));
         }
     }
 }
