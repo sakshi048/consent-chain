@@ -21,7 +21,12 @@ public class AuditService {
             AuditAction action,
             String description) {
 
+        record(null, user, action, description);
+    }
+
+    public void record(String consentId, User user, AuditAction action, String description) {
         AuditLog log = new AuditLog();
+        log.setConsentId(consentId);
 
         log.setUserId(user != null ? user.getId() : null);
         log.setUsername(user != null ? user.getUsername() : "SYSTEM");

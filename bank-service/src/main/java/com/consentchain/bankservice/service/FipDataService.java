@@ -239,9 +239,7 @@ public class FipDataService {
                 "dataScope",
                 consent.getDataScope());
 
-        response.put(
-                "accountNumber",
-                account.getAccountNumber());
+
 
         response.put(
                 "bankName",
@@ -292,9 +290,7 @@ public class FipDataService {
                 "dataScope",
                 consent.getDataScope());
 
-        response.put(
-                "accountNumber",
-                account.getAccountNumber());
+
 
         response.put(
                 "bankName",

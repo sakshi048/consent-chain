@@ -13,6 +13,10 @@ public class AuditLog {
     private Long id;
 
     private Long userId;
+    private String consentId;
+
+    public String getConsentId() { return consentId; }
+    public void setConsentId(String consentId) { this.consentId = consentId; }
 
     private String username;
 

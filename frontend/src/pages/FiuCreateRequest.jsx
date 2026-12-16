@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiArrowLeft, FiCalendar, FiCheck, FiDatabase, FiFileText, FiUser } from "react-icons/fi";
 import { api } from "../api";
@@ -14,6 +14,7 @@ const defaultFromDate = asLocalDateInput(sixMonthsAgo);
 
 export default function FiuCreateRequest() {
     const navigate = useNavigate();
+    const submission = useRef(null);
     const [fips, setFips] = useState([]);
     const [form, setForm] = useState({ customerPan: "", purpose: "", dataScopes: ["ACCOUNT"], fromDate: defaultFromDate, toDate: today, fipId: "" });
     const [loadingFips, setLoadingFips] = useState(true);
@@ -33,8 +34,14 @@ export default function FiuCreateRequest() {
     const submit = async (event) => {
         event.preventDefault(); setSaving(true); setError("");
         try {
-            const requestId = `REQ-${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
-            const created = await api("aa", "/aa/data-requests", { method: "POST", body: { requestId, customerPan: form.customerPan.trim().toUpperCase(), purpose: form.purpose.trim(), dataScopes: form.dataScopes, fromDate: form.fromDate, toDate: form.toDate, fipId: form.fipId } });
+            const terms = { ...form, customerPan: form.customerPan.trim().toUpperCase(), purpose: form.purpose.trim() };
+            const signature = JSON.stringify(terms);
+            // Reuse the same id when the server may have accepted an earlier timed-out submission.
+            if (submission.current?.signature !== signature) {
+                submission.current = { signature, requestId: "REQ-" + crypto.randomUUID().toUpperCase() };
+            }
+            const { requestId } = submission.current;
+            const created = await api("aa", "/aa/data-requests", { method: "POST", body: { requestId, ...terms } });
             navigate(`/fiu/requests/${encodeURIComponent(created.requestId || requestId)}`);
         } catch (e) { setError(e.message); }
         finally { setSaving(false); }

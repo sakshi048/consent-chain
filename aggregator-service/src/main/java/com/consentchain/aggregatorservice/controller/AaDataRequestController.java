@@ -114,6 +114,10 @@ public class AaDataRequestController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(RequestError.from(e));
         }
         authorizationService.requireDataRequestRead(request, principal);
+        if (request.getStatus() != com.consentchain.aggregatorservice.model.DataRequestStatus.DATA_RECEIVED) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new RequestError(false, "Financial data has not been delivered"));
+        }
         return ResponseEntity.ok(dataRequestService.getFiuResult(request));
     }
 }

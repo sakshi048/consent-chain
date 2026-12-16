@@ -57,7 +57,8 @@ public class ResourceAuthorizationService {
     }
 
     private boolean isVisibleToFip(com.consentchain.aggregatorservice.model.DataRequestStatus status) {
-        return status == com.consentchain.aggregatorservice.model.DataRequestStatus.CONSENT_APPROVED
+        return status == com.consentchain.aggregatorservice.model.DataRequestStatus.REVOKED
+                || status == com.consentchain.aggregatorservice.model.DataRequestStatus.CONSENT_APPROVED
                 || status == com.consentchain.aggregatorservice.model.DataRequestStatus.DATA_REQUESTED
                 || status == com.consentchain.aggregatorservice.model.DataRequestStatus.DATA_RECEIVED
                 || status == com.consentchain.aggregatorservice.model.DataRequestStatus.FULFILLMENT_FAILED;

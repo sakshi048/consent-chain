@@ -34,7 +34,7 @@ class DataRequestExecutionSecurityTest {
         consents = mock(ConsentRepository.class);
         when(consents.existsByConsentIdAndStatusAndExpiresAtAfter(eq("C-1"), eq(ConsentStatus.ACTIVE), any()))
                 .thenReturn(true);
-        service = new DataRequestExecutionService(requests, accounts, fip, fiu, consents);
+        service = new DataRequestExecutionService(requests, accounts, fip, fiu, consents, mock(AuditService.class));
     }
 
     @Test

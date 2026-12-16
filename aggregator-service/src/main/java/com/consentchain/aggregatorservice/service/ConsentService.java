@@ -75,6 +75,10 @@ public class ConsentService {
                     "Request ID is required");
         }
 
+        if (dataRequestRepository.existsByRequestId(requestId)) {
+            throw new IllegalArgumentException("This request already has a consent");
+        }
+
         if (userId == null) {
 
             throw new RuntimeException(
@@ -174,8 +178,7 @@ public class ConsentService {
         consent.setPurpose(
                 purpose);
 
-        consent.setDataScopes(
-                dataScopes);
+        consent.setDataScopes(new java.util.ArrayList<>(dataScopes));
 
         consent.setFromDate(
                 fromDate);
@@ -205,8 +208,7 @@ public class ConsentService {
         // AUDIT
         // -----------------------------------------------------
 
-        auditService.log(
-                user,
+        auditService.record(saved.getConsentId(), user,
                 AuditAction.CONSENT_CREATED,
                 "Created consent "
                         + saved.getConsentId());
@@ -263,7 +265,10 @@ public class ConsentService {
 
         // Persist the user's approval intent and let the durable outbox register it at the FIP.
         // The AA consent remains PENDING until the FIP acknowledges registration.
-        partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REGISTER, consent.getConsentId(), consent.getFipId());
+        if (partnerSyncService.registrationPending(consentId)) return consent;
+        partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REGISTER, consentId, consent.getFipId());
+        auditService.record(consentId, consent.getUser(), AuditAction.APPROVAL_REQUESTED,
+                "Approval requested for " + consentId);
         return consent;
     }
 
@@ -333,8 +338,7 @@ public class ConsentService {
         // AUDIT
         // -----------------------------------------------------
 
-        auditService.log(
-                consent.getUser(),
+        auditService.record(consentId, consent.getUser(),
                 AuditAction.CONSENT_REJECTED,
                 "Rejected consent "
                         + consent.getConsentId());
@@ -385,7 +389,7 @@ public class ConsentService {
         partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REVOKE, consentId, consent.getFipId());
         consent.setStatus(ConsentStatus.REVOKED);
         Consent saved = consentRepository.save(consent);
-        auditService.log(consent.getUser(), AuditAction.CONSENT_REVOKED,
+        auditService.record(consentId, consent.getUser(), AuditAction.CONSENT_REVOKED,
                 "Revoked consent " + consentId + " locally. FIP confirmation pending.");
         blockchainAuditService.queueConsentEvent(saved, BlockchainConsentEventType.REVOKED);
 

@@ -19,6 +19,10 @@ public interface ConsentRepository
     boolean existsByConsentIdAndStatusAndExpiresAtAfter(String consentId,
             ConsentStatus status, LocalDateTime now);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    List<Consent> findTop50ByStatusInAndExpiresAtLessThanEqualOrderByExpiresAtAsc(
+            List<ConsentStatus> statuses, LocalDateTime now);
+
     List<Consent> findByUserId(
             Long userId);
 }

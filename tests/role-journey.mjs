@@ -1,0 +1,136 @@
+// Run only against disposable loopback services with a fictional bank fixture.
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+
+export async function runJourney({ aa, bank, internal, password, pan, bankUser, admin }) {
+    for (const url of [aa, bank]) assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
+    const id = randomUUID().slice(0, 8);
+    const user = "owner" + id;
+    async function request(url, method = "GET", token, body, expected = [200], extra = {}) {
+        const response = await fetch(url, {
+            method, redirect: "manual", signal: AbortSignal.timeout(90000),
+            headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
+                ...(body && !(body instanceof URLSearchParams) ? { "Content-Type": "application/json" } : {}), ...extra },
+            body: body instanceof URLSearchParams ? body : JSON.stringify(body)
+        });
+        assert.ok(expected.includes(response.status), method + " " + new URL(url).pathname + " HTTP " + response.status);
+        if (response.status >= 300 && response.status < 400) return new URL(response.headers.get("location"));
+        const raw = await response.text();
+        try { return JSON.parse(raw); } catch { return raw; }
+    }
+    async function until(read, check, label) {
+        for (let i = 0; i < 80; i++) {
+            const value = await read();
+            if (check(value)) return value;
+            await delay(500);
+        }
+        throw Error("Timed out waiting for " + label);
+    }
+    const login = async username => (await request(aa + "/aa/auth/login", "POST", null, {username,password})).accessToken;
+    const register = async (username, panNumber) => {
+        await request(aa + "/aa/auth/register","POST",null,{username,password,panNumber,
+            name:"Fictional user",email:username+"@example.invalid",mobile:"9000000000"});
+        return login(username);
+    };
+    const owner = await register(user,pan);
+    const other = await register("other"+id,"ZZZZZ1111Z");
+    const operator = await login(admin);
+    const institution = async (role,institutionId) => {
+        const body = {role,institutionId,username:role+id,password};
+        await request(bank+"/auth/register","POST",null,body,[401]);
+        await request(bank+"/auth/register","POST",null,body,[200],{"X-Internal-Service-Token":internal});
+        return (await request(bank+"/auth/login","POST",null,body)).accessToken;
+    };
+    const lender = await institution("FIU","BAJAJ");
+    const provider = await institution("FIP","HDFC");
+    await request(aa+"/aa/admin/users","GET",lender,undefined,[403]);
+    console.log("PASS customer, admin and institution authentication");
+    const start = new URL((await request(aa+"/aa/accounts/authorization/start","POST",owner)).authorizationUrl);
+    assert.equal(start.origin,bank);
+    await request(start);
+    const state=start.searchParams.get("state");
+    const form = await request(bank+"/bank/authorization/verify","POST",null,
+        new URLSearchParams({username:bankUser,password,state,redirectUri:start.searchParams.get("redirectUri")}));
+    const selection = new URLSearchParams();
+    for (const key of ["sessionId","accountId"]) {
+        const value = form.match(new RegExp("name='"+key+"' value='([^']+)'"))?.[1];
+        assert.ok(value, "Missing bank field " + key);
+        selection.set(key,value);
+    }
+    const callback = await request(bank+"/bank/authorization/select","POST",null,selection,[302,303]);
+    const grant={state,code:callback.searchParams.get("code")};
+    const exchange=aa+"/aa/accounts/authorization/exchange";
+    const linked=await request(exchange,"POST",owner,grant);
+    assert.ok(linked.id && linked.accountNumberLastFour && !linked.accountNumber);
+    await request(exchange,"POST",owner,grant,[401]);
+    const accounts=await request(aa+"/aa/admin/accounts","GET",operator);
+    assert.ok(accounts.some(a=>a.id===linked.id));
+    assert.ok(!/customerPan|panNumber|bankCustomerId|"accountNumber"/.test(JSON.stringify(accounts)));
+    console.log("PASS bank-hosted linking, replay prevention and admin masking");
+    const base=aa+"/aa/data-requests";
+    const create=async suffix=>{
+        const body={requestId:"REQ-"+id+suffix,customerPan:pan,purpose:"Fictional loan",dataScopes:["ACCOUNT"],
+            fipId:"HDFC",fromDate:"2025-01-01",toDate:"2025-01-31"};
+        const row=await request(base,"POST",lender,body,[200,201]);
+        assert.equal(row.status,"PENDING_CONSENT");
+        assert.equal((await request(base,"POST",lender,body,[200,201])).consentId,row.consentId);
+        return row;
+    };
+    const row=await create("A");
+    const consent=aa+"/aa/consents/"+row.consentId;
+    const item=base+"/"+row.requestId;
+    const execute=item+"/execute?accountId="+linked.id;
+    const activity=()=>request(consent+"/activity","GET",owner);
+    await request(consent+"/activity","GET",other,undefined,[403]);
+    await request(consent+"/approve","PUT",lender,undefined,[403]);
+    await request(item,"GET",provider,undefined,[403]);
+    await request(item+"/result","GET",lender,undefined,[409]);
+    await request(execute,"POST",owner,undefined,[400]);
+    await request(consent+"/approve","PUT",owner);
+    await until(activity,x=>x.registration==="SUCCEEDED","bank registration");
+    assert.equal((await request(item,"GET",provider)).status,"CONSENT_APPROVED");
+    assert.ok(!(await request(consent,"GET",provider)).user);
+    await request(execute,"POST",other,undefined,[403]);
+    console.log("PASS request idempotency, owner approval and FIP visibility");
+    await request(execute,"POST",owner);
+    await request(execute,"POST",owner);
+    await request(item+"/result","GET",provider,undefined,[403]);
+    const result=await request(item+"/result","GET",lender);
+    const data=typeof result.responseData==="string"?JSON.parse(result.responseData):result.responseData;
+    assert.ok(data.account && !data.transactions && !data.loans && !result.customerPan);
+    await request(consent+"/revoke","PUT",owner);
+    const history=await until(activity,x=>x.revocation==="SUCCEEDED","bank revocation");
+    const actions=history.events.map(e=>e.action);
+    assert.deepEqual(actions,["CONSENT_CREATED","APPROVAL_REQUESTED","CONSENT_APPROVED","DELIVERY_REQUESTED",
+        "DATA_DELIVERED","CONSENT_REVOKED","REVOCATION_CONFIRMED"]);
+    assert.equal((await request(item,"GET",lender)).status,"DATA_RECEIVED");
+    assert.equal((await request(consent,"GET",owner)).status,"REVOKED");
+    assert.deepEqual((await request(item+"/result","GET",lender)).responseData,result.responseData);
+    assert.equal((await request(consent+"/blockchain-audit","GET",owner)).length,0);
+    console.log("PASS scoped delivery, duplicate prevention, revocation and retained history");
+    const rejected=await create("B");
+    await request(aa+"/aa/consents/"+rejected.consentId+"/reject","PUT",owner);
+    assert.equal((await request(base+"/"+rejected.requestId,"GET",lender)).status,"REJECTED");
+    const revoked=await create("C");
+    const c=aa+"/aa/consents/"+revoked.consentId;
+    await request(c+"/approve","PUT",owner);
+    await until(()=>request(c,"GET",owner),x=>x.status==="ACTIVE","second approval");
+    await request(c+"/revoke","PUT",owner);
+    await request(base+"/"+revoked.requestId+"/execute?accountId="+linked.id,"POST",owner,undefined,[400]);
+    assert.equal((await request(base+"/"+revoked.requestId,"GET",lender)).status,"REVOKED");
+    assert.ok((await request(aa+"/aa/admin/workflows","GET",operator)).some(r=>r.requestId===row.requestId));
+    console.log("PASS rejection, blocked future sharing and admin tracking");
+    return {user,id};
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    if (process.argv[2] !== "--disposable") throw Error("Requires a disposable fixture. See tests/README.md.");
+    const { AA_TEST_URL: aa, BANK_TEST_URL: bank, BANK_SERVICE_AUTH_TOKEN: internal,
+        TEST_PASSWORD: password, TEST_PAN: pan, TEST_BANK_USER: bankUser, TEST_ADMIN: admin } = process.env;
+    if (![aa, bank, internal, password, pan, bankUser, admin].every(Boolean)) {
+        throw Error("Missing test configuration. See tests/README.md.");
+    }
+    await runJourney({ aa, bank, internal, password, pan, bankUser, admin });
+}

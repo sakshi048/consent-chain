@@ -117,11 +117,20 @@ public class ConsentController {
         }
         authorizationService.requireConsentRead(consent, principal);
         if (principal.hasRole("ADMIN")) return ResponseEntity.ok(AdminViews.ConsentSummary.from(consent));
+        if (!principal.hasRole("USER")) return ResponseEntity.ok(new InstitutionConsent(
+                consent.getConsentId(), consent.getRequestId(), consent.getFiuId(), consent.getFipId(),
+                consent.getPurpose(), consent.getDataScopes(), consent.getFromDate(), consent.getToDate(),
+                consent.getStatus(), consent.getCreatedAt(), consent.getExpiresAt()));
         return ResponseEntity.ok(consent);
     }
 
 
     // =========================================================
+    private record InstitutionConsent(String consentId, String requestId, String fiuId, String fipId,
+            String purpose, List<String> dataScopes, java.time.LocalDate fromDate, java.time.LocalDate toDate,
+            com.consentchain.aggregatorservice.model.ConsentStatus status,
+            java.time.LocalDateTime createdAt, java.time.LocalDateTime expiresAt) {}
+
     // APPROVE CONSENT
     // =========================================================
 

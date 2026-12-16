@@ -139,6 +139,7 @@
 .aa-list-panel table th { padding-top: 14px; padding-bottom: 14px; color: #65615d; letter-spacing: .055em; white-space: nowrap; }
 .aa-list-panel table td { vertical-align: middle; }
 .aa-list-panel table td.aa-purpose-cell { white-space: normal; overflow-wrap: break-word; line-height: 1.45; }
+@media (min-width: 701px) { .aa-consents-table { min-width: 900px; } }
 .aa-consent-row { cursor: pointer; }
 .aa-consent-row:focus-visible { outline: 2px solid #a66b48; outline-offset: -2px; }
 .aa-consent-row.is-selected { background: #fbf3ed; box-shadow: inset 3px 0 #a66b48; }
@@ -250,4 +251,27 @@
   .aa-profile-card { flex-direction: column; padding: 18px; }
   .aa-profile-fields { grid-template-columns: 1fr; }
   .aa-profile-form { grid-template-columns: 1fr; }
+}
+
+/* Keep the decision and requester visible together on a narrow screen. */
+@media (max-width: 700px) {
+  .aa-consents-table { display: block; min-width: 0; }
+  .aa-consents-table colgroup { display: none; }
+  .aa-consents-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .aa-consents-table tbody { display: block; }
+  .aa-consents-table .aa-consent-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 12px;
+    padding: 14px;
+    align-items: center;
+  }
+  .aa-consents-table .aa-consent-row td { padding: 0; border: none; font-size: 13px; }
+  .aa-consents-table .aa-consent-row td:nth-child(5) { grid-area: 1 / 2; text-align: right; }
+  .aa-consents-table .aa-consent-row td:nth-child(2) { grid-area: 2 / 1; font-weight: 600; }
+  .aa-consents-table .aa-consent-row td:nth-child(3) { grid-area: 3 / 1 / 4 / 3; white-space: normal; overflow-wrap: anywhere; }
+  .aa-consents-table .aa-consent-row td:nth-child(4) { grid-area: 4 / 1 / 5 / 3; color: #596170; }
+  .aa-consents-table .aa-consent-row td:nth-child(4)::before { content: "Data through "; }
+  .aa-consents-table .aa-consent-row td:last-child { grid-area: 2 / 2; text-align: right; }
+  .aa-expanded-work-area.has-details .aa-details-panel { grid-row: 1; }
 }

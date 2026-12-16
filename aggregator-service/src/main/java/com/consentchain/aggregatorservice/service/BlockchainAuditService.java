@@ -93,7 +93,8 @@ public class BlockchainAuditService {
                 }
             }
             return new BlockchainAuditRecordResponse(event.getEventType(), event.getStatus(), event.getCreatedAt(),
-                    event.getTransactionHash(), verified, message);
+                    "ALREADY_RECORDED".equals(event.getTransactionHash()) ? null : event.getTransactionHash(),
+                    event.getAttempts(), verified, message);
         }).toList();
     }
 

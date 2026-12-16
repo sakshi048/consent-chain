@@ -85,3 +85,8 @@
   .admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.admin-metric-card{min-height:68px;gap:9px;padding:9px}.admin-metric-card strong{font-size:21px}.admin-metric-icon{width:31px;height:31px}
   .admin-panel>header{padding:10px 12px}.admin-health-list{padding:6px 12px}.portal-shell-admin .portal-sidebar{width:auto;padding:23px 12px 10px}.portal-shell-admin .portal-nav-item{padding:8px 9px}.portal-shell-admin .portal-page-content{padding:16px 13px 24px}
 }
+
+.admin-panel table tr:has(details[open]) td { vertical-align: top; }
+.admin-panel table td:has(details[open]) { min-width: 270px; }
+.admin-panel table td:has(details) summary { cursor: pointer; color: #804620; font-weight: 600; }
+.admin-dataset-panel table:has(details) td:is(:nth-child(2), :nth-child(3)) { white-space: nowrap; }

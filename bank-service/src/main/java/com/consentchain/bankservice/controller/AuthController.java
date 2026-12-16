@@ -4,7 +4,8 @@ import com.consentchain.bankservice.dto.LoginRequest;
 import com.consentchain.bankservice.dto.LoginResponse;
 import com.consentchain.bankservice.dto.RegisterRequest;
 import com.consentchain.bankservice.service.AuthService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.consentchain.bankservice.service.ServiceToServiceAuthService;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,13 +17,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final AuthService authService;
 
-    public AuthController(AuthService authService) {
+    private final ServiceToServiceAuthService provisioning;
+
+    public AuthController(AuthService authService, ServiceToServiceAuthService provisioning) {
+        this.provisioning = provisioning;
         this.authService = authService;
     }
 
     @PostMapping("/register")
     public ResponseEntity<String> register(
+            @RequestHeader(value = ServiceToServiceAuthService.HEADER_NAME, required = false) String token,
             @RequestBody RegisterRequest request) {
+        provisioning.requireAggregator(token);
+        if (request.getRole() == null || request.getInstitutionId() == null || request.getInstitutionId().isBlank()
+                || request.getUsername() == null || request.getUsername().isBlank()
+                || request.getPassword() == null || request.getPassword().isBlank()) {
+            return ResponseEntity.badRequest().body("Institution, role and login details are required");
+        }
 
         String result = authService.register(request);
 

@@ -1,5 +1,6 @@
 package com.consentchain.aggregatorservice.service;
 
+import com.consentchain.aggregatorservice.model.AuditAction;
 import com.consentchain.aggregatorservice.model.AaDataRequest;
 import com.consentchain.aggregatorservice.model.ConsentStatus;
 import com.consentchain.aggregatorservice.repository.ConsentRepository;
@@ -24,13 +25,15 @@ public class DataRequestExecutionService {
 
     private final FiuClientService fiuClientService;
     private final ConsentRepository consents;
+    private final AuditService audit;
 
     public DataRequestExecutionService(
             AaDataRequestRepository dataRequestRepository,
             LinkedBankAccountRepository linkedBankAccountRepository,
             FipDataService fipDataService,
             FiuClientService fiuClientService,
-            ConsentRepository consents) {
+            ConsentRepository consents, AuditService audit) {
+        this.audit = audit;
 
         this.dataRequestRepository =
                 dataRequestRepository;
@@ -108,6 +111,8 @@ public class DataRequestExecutionService {
         // DATA REQUESTED
         // -----------------------------------------------------
 
+        audit.record(request.getConsentId(), null, AuditAction.DELIVERY_REQUESTED,
+                "Delivery requested for " + requestId);
         request.setStatus(DataRequestStatus.DATA_REQUESTED);
         request.setFulfillmentAttempts(request.getFulfillmentAttempts() + 1);
         request.setLastAttemptAt(java.time.LocalDateTime.now());
@@ -133,15 +138,14 @@ public class DataRequestExecutionService {
                 "dataScopes",
                 request.getDataScopes());
 
-        response.put(
-                "accountNumber",
-                accountNumber);
+
 
         try {
             String scopes = request.getDataScopes();
             String consentId = request.getConsentId();
             String fipId = request.getFipId();
             if (hasScope(scopes, "ACCOUNT")) {
+                response.put("accountNumber", accountNumber);
                 response.put("account", fipDataService.fetchAccountData(accountNumber, consentId, fipId));
             }
             if (hasScope(scopes, "TRANSACTIONS")) {
@@ -158,6 +162,8 @@ public class DataRequestExecutionService {
                     ? "Partner unavailable or request declined"
                     : e.getMessage() == null ? "Partner fulfillment failed" : e.getMessage();
             if (reason.length() > 1000) reason = reason.substring(0, 1000);
+            audit.record(request.getConsentId(), null, AuditAction.DELIVERY_FAILED,
+                    "Delivery failed for " + requestId);
             request.setStatus(DataRequestStatus.FULFILLMENT_FAILED);
             request.setLastError(reason);
             dataRequestRepository.save(request);
@@ -171,6 +177,8 @@ public class DataRequestExecutionService {
                     "status", DataRequestStatus.FULFILLMENT_FAILED, "message", reason,
                     "fulfillmentAttempts", request.getFulfillmentAttempts());
         }
+        audit.record(request.getConsentId(), null, AuditAction.DATA_DELIVERED,
+                "Delivery confirmed for " + requestId);
         request.setStatus(DataRequestStatus.DATA_RECEIVED);
         request.setLastError(null);
         dataRequestRepository.save(request);

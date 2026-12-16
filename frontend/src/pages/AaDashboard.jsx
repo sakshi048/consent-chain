@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import ConsentTimeline from "../components/ConsentTimeline";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiActivity, FiAlertCircle, FiArrowRight, FiCheckCircle, FiClock, FiEye, FiFileText, FiLayers, FiLink2, FiShield, FiX, FiXCircle } from "react-icons/fi";
 import { api } from "../api";
 import { getSession, setSession } from "../session";
@@ -23,9 +24,9 @@ const REQUEST_STATUS_LABELS = {
 const stateText = (value) => REQUEST_STATUS_LABELS[value] || String(value || "UNKNOWN").replaceAll("_", " ");
 
 function Status({ value }) {
-    const tone = value === "ACTIVE" || value === "VERIFIED" || value === "SUBMITTED"
+    const tone = ["ACTIVE", "VERIFIED", "DATA_RECEIVED"].includes(value)
         ? "bg-emerald-100 text-emerald-800"
-        : ["REJECTED", "REVOKED", "EXPIRED", "FAILED"].includes(value)
+        : ["REJECTED", "REVOKED", "EXPIRED", "FAILED", "FULFILLMENT_FAILED"].includes(value)
             ? "bg-red-100 text-red-800"
             : "bg-amber-100 text-amber-800";
     return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{stateText(value)}</span>;
@@ -34,7 +35,7 @@ function Status({ value }) {
 function ConsentTable({ rows, selectedId, onSelect, emptyMessage }) {
     if (!rows.length) return <div className="p-8 text-center text-sm text-slate-500"><FiFileText className="mx-auto mb-3 h-6 w-6 text-slate-400" />{emptyMessage}</div>;
     return <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
+        <table className="aa-consents-table w-full table-fixed border-collapse text-left text-sm">
             <colgroup><col style={{ width: "20%" }} /><col style={{ width: "11%" }} /><col style={{ width: "27%" }} /><col style={{ width: "14%" }} /><col style={{ width: "13%" }} /><col style={{ width: "15%" }} /></colgroup>
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr><th className="whitespace-nowrap px-4 py-3">Consent ID</th><th className="whitespace-nowrap px-4 py-3">FIU</th><th className="whitespace-nowrap px-4 py-3">Purpose</th><th className="whitespace-nowrap px-4 py-3">Data through</th><th className="whitespace-nowrap px-4 py-3">Status</th><th className="whitespace-nowrap px-4 py-3">Action</th></tr>
@@ -65,7 +66,7 @@ function AuditTrailDialog({ consent, events, loading, error, onClose }) {
                 {loading ? <p className="text-sm text-slate-500">Loading audit events…</p> : error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : events.length === 0 ? <div className="rounded-lg bg-slate-50 p-5 text-sm text-slate-600"><FiActivity className="mb-2 h-5 w-5 text-slate-500" />No blockchain audit events are available for this consent yet.</div> : events.map((event, index) => <article key={`${event.eventType}-${index}`} className="rounded-lg border border-slate-200 bg-white p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{stateText(event.eventType)}</strong><Status value={event.status} /></div>
                     <dl className="mt-3 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">
-                        <div><dt className="text-xs text-slate-500">Recorded</dt><dd className="mt-0.5">{dateTime(event.recordedAt)}</dd></div>
+                        <div><dt className="text-xs text-slate-500">Recorded · {event.attempts ?? 0} submission attempts</dt><dd className="mt-0.5">{dateTime(event.recordedAt)}</dd></div>
                         <div><dt className="text-xs text-slate-500">On-chain verification</dt><dd className="mt-0.5 font-semibold">{event.verifiedOnChain === true ? "Verified" : "Not verified"}</dd></div>
                         <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Transaction hash</dt><dd className="mt-0.5 break-all font-mono text-xs">{event.transactionHash || "—"}</dd></div>
                         <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Message</dt><dd className="mt-0.5 text-slate-700">{event.message || "—"}</dd></div>
@@ -85,6 +86,8 @@ export default function AaDashboard() {
     const [profileForm, setProfileForm] = useState({ name: "", email: "", mobile: "" });
     const [profileEditing, setProfileEditing] = useState(false);
     const [profileSaving, setProfileSaving] = useState(false);
+    const selection = useRef(0);
+    const [registration, setRegistration] = useState(null);
     const [selectedConsent, setSelectedConsent] = useState(null);
     const [selectedRequest, setSelectedRequest] = useState(null);
     const [selectedDataAccountId, setSelectedDataAccountId] = useState("");
@@ -92,7 +95,7 @@ export default function AaDashboard() {
     const [auditLoading, setAuditLoading] = useState(false);
     const [auditError, setAuditError] = useState("");
     const [auditOpen, setAuditOpen] = useState(false);
-    const [activeView, setActiveView] = useState("dashboard");
+    const [activeView, setActiveView] = useState(() => window.location.hash === "#accounts" ? "accounts" : "dashboard");
     const [loading, setLoading] = useState(true);
     const [working, setWorking] = useState(false);
     const [error, setError] = useState("");
@@ -128,20 +131,44 @@ export default function AaDashboard() {
 
     useEffect(() => { const timer = window.setTimeout(refresh, 0); return () => window.clearTimeout(timer); }, [refresh]);
 
-    const openConsent = async (consent) => {
+    const openConsent = useCallback(async (consent) => {
+        const version = ++selection.current;
         setSelectedConsent(consent);
         setSelectedRequest(null);
+        setRegistration(null);
         setSelectedDataAccountId("");
         setAuditEvents([]);
         setAuditError("");
         setAuditLoading(true);
         setError("");
-        const tasks = [
-            api("aa", `/aa/consents/${encodeURIComponent(consent.consentId)}/blockchain-audit`).then((events) => setAuditEvents(Array.isArray(events) ? events : [])).catch((e) => setAuditError(e.message)).finally(() => setAuditLoading(false)),
-            consent.requestId ? api("aa", `/aa/data-requests/${encodeURIComponent(consent.requestId)}`).then(setSelectedRequest).catch((e) => setError(e.message)) : Promise.resolve(),
-        ];
-        await Promise.all(tasks);
-    };
+        const current = () => selection.current === version;
+        await Promise.all([
+            api("aa", "/aa/consents/" + encodeURIComponent(consent.consentId) + "/blockchain-audit")
+                .then(events => { if (current()) setAuditEvents(events); })
+                .catch(e => { if (current()) setAuditError(e.message); })
+                .finally(() => { if (current()) setAuditLoading(false); }),
+            consent.requestId && api("aa", "/aa/data-requests/" + encodeURIComponent(consent.requestId))
+                .then(row => { if (current() && row.consentId === consent.consentId) setSelectedRequest(row); })
+                .catch(e => { if (current()) setError(e.message); }),
+        ]);
+    }, []);
+
+    const onActivity = useCallback(async (data) => {
+        setRegistration(data.registration || "NONE");
+        if (selectedConsent?.status === "REVOKED" && data.revocation === "SUCCEEDED") {
+            setNotice(previous => previous.includes("Bank confirmation is pending") ?
+                "The bank confirmed revocation. Previously delivered data remains with the recipient." : previous);
+        }
+        if (selectedConsent?.status !== "PENDING" || !["SUCCEEDED", "CANCELLED"].includes(data.registration)) return;
+        const version = selection.current;
+        try {
+            const current = await api("aa", "/aa/consents/" + encodeURIComponent(selectedConsent.consentId));
+            if (version !== selection.current || current.status === "PENDING") return;
+            setActiveView("consents");
+            setNotice(current.status === "ACTIVE" ? "Bank confirmed consent. Choose an account to share data." : "Consent is no longer pending.");
+            await Promise.all([openConsent(current), refresh()]);
+        } catch (e) { if (version === selection.current) setError(e.message); }
+    }, [selectedConsent, refresh, openConsent]);
 
     const openDashboardConsent = (consent) => {
         setActiveView("consents");
@@ -159,22 +186,38 @@ export default function AaDashboard() {
 
     const releaseApprovedData = async () => {
         if (!selectedConsent?.requestId || !selectedDataAccountId) return;
+        const version = selection.current;
+        const account = accounts.find(item => String(item.id) === String(selectedDataAccountId));
+        if (!account || !window.confirm("Send the approved data from " + account.bankName + " ending " +
+            account.accountNumberLastFour + " to " + selectedConsent.fiuId + "? Revocation cannot undo this delivery.")) return;
         setWorking(true); setError(""); setNotice("");
         try {
             const result = await api("aa", `/aa/data-requests/${encodeURIComponent(selectedConsent.requestId)}/execute`, { method: "POST", query: { accountId: selectedDataAccountId } });
+            if (version !== selection.current) return;
             setNotice(result.message || "Approved data was delivered to the requesting institution.");
-            setSelectedRequest(await api("aa", `/aa/data-requests/${encodeURIComponent(selectedConsent.requestId)}`));
+            const latest = await api("aa", "/aa/data-requests/" + encodeURIComponent(selectedConsent.requestId)); if (version === selection.current) setSelectedRequest(latest);
         } catch (requestError) {
+            if (version !== selection.current) return;
             setError(requestError.message);
-            try { setSelectedRequest(await api("aa", `/aa/data-requests/${encodeURIComponent(selectedConsent.requestId)}`)); } catch { /* Keep the original delivery error visible. */ }
+            try { const latest = await api("aa", "/aa/data-requests/" + encodeURIComponent(selectedConsent.requestId)); if (version === selection.current) setSelectedRequest(latest); } catch { /* Keep the original delivery error visible. */ }
         } finally { setWorking(false); }
     };
 
     const decideConsent = async (action) => {
         if (!selectedConsent) return;
+        const question = {
+            approve: "Allow " + selectedConsent.fiuId + " to request " + selectedConsent.dataScopes.join(", ") +
+                " for " + selectedConsent.purpose + "? You will choose an account before sharing.",
+            reject: "Reject this request from " + selectedConsent.fiuId + "? This decision closes the request.",
+            revoke: "Block future sharing with " + selectedConsent.fiuId + " under this consent? Previously delivered data will remain with the recipient.",
+        };
+        if (!window.confirm(question[action])) return;
+        const version = selection.current;
         setWorking(true); setError(""); setNotice("");
         try {
             const updated = await api("aa", `/aa/consents/${encodeURIComponent(selectedConsent.consentId)}/${action}`, { method: "PUT" });
+            if (version !== selection.current) { await refresh(); return; }
+            setActiveView("consents");
             setSelectedConsent(updated);
             setNotice({
                 approve: "Approval requested. Consent becomes active after bank confirmation.",
@@ -182,7 +225,7 @@ export default function AaDashboard() {
                 revoke: "Future access through ConsentChain is blocked. Bank confirmation is pending. Previously delivered data is retained.",
             }[action]);
             await refresh();
-            await openConsent(updated);
+            if (version === selection.current) await openConsent(updated);
         } catch (requestError) { setError(requestError.message); }
         finally { setWorking(false); }
     };
@@ -221,6 +264,7 @@ export default function AaDashboard() {
         setError("");
         setNotice("");
         if (["dashboard", "requests", "consents", "audit"].includes(item.key)) {
+            selection.current++;
             setSelectedConsent(null);
             setSelectedRequest(null);
             setSelectedDataAccountId("");
@@ -228,7 +272,7 @@ export default function AaDashboard() {
         }
     }} showSecureBadge={false} showSidebarNote={false} showRefreshButton={false}>
         <main className="aa-dashboard-main">
-            <div className="aa-page-heading"><div><p className="aa-overline">ACCOUNT AGGREGATOR</p><h1>{title}</h1><p className="aa-subtitle">{activeView === "dashboard" ? "Manage your financial data consents and decide what you share." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review the blockchain record for a consent you selected." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>
+            <div className="aa-page-heading"><div><p className="aa-overline">ACCOUNT AGGREGATOR</p><h1>{title}</h1><p className="aa-subtitle">{activeView === "dashboard" ? "Manage your financial data consents and decide what you share." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review consent history, data sharing and blockchain proofs." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>
             {error && <div role="alert" className="aa-alert"><FiAlertCircle />{error}</div>}
             {notice && <div role="status" className="aa-notice"><FiCheckCircle />{notice}</div>}
 
@@ -249,7 +293,7 @@ export default function AaDashboard() {
 
             {(activeView === "consents" || activeView === "requests") && <section className={`${panel} aa-full-list`}>
                 <header className="aa-panel-heading"><div><h2>{activeView === "requests" ? "Requests waiting for your decision" : "All Consents"}</h2><p>{activeView === "requests" ? "Open a request to review its purpose and approve or reject it." : "Select a consent to review its details and available actions."}</p></div><span className="aa-record-count">{visibleConsents.length} {visibleConsents.length === 1 ? "consent" : activeView === "requests" ? "requests" : "consents"}</span></header>
-                <div className={`aa-work-area aa-expanded-work-area ${selectedConsentForView ? "has-details" : "list-only"}`}><div className="aa-list-panel-inner"><ConsentTable rows={visibleConsents} selectedId={selectedConsentForView?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : activeView === "requests" ? "There are no consent requests waiting for you." : "No consent records yet."} /></div>{selectedConsentForView && <ConsentDetails consent={selectedConsentForView} request={selectedRequest} accounts={accounts} working={working} onApprove={() => decideConsent("approve")} onReject={() => decideConsent("reject")} onRevoke={() => decideConsent("revoke")} onAccountChange={setSelectedDataAccountId} selectedAccountId={selectedDataAccountId} onRelease={releaseApprovedData} onAudit={() => setAuditOpen(true)} auditCount={auditEvents.length} />}</div>
+                <div className={`aa-work-area aa-expanded-work-area ${selectedConsentForView ? "has-details" : "list-only"}`}><div className="aa-list-panel-inner"><ConsentTable rows={visibleConsents} selectedId={selectedConsentForView?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : activeView === "requests" ? "There are no consent requests waiting for you." : "No consent records yet."} /></div>{selectedConsentForView && <ConsentDetails key={selectedConsentForView.consentId} registration={registration} onActivity={onActivity} consent={selectedConsentForView} request={selectedRequest} accounts={accounts} working={working} onApprove={() => decideConsent("approve")} onReject={() => decideConsent("reject")} onRevoke={() => decideConsent("revoke")} onAccountChange={setSelectedDataAccountId} selectedAccountId={selectedDataAccountId} onRelease={releaseApprovedData} onAudit={() => setAuditOpen(true)} auditCount={auditEvents.length} />}</div>
             </section>}
 
             {activeView === "accounts" && <section className="aa-account-page">
@@ -259,7 +303,7 @@ export default function AaDashboard() {
                 </section>
             </section>}
 
-            {activeView === "audit" && <section className={`${panel} aa-audit-page`}><header className="aa-panel-heading"><div><h2>Choose a consent</h2><p>Audit events are loaded for the consent you open; no separate audit feed endpoint exists.</p></div></header><div className="aa-work-area aa-expanded-work-area"><div className="aa-list-panel-inner"><ConsentTable rows={sortedConsents} selectedId={selectedConsent?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : "No consent records are available."} /></div><section className={`${panel} aa-audit-preview`}><div className="aa-panel-heading"><div><h2>{selectedConsent ? `Audit Trail · ${selectedConsent.consentId}` : "Audit trail"}</h2><p>{selectedConsent ? "On-chain submission and verification events." : "Select a consent to load its audit trail."}</p></div><FiShield /></div>{selectedConsent && (auditLoading ? <p className="aa-empty-message">Loading audit events…</p> : auditError ? <p className="aa-alert">{auditError}</p> : auditEvents.length ? <AuditEvents events={auditEvents} /> : <p className="aa-empty-message">No blockchain audit events are available yet.</p>)}</section></div></section>}
+            {activeView === "audit" && <section className={`${panel} aa-audit-page`}><header className="aa-panel-heading"><div><h2>Choose a consent</h2><p>Select a consent to review its decisions and data sharing history.</p></div></header><div className="aa-work-area aa-expanded-work-area"><div className="aa-list-panel-inner"><ConsentTable rows={sortedConsents} selectedId={selectedConsent?.consentId} onSelect={openConsent} emptyMessage={loading ? "Loading consent records…" : "No consent records are available."} /></div><section className={`${panel} aa-audit-preview`}><div className="aa-panel-heading"><div><h2>{selectedConsent ? `Audit Trail · ${selectedConsent.consentId}` : "Audit trail"}</h2><p>{selectedConsent ? "On-chain submission and verification events." : "Select a consent to load its audit trail."}</p></div><FiShield /></div>{selectedConsent && <ConsentTimeline key={selectedConsent.consentId} consentId={selectedConsent.consentId} />}{selectedConsent && (auditLoading ? <p className="aa-empty-message">Loading audit events…</p> : auditError ? <p className="aa-alert">{auditError}</p> : auditEvents.length ? <AuditEvents events={auditEvents} /> : <p className="aa-empty-message">No blockchain audit events are available yet.</p>)}</section></div></section>}
 
             {activeView === "profile" && <section className={`${panel} aa-profile-card`}><div className="aa-profile-avatar"><UserMark size={58} /></div><div className="aa-profile-body"><header className="aa-profile-header"><div><p className="aa-overline">ACCOUNT INFORMATION</p><h2>{profile?.name || session?.username || "AA User"}</h2></div>{!profileEditing && <button type="button" className="aa-secondary-button" onClick={() => setProfileEditing(true)} disabled={!profile}><FiFileText /> Edit Profile</button>}</header>
                 {profileEditing ? <form className="aa-profile-form" onSubmit={saveProfile}>
@@ -278,8 +322,8 @@ function SummaryCard({ icon: Icon, label, value, tone = "neutral", loading }) {
     return <article className="aa-summary-card"><span className={`aa-summary-icon ${tone}`}><Icon /></span><div><p>{label}</p><strong>{loading ? "—" : value}</strong></div></article>;
 }
 
-function ConsentDetails({ consent, request, accounts, working, onApprove, onReject, onRevoke, onAccountChange, selectedAccountId, onRelease, onAudit, auditCount }) {
-    const requestFip = resolveBankBrand(request?.fipId)?.id || String(request?.fipId || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function ConsentDetails({ registration, onActivity, consent, request, accounts, working, onApprove, onReject, onRevoke, onAccountChange, selectedAccountId, onRelease, onAudit, auditCount }) {
+    const requestFip = resolveBankBrand(consent.fipId || request?.fipId)?.id || String(consent.fipId || request?.fipId || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     const compatibleAccounts = accounts.filter((account) => {
         if (account.status !== "LINKED") return false;
         const bank = resolveBankBrand(account.bankName)?.id || String(account.bankName || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace("BANK", "");
@@ -288,13 +332,20 @@ function ConsentDetails({ consent, request, accounts, working, onApprove, onReje
     return <aside className={`${panel} aa-details-panel`}>
         <header className="aa-panel-heading"><div><h2>Consent Details</h2><p>{consent ? "Review this permission and its status." : "Select a consent to inspect its terms."}</p></div></header>
         {!consent ? <div className="aa-empty-message"><FiFileText /><span>Select a consent from the list to view its details.</span></div> : <div className="aa-detail-content">
-            <DetailRow label="Consent ID" value={consent.consentId} /><DetailRow label="Request ID" value={consent.requestId} /><DetailRow label="FIU" value={consent.fiuId} /><DetailRow label="Purpose" value={consent.purpose} /><DetailRow label="Data scope" value={Array.isArray(consent.dataScopes) ? consent.dataScopes.join(", ") : "—"} /><DetailRow label="Requested data from" value={date(consent.fromDate)} /><DetailRow label="Requested data through" value={date(consent.toDate)} /><DetailRow label="Consent expires" value={date(consent.expiresAt)} /><div className="aa-detail-row"><span>Consent status</span><Status value={consent.status} /></div>
+            <DetailRow label="Consent ID" value={consent.consentId} /><DetailRow label="Request ID" value={consent.requestId} /><DetailRow label="Requesting FIU" value={consent.fiuId} /><DetailRow label="Provider bank" value={consent.fipId} /><DetailRow label="Purpose" value={consent.purpose} /><DetailRow label="Data scope" value={Array.isArray(consent.dataScopes) ? consent.dataScopes.join(", ") : "—"} /><DetailRow label="Requested data from" value={date(consent.fromDate)} /><DetailRow label="Requested data through" value={date(consent.toDate)} /><DetailRow label="Consent expires" value={dateTime(consent.expiresAt)} /><div className="aa-detail-row"><span>Consent status</span><Status value={consent.status} /></div>
             {request?.status && <div className="aa-workflow-state"><span>Request workflow</span><Status value={request.status} />{request.fulfillmentAttempts > 0 && <small>Delivery attempts: {request.fulfillmentAttempts}</small>}</div>}
             {request?.lastError && <div role="alert" className="aa-workflow-error"><strong>Delivery needs attention</strong><p>{request.lastError}</p></div>}
-            {consent.status === "PENDING" && <div className="aa-action-row"><button className={primaryButton} onClick={onApprove} disabled={working}>Approve consent</button><button className="aa-danger-button" onClick={onReject} disabled={working}>Reject</button></div>}
+            {consent.status === "PENDING" && <div className="aa-release-box">
+                <h3>Before you decide</h3>
+                <p>Approval authorizes the categories and dates above. After bank confirmation, choose one linked account and confirm delivery. Approval alone does not send your records.</p>
+                <p>{compatibleAccounts.length ? "Eligible accounts: " + compatibleAccounts.map(a => a.bankName + " ending " + a.accountNumberLastFour).join(", ") : "Link a matching bank account before delivery."}</p>
+                {registration && registration !== "NONE" && <p role="status">{registration === "FAILED" ? "Bank registration failed. An administrator can retry." : "Waiting for bank confirmation."}</p>}
+            </div>}
+            {consent.status === "PENDING" && registration === "NONE" && <div className="aa-action-row"><button className={primaryButton} onClick={onApprove} disabled={working}>Approve consent</button><button className="aa-danger-button" onClick={onReject} disabled={working}>Reject</button></div>}
             {consent.status === "ACTIVE" && <button className="aa-danger-button aa-revoke-button" onClick={onRevoke} disabled={working}>Revoke consent</button>}
             {consent.status === "ACTIVE" && ["CONSENT_APPROVED", "DATA_REQUESTED", "FULFILLMENT_FAILED"].includes(request?.status) && <div className="aa-release-box"><h3>{request?.status === "CONSENT_APPROVED" ? "Choose the account to continue" : request?.status === "FULFILLMENT_FAILED" ? "Retry data delivery" : "Data delivery"}</h3><p>{request?.status === "CONSENT_APPROVED" ? `Consent is active. Select a linked ${request?.fipId || "bank"} account to start the authorized fetch.` : "Choose the linked account for this approved request. A failed delivery can be retried."}</p><label>Account<select value={selectedAccountId} onChange={(event) => onAccountChange(event.target.value)}><option value="">Select linked account</option>{compatibleAccounts.map((account) => <option key={account.id} value={account.id}>{account.bankName} · ending {account.accountNumberLastFour}</option>)}</select></label>{compatibleAccounts.length === 0 && <small>No linked account is available for {request?.fipId || "this provider"}. Link the matching bank account first.</small>}<button className={primaryButton} onClick={onRelease} disabled={working || !selectedAccountId || compatibleAccounts.length === 0}>{working ? "Sending data…" : request?.status === "FULFILLMENT_FAILED" ? "Retry delivery" : "Send approved data"}</button></div>}
-            <button className="aa-audit-button" onClick={onAudit}><FiActivity /> View Audit Trail <span>{auditCount}</span></button>
+            <ConsentTimeline consentId={consent.consentId} revision={request?.status + ":" + request?.fulfillmentAttempts + ":" + auditCount} onChange={onActivity} />
+            <button className="aa-audit-button" onClick={onAudit}><FiActivity /> Blockchain audit <span>{auditCount}</span></button>
         </div>}
     </aside>;
 }

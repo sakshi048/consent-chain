@@ -1,3 +1,4 @@
+import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import PortalShell from "../components/layout/PortalShell";
@@ -35,6 +36,14 @@ const date = (value) => {
 };
 const mask = (value) => value ? `••••${String(value).slice(-4)}` : "—";
 
+function HistoryCell({ consentId }) {
+  const [expanded, setExpanded] = useState(false);
+  return consentId ? <details onToggle={e => setExpanded(e.currentTarget.open)}>
+    <summary>Activity</summary>
+    {expanded && <ConsentTimeline consentId={consentId} />}
+  </details> : "—";
+}
+
 function userName(user) {
   return user?.name || user?.username || (user?.id ? `User ${user.id}` : "—");
 }
@@ -42,7 +51,7 @@ function userName(user) {
 const sectionCopy = {
   overview: ["Admin Dashboard", "Monitor ConsentChain workflows, integrations and audit activity."],
   users: ["Users & Roles", "Registered users and platform roles."],
-  workflows: ["Workflow Exceptions", "Requests with workflow failures or retries."],
+  workflows: ["Request activity", "Inspect delivery, consent history and exceptions."],
   partnerOperations: ["Partner Sync Retries", "Failed partner operations with retry support."],
   integrations: ["Integration Health", "Connectivity status for partner systems and the blockchain outbox."],
   auditLogs: ["Audit Logs", "Track platform and data access activities."],
@@ -189,13 +198,14 @@ export default function AdminDatabaseDashboard() {
       rows: data.blockchainAudit,
     },
     workflows: {
-      title: "Workflow execution and partner exceptions",
+      title: "Data requests and delivery history",
       columns: [
         { label: "Request", render: (row) => display(row.requestId) },
         { label: "FIU", render: (row) => display(row.fiuId) },
         { label: "FIP", render: (row) => display(row.fipId) },
         { label: "Data period", render: (row) => `${date(row.fromDate)} – ${date(row.toDate)}` },
         { label: "Status", render: (row) => ({ PENDING_CONSENT: "WAITING FOR AA CONSENT", CONSENT_APPROVED: "APPROVED · AWAITING AA ACCOUNT SELECTION", DATA_REQUESTED: "FULFILLMENT IN PROGRESS", DATA_RECEIVED: "DATA DELIVERED", FULFILLMENT_FAILED: "DELIVERY FAILED", REJECTED: "REJECTED" }[row.status] || display(row.status)) },
+        { label: "Timeline", render: row => <HistoryCell consentId={row.consentId} /> },
         { label: "Attempts", render: (row) => display(row.fulfillmentAttempts) },
         { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
         { label: "Exception", render: (row) => display(row.lastError) },
@@ -243,7 +253,7 @@ export default function AdminDatabaseDashboard() {
       { key: "users", label: "Users & roles", iconName: "users" },
       { key: "accounts", label: "Linked accounts", iconName: "accounts" },
       { key: "consents", label: "Consents", iconName: "consents" },
-      { key: "workflows", label: "Workflow exceptions", iconName: "operations" },
+      { key: "workflows", label: "Request activity", iconName: "operations" },
       { key: "partnerOperations", label: "Partner sync retries", iconName: "operations" },
       { key: "integrations", label: "Integration health", iconName: "integrations" },
       { key: "auditLogs", label: "Audit logs", iconName: "audit" },
@@ -261,6 +271,10 @@ export default function AdminDatabaseDashboard() {
                 ["Linked accounts", data.accounts.length, FiLink],
                 ["Consents", data.consents.length, FiLayers],
                 ["Active consents", activeConsents, FiCheckCircle],
+                ["Institutions in requests", new Set(data.workflows.flatMap(r => [r.fipId, r.fiuId]).filter(Boolean)).size, FiLayers],
+                ["Data delivered", data.workflows.filter(r => r.status === "DATA_RECEIVED").length, FiCheckCircle],
+                ["Revoked consents", data.consents.filter(c => c.status === "REVOKED").length, FiLayers],
+                ["Failed partner operations", data.partnerOperations.filter(op => op.status === "FAILED").length, FiLink],
               ].map(([label, value, Icon], index) => <article key={label} className={`admin-metric-card tone-${index}`}><span className="admin-metric-icon"><Icon aria-hidden="true" /></span><div><p>{label}</p><strong>{loading ? "…" : value}</strong></div></article>)}
             </section>
             <section className={`admin-operations-grid ${exceptions.length === 0 ? "is-clear" : "has-exceptions"}`}>

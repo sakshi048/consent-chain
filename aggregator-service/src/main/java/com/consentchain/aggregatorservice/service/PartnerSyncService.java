@@ -53,6 +53,11 @@ public class PartnerSyncService {
                 new PartnerSyncOperation(key, type, referenceId, institutionId)));
     }
 
+    public boolean registrationPending(String consentId) {
+        return operations.findByOperationKey(PartnerOperationType.FIP_CONSENT_REGISTER.name() + ":" + consentId)
+                .isPresent();
+    }
+
     @Scheduled(fixedDelayString = "${partners.sync-poll-delay-ms:5000}")
     public void processDueOperations() {
         if (maxAttempts < 1) return;
@@ -134,8 +139,7 @@ public class PartnerSyncService {
         Consent consent = consents.findByConsentId(consentId).orElseThrow(() -> new IllegalStateException("Consent no longer exists"));
         if (consent.getStatus() != ConsentStatus.PENDING) return consent.getStatus() == ConsentStatus.ACTIVE;
         if (consent.getExpiresAt() == null || !consent.getExpiresAt().isAfter(LocalDateTime.now())) {
-            consent.setStatus(ConsentStatus.EXPIRED);
-            consents.save(consent);
+            // The expiry worker owns the consent and request transitions.
             return false;
         }
         String scope = String.join(",", consent.getDataScopes());
@@ -147,7 +151,7 @@ public class PartnerSyncService {
             request.setStatus(DataRequestStatus.CONSENT_APPROVED);
             requests.save(request);
         });
-        audit.log(consent.getUser(), AuditAction.CONSENT_APPROVED, "Approved consent " + consentId + " and registered it at FIP");
+        audit.record(consentId, consent.getUser(), AuditAction.CONSENT_APPROVED, "Approved consent " + consentId + " and registered it at FIP");
         blockchainAudit.queueConsentEvent(consent, BlockchainConsentEventType.APPROVED);
         return true;
     }
@@ -155,7 +159,7 @@ public class PartnerSyncService {
     private void syncFipRevocation(String consentId) {
         Consent consent = consents.findByConsentId(consentId).orElseThrow(() -> new IllegalStateException("Consent no longer exists"));
         callPartner(() -> fipClient.revokeConsentAtFip(consentId, consent.getFipId()));
-        audit.log(consent.getUser(), AuditAction.CONSENT_REVOKED,
+        audit.record(consentId, consent.getUser(), AuditAction.REVOCATION_CONFIRMED,
                 "FIP confirmed revocation of consent " + consentId);
     }
 

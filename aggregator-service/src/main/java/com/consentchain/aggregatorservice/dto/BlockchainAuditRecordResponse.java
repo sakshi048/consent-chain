@@ -9,5 +9,6 @@ public record BlockchainAuditRecordResponse(
         BlockchainAuditStatus status,
         LocalDateTime recordedAt,
         String transactionHash,
+        int attempts,
         boolean verifiedOnChain,
         String message) {}

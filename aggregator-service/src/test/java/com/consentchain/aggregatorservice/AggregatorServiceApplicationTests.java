@@ -37,6 +37,7 @@ class AggregatorServiceApplicationTests {
     @Autowired PartnerSyncService sync;
     @Autowired PartnerSyncOperationRepository operations;
     @Autowired AuditLogRepository logs;
+    @Autowired ConsentExpiryService expiry;
 
     @Test
     @Transactional
@@ -86,6 +87,29 @@ class AggregatorServiceApplicationTests {
         assertEquals(1, confirmations());
         assertFalse(active());
         assertEquals(DataRequestStatus.DATA_RECEIVED, requests.findByRequestId("REQ-REVOKE").orElseThrow().getStatus());
+    }
+
+    @Test
+    @Transactional
+    void expiryIsRecordedOnceAndKeepsTheOriginalDecisionHistory() {
+        User user = new User();
+        user.setName("Expiry test");
+        user.setUsername("expiry-owner");
+        user.setEmail("expiry@example.invalid");
+        user.setPassword("unused-test-value");
+        user.setRole(Role.USER);
+        users.save(user);
+        var today = java.time.LocalDate.now();
+        Consent consent = consentService.createConsent("EXP-1", user.getId(), "BAJAJ", "Test",
+                java.util.List.of("ACCOUNT"), today, today, "HDFC");
+        consent.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        consents.saveAndFlush(consent);
+        expiry.expireDue();
+        expiry.expireDue();
+        assertEquals(ConsentStatus.EXPIRED, consent.getStatus());
+        assertEquals(java.util.List.of(AuditAction.CONSENT_CREATED, AuditAction.CONSENT_EXPIRED),
+                logs.findByConsentIdOrderByTimestampAscIdAsc(consent.getConsentId()).stream()
+                        .map(AuditLog::getAction).toList());
     }
 
     private boolean active() {

@@ -67,7 +67,8 @@ export default function Signup() {
                             <button type="button" role="tab" aria-selected="false" onClick={() => navigate("/login")}>Login</button>
                             <button type="button" role="tab" aria-selected="true">Sign Up</button>
                         </div>
-                        <h2 className="auth-form-title">Sign Up As User</h2>
+                        <h2 className="auth-form-title">Create a customer account</h2>
+                        <p className="mb-4 text-sm text-slate-700">Academic demonstration. Use fictional details only, including PAN and mobile number.</p>
                         <form className="auth-login-form auth-signup-form" onSubmit={handleSubmit}>
                             <div className="auth-signup-grid">
                                 <AuthField label="Full name" name="name" value={formData.name} onChange={handleChange} placeholder="Enter your full name" autoComplete="name" icon={<FiUser />} required />

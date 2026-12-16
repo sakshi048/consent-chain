@@ -12,6 +12,7 @@ public enum DataRequestStatus {
 
     FULFILLMENT_FAILED,
 
+    EXPIRED,
     REVOKED,
 
     REJECTED

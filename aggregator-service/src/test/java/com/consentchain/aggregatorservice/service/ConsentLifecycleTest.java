@@ -71,7 +71,7 @@ class ConsentLifecycleTest {
         assertEquals(initial == DataRequestStatus.DATA_RECEIVED ? initial : DataRequestStatus.REVOKED,
                 request.getStatus());
         verify(sync).enqueue(PartnerOperationType.FIP_CONSENT_REVOKE, "C1", "HDFC");
-        verify(audit).log(isNull(), eq(AuditAction.CONSENT_REVOKED), contains("confirmation pending"));
+        verify(audit).record(eq("C1"), isNull(), eq(AuditAction.CONSENT_REVOKED), contains("confirmation pending"));
         verify(chain).queueConsentEvent(consent, BlockchainConsentEventType.REVOKED);
         assertThrows(RuntimeException.class, () -> service.revokeConsent("C1"));
     }

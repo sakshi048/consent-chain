@@ -20,6 +20,7 @@ public class AaDataRequestService {
             DataRequestStatus.CONSENT_APPROVED,
             DataRequestStatus.DATA_REQUESTED,
             DataRequestStatus.DATA_RECEIVED,
+            DataRequestStatus.REVOKED,
             DataRequestStatus.FULFILLMENT_FAILED);
 
     private final AaDataRequestRepository dataRequestRepository;
@@ -72,6 +73,9 @@ public class AaDataRequestService {
                     "Request ID is required");
         }
 
+        if (!request.getRequestId().matches("[A-Za-z0-9_-]{1,100}")) {
+            throw new IllegalArgumentException("Use letters, digits, underscores or hyphens for the request ID");
+        }
         String pan = normalizePan(request.getCustomerPan());
         if (pan == null) {
             throw new RuntimeException("Customer PAN is required to resolve the AA user");
@@ -104,6 +108,9 @@ public class AaDataRequestService {
             }
             ownerUserId = owner.getId();
             fiuId = request.getFiuId();
+            if (fiuId == null || !isAllowed(verifiedFiuIds, fiuId)) {
+                throw new IllegalArgumentException("Select a verified FIU");
+            }
             fipId = request.getFipId() == null || request.getFipId().isBlank() ? defaultFipId : request.getFipId().trim();
         } else {
             throw new RuntimeException("Only an AA user or FIU can create a data request");
