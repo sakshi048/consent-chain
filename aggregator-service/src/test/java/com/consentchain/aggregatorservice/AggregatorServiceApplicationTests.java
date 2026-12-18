@@ -174,9 +174,9 @@ class AggregatorServiceApplicationTests {
     @Autowired com.consentchain.aggregatorservice.application.LoanApplicationService loans;
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"approve", "decline"})
+    @org.junit.jupiter.params.provider.CsvSource({"approve,accept-offer", "approve,reject-offer", "decline,none"})
     @Transactional
-    void submittedCaseRoutesToLenderAndCreatesOneConsent(String outcome) {
+    void submittedCaseRoutesToLenderAndCreatesOneConsent(String outcome, String choice) {
         User u = new User();
         u.setName("Demo Applicant");
         u.setUsername("case-demo");
@@ -251,6 +251,11 @@ class AggregatorServiceApplicationTests {
             assertEquals(rate, visible.sanction().pricing().annualRate());
             assertEquals("SL-" + ref, visible.sanction().number());
             assertEquals("Demo Applicant", visible.sanction().borrower());
+            long issued = visible.terms().revision();
+            assertThrows(conflict, () -> loans.transition(ref,choice,issued,null,fiu));
+            var chosen = loans.transition(ref,choice,issued,null,customer);
+            assertEquals(choice.equals("accept-offer") ? "OFFER_ACCEPTED" : "OFFER_REJECTED", chosen.status());
+            assertThrows(conflict, () -> loans.transition(ref,choice,chosen.terms().revision(),null,customer));
         } else assertNull(visible.sanction());
         assertThrows(conflict, () -> loans.transition(ref,"decline",decision.terms().revision(),"Overwrite",fiu));
     }

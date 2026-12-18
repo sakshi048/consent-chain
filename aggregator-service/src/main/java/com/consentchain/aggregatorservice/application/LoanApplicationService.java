@@ -68,7 +68,7 @@ public class LoanApplicationService {
                 a.tenureMonths, a.monthlyIncome, a.employment, a.purpose, a.revision), a.status.name(),
                 a.requestId, a.decisionNote, a.submittedAt, a.updatedAt, delivery(a, false),
                 a.history.stream().map(e -> new Update(e.action, e.note, e.recordedAt)).toList(),
-                a.status == APPROVED ? sanctions.findById(a.id).map(s -> s.letter(a.reference)).orElse(null) : null);
+                Set.of(APPROVED, OFFER_ACCEPTED, OFFER_REJECTED).contains(a.status) ? sanctions.findById(a.id).map(s -> s.letter(a.reference)).orElse(null) : null);
     }
 
     private String delivery(LoanApplication a, boolean lock) {
@@ -215,6 +215,11 @@ public class LoanApplicationService {
                 state(a.status == NEEDS_INFO);
                 entry = message(note);
                 a.status = REPORT_REVIEWED;
+            }
+            case "accept-offer", "reject-offer" -> {
+                require(p.hasRole("USER"));
+                state(a.status == APPROVED && sanctions.existsById(a.id));
+                a.status = action.equals("accept-offer") ? OFFER_ACCEPTED : OFFER_REJECTED;
             }
             case "approve" -> {
                 lender(p);
