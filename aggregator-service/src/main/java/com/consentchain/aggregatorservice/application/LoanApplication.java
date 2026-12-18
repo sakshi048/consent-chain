@@ -10,7 +10,7 @@ import java.util.UUID;
         @Index(name = "ix_application_owner", columnList = "owner_id,updated_at"),
         @Index(name = "ix_application_queue", columnList = "fiu_id,status,submitted_at")})
 public class LoanApplication {
-    enum Stage { DRAFT, SUBMITTED, UNDER_REVIEW, CONSENT_REQUESTED, REPORT_REVIEWED, NEEDS_INFO, APPROVED, OFFER_ACCEPTED, OFFER_REJECTED, WITHDRAWN, DECLINED }
+    enum Stage { DRAFT, SUBMITTED, UNDER_REVIEW, CONSENT_REQUESTED, REPORT_REVIEWED, NEEDS_INFO, APPROVED, OFFER_ACCEPTED, DISBURSED, OFFER_REJECTED, WITHDRAWN, DECLINED }
 
     @Embeddable
     static class Update {

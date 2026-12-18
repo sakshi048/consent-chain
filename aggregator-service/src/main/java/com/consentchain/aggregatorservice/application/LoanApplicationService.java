@@ -68,7 +68,7 @@ public class LoanApplicationService {
                 a.tenureMonths, a.monthlyIncome, a.employment, a.purpose, a.revision), a.status.name(),
                 a.requestId, a.decisionNote, a.submittedAt, a.updatedAt, delivery(a, false),
                 a.history.stream().map(e -> new Update(e.action, e.note, e.recordedAt)).toList(),
-                Set.of(APPROVED, OFFER_ACCEPTED, OFFER_REJECTED).contains(a.status) ? sanctions.findById(a.id).map(s -> s.letter(a.reference)).orElse(null) : null);
+                Set.of(APPROVED, OFFER_ACCEPTED, DISBURSED, OFFER_REJECTED).contains(a.status) ? sanctions.findById(a.id).map(s -> s.letter(a.reference)).orElse(null) : null);
     }
 
     private String delivery(LoanApplication a, boolean lock) {
@@ -155,6 +155,13 @@ public class LoanApplicationService {
         return view(applications.saveAndFlush(a));
     }
 
+    public List<LoanSanction.Payment> schedule(String reference, AuthenticatedPrincipal p) {
+        var loan = locked(reference, p);
+        state(loan.status == DISBURSED);
+        var start = loan.updatedAt.toLocalDate();
+        return sanctions.findById(loan.id).orElseThrow().schedule(loan.amount, loan.tenureMonths, start);
+    }
+
     public void delete(String reference, AuthenticatedPrincipal p) {
         require(p.hasRole("USER"));
         var a = locked(reference, p);
@@ -220,6 +227,11 @@ public class LoanApplicationService {
                 require(p.hasRole("USER"));
                 state(a.status == APPROVED && sanctions.existsById(a.id));
                 a.status = action.equals("accept-offer") ? OFFER_ACCEPTED : OFFER_REJECTED;
+            }
+            case "disburse" -> {
+                lender(p);
+                state(a.status == OFFER_ACCEPTED && sanctions.existsById(a.id));
+                a.status = DISBURSED;
             }
             case "approve" -> {
                 lender(p);

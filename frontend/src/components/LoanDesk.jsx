@@ -3,13 +3,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit3, FiFileText, FiLock, FiPlus, FiRefreshCw, FiSearch, FiTrash2 } from "react-icons/fi";
 import { api } from "../api";
 import "./LoanDesk.css";
-import { RatePreview, SanctionLetter } from "./Sanction";
+import { RatePreview, SanctionLetter, Schedule } from "./Sanction";
 
 const endpoint = "/aa/applications";
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
 const stages = { DRAFT: "Draft", SUBMITTED: "Submitted", UNDER_REVIEW: "Under review",
     CONSENT_REQUESTED: "Consent requested", REPORT_REVIEWED: "Decision pending", NEEDS_INFO: "Reply needed",
-    OFFER_ACCEPTED: "Offer accepted", OFFER_REJECTED: "Offer rejected", APPROVED: "Approved", WITHDRAWN: "Withdrawn", DECLINED: "Declined" };
+    DISBURSED: "Disbursed (demo)", OFFER_ACCEPTED: "Offer accepted", OFFER_REJECTED: "Offer rejected", APPROVED: "Approved", WITHDRAWN: "Withdrawn", DECLINED: "Declined" };
 const date = value => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 const deliveryLabels = {
@@ -18,7 +18,7 @@ const deliveryLabels = {
     EXPIRED: "Consent expired", UNAVAILABLE: "Report unavailable", FULFILLMENT_FAILED: "Delivery failed"
 };
 const activities = {
-    "accept-offer": "Applicant accepted the offer", "reject-offer": "Applicant rejected the offer",
+    disburse: "Lender simulated disbursement", "accept-offer": "Applicant accepted the offer", "reject-offer": "Applicant rejected the offer",
     submit: "Application submitted", review: "Lender started review", request: "Financial data requested",
     "review-report": "Lender confirmed report review", ask: "Lender requested information",
     reply: "Applicant replied", approve: "Loan approved", decline: "Application declined", withdraw: "Application withdrawn"
@@ -32,7 +32,7 @@ const statusLabel = row => row.status === "CONSENT_REQUESTED" && row.delivery ?
 
 function Progress({ row, lender }) {
     const history = row.history || [];
-    const terminal = ["APPROVED","OFFER_ACCEPTED","OFFER_REJECTED","DECLINED","WITHDRAWN"].includes(row.status);
+    const terminal = ["APPROVED","DISBURSED","OFFER_ACCEPTED","OFFER_REJECTED","DECLINED","WITHDRAWN"].includes(row.status);
     const stopped = blocked.includes(row.delivery);
     const hint = {
         SUBMITTED: lender ? "Start review to assess this application." : "Your lender has received the application.",
@@ -42,6 +42,7 @@ function Progress({ row, lender }) {
             (lender ? "Check the linked consent request for delivery updates." : "Open the consent request to check the next step."),
         REPORT_REVIEWED: lender ? "Record a decision or ask the applicant for clarification." : "Your lender has reviewed the report. A decision is pending.",
         NEEDS_INFO: lender ? "Waiting for the applicant to reply." : "Read the latest question below and send your reply.",
+        DISBURSED: "Simulated disbursement recorded. No money moved. View the projected repayment schedule below.",
         OFFER_ACCEPTED: "Offer accepted. Awaiting simulated disbursement by the lender.",
         OFFER_REJECTED: "The applicant rejected the offer. This case is closed.",
         APPROVED: "Approved for " + money.format(row.terms.amount) + " over " + row.terms.tenureMonths + " months. No funds have been disbursed.",
@@ -141,6 +142,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
         const confirmText = {
             submit: "Send these application details to " + terms?.fiuId + "? Bank data requires separate consent.",
             delete: "Permanently delete this private draft?", withdraw: "Withdraw this application from review?",
+            disburse: "Record simulated disbursement and start the repayment schedule? No money will move.",
             "accept-offer": "Accept the amount, rate and repayment terms shown in this demo letter? This choice is final.",
             "reject-offer": "Reject this offer and close the application? This choice is final.",
             approve: "Approve " + money.format(terms?.amount || 0) + " for " + terms?.tenureMonths + " months at " + quote?.annualRate + "% per year? This decision is final.",
@@ -157,7 +159,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
             const remaining = rows.filter(row => row.reference !== selected?.reference);
             setData({ ...data, applications: result ? [result, ...remaining] : remaining });
             open(result?.reference);
-            setMessage({ "accept-offer": "Offer accepted.", "reject-offer": "Offer rejected.", save: "Draft saved. Review the details before submitting.", submit: "Application sent to the lender.",
+            setMessage({ disburse: "Simulated disbursement recorded.", "accept-offer": "Offer accepted.", "reject-offer": "Offer rejected.", save: "Draft saved. Review the details before submitting.", submit: "Application sent to the lender.",
                 delete: "Draft deleted.", withdraw: "Application withdrawn.", review: "Review started.", approve: "Loan approved.", ask: "Question sent.", reply: "Reply sent.", decline: "Application declined." }[action]);
         } catch (e) { setError(e.message); }
         finally { setBusy(false); }
@@ -185,13 +187,16 @@ export default function LoanDesk({ lender = false, onConsents }) {
                 </dl>
                 {selected.status === "DRAFT" && <p className="loan-help">Submitting shares these details with {terms.fiuId}. Your bank records remain private until you approve a separate consent request.</p>}
                 {selected.status !== "DRAFT" && <Progress row={selected} lender={lender} />}
-                {["APPROVED","OFFER_ACCEPTED","OFFER_REJECTED"].includes(selected.status) && <SanctionLetter loan={selected} />}
+                {["APPROVED","DISBURSED","OFFER_ACCEPTED","OFFER_REJECTED"].includes(selected.status) && <SanctionLetter loan={selected} />}
+                {selected.status === "DISBURSED" && <Schedule reference={ref} />}
                 {action === "approve" && <RatePreview loan={selected} quote={quote} onQuote={setQuote} />}
                 {action && <div className="loan-compose">
                     <label>{prompts[action]}<textarea autoFocus rows={3} maxLength={240} value={note} onChange={e => setNote(e.target.value)} /></label>
                     <small>Visible to both parties. Keep bank details, passwords and OTPs private. {note.length}/240</small>
                 </div>}
                 <footer>
+                    {lender && selected.status === "OFFER_ACCEPTED" &&
+                        <button className="cc-btn positive" disabled={busy} onClick={() => change("disburse")}>Simulate disbursement</button>}
                     {!lender && selected.status === "APPROVED" && selected.sanction && <>
                         <button className="cc-btn danger" disabled={busy} onClick={() => change("reject-offer")}>Reject offer</button>
                         <button className="cc-btn positive" disabled={busy} onClick={() => change("accept-offer")}>Accept offer</button>

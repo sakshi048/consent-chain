@@ -269,6 +269,16 @@ class AggregatorServiceApplicationTests {
             long issued = visible.terms().revision();
             assertThrows(conflict, () -> loans.transition(ref,choice,issued,null,fiu));
             var chosen = loans.transition(ref,choice,issued,null,customer);
+            long accepted = chosen.terms().revision();
+            assertThrows(conflict, () -> loans.transition(ref,"disburse",accepted,null,customer));
+            if (choice.equals("accept-offer")) {
+                var released = loans.transition(ref,"disburse",accepted,null,fiu);
+                assertEquals("DISBURSED", released.status());
+                var rows = loans.schedule(ref,customer);
+                assertEquals(12, rows.size());
+                assertEquals(0,rows.getLast().balance().signum());
+                assertThrows(conflict, () -> loans.transition(ref,"disburse",released.terms().revision(),null,fiu));
+            } else assertThrows(conflict, () -> loans.transition(ref,"disburse",accepted,null,fiu));
             assertEquals(choice.equals("accept-offer") ? "OFFER_ACCEPTED" : "OFFER_REJECTED", chosen.status());
             assertThrows(conflict, () -> loans.transition(ref,choice,chosen.terms().revision(),null,customer));
         } else assertNull(visible.sanction());

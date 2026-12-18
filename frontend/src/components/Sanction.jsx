@@ -46,6 +46,33 @@ export function RatePreview({ loan, quote, onQuote }) {
     </section>;
 }
 
+export function Schedule({ reference }) {
+    const [rows, setRows] = useState([]);
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    async function load() {
+        setLoading(true);
+        setError("");
+        try { setRows(await api("aa", "/aa/applications/" + reference + "/schedule")); }
+        catch (e) { setError(e.message); }
+        finally { setLoading(false); }
+    }
+    return <section className="mt-5">
+        <button className="cc-btn" disabled={loading} onClick={() => rows.length ? setRows([]) : load()}>
+            {loading ? "Loading…" : rows.length ? "Hide schedule" : "View repayment schedule"}</button>
+        {error && <p role="alert">{error}</p>}
+        {rows.length > 0 && <div className="mt-4 max-h-96 overflow-auto" tabIndex={0}>
+            <table className="w-full text-right whitespace-nowrap text-sm">
+                <caption className="text-left py-3">Projected payments · {rows.length} months · No collections</caption>
+                <thead className="sticky top-0 bg-slate-100"><tr>{["Due date","Principal","Interest","Payment","Balance"].map(x =>
+                    <th key={x} className="p-3">{x}</th>)}</tr></thead>
+                <tbody>{rows.map(row => <tr key={row.number} className="border-b border-slate-100">
+                    <td className="p-3">{row.due}</td>{["principal","interest","payment","balance"].map(k =>
+                        <td key={k} className="p-3">{inr(row[k])}</td>)}</tr>)}</tbody>
+            </table></div>}
+    </section>;
+}
+
 export function SanctionLetter({ loan }) {
     const { sanction, terms } = loan;
     if (!sanction) return <p className="loan-help">No sanction letter was issued with this approval.</p>;

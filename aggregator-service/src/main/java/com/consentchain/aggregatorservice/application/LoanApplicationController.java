@@ -33,6 +33,12 @@ public class LoanApplicationController {
         return loans.save(reference, form, p);
     }
 
+    @GetMapping("/{reference}/schedule")
+    public ResponseEntity<java.util.List<LoanSanction.Payment>> schedule(@PathVariable String reference,
+            @RequestAttribute(REQUEST_ATTRIBUTE) AuthenticatedPrincipal p) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(loans.schedule(reference, p));
+    }
+
     @DeleteMapping("/{reference}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String reference, @RequestAttribute(REQUEST_ATTRIBUTE) AuthenticatedPrincipal p) {

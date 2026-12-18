@@ -39,6 +39,27 @@ public class LoanSanction {
         return new Letter("SL-" + reference, borrower, issuedAt, pricing);
     }
 
+    public record Payment(int number, java.time.LocalDate due, BigDecimal principal, BigDecimal interest,
+                          BigDecimal payment, BigDecimal balance) {}
+
+    java.util.List<Payment> schedule(BigDecimal principal, int months, java.time.LocalDate start) {
+        var rows = new java.util.ArrayList<Payment>();
+        var balance = principal;
+        for (int i = 1; i <= months; i++) {
+            var interest = interest(balance, pricing.annualRate());
+            var payment = i == months ? pricing.finalPayment() : pricing.emi();
+            var paid = payment.subtract(interest);
+            balance = balance.subtract(paid);
+            rows.add(new Payment(i, start.plusMonths(i), paid, interest, payment, balance));
+        }
+        if (balance.signum() != 0) throw new IllegalStateException("Schedule does not reconcile with sanction");
+        return rows;
+    }
+
+    private static BigDecimal interest(BigDecimal balance, BigDecimal annualRate) {
+        return balance.multiply(annualRate).divide(BigDecimal.valueOf(1200), 2, RoundingMode.HALF_UP);
+    }
+
     static Pricing calculate(BigDecimal principal, int months, BigDecimal annualRate) {
         if (annualRate == null || annualRate.signum() < 0 || annualRate.compareTo(BigDecimal.valueOf(100)) > 0
                 || annualRate.scale() > 2)
@@ -51,7 +72,7 @@ public class LoanSanction {
                 .setScale(2, RoundingMode.HALF_UP);
         var balance = principal;
         for (int i = 1; i <= months; i++) {
-            var interest = balance.multiply(annualRate).divide(BigDecimal.valueOf(1200), 2, RoundingMode.HALF_UP);
+            var interest = interest(balance, annualRate);
             if (i < months && emi.compareTo(interest) <= 0)
                 throw new ResponseStatusException(BAD_REQUEST, "The instalment is too small for this term. Check the amount and rate.");
             balance = balance.add(interest);
