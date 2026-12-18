@@ -26,6 +26,10 @@ public interface AaDataRequestRepository
     @Query("select r from AaDataRequest r where r.consentId = :consentId")
     Optional<AaDataRequest> findByConsentIdForUpdate(@Param("consentId") String consentId);
 
+    List<AaDataRequest> findTop30ByUserIdOrderByCreatedAtDesc(Long userId);
+    List<AaDataRequest> findTop30ByFiuIdOrderByCreatedAtDesc(String fiuId);
+    List<AaDataRequest> findTop30ByFipIdAndStatusInOrderByCreatedAtDesc(String fipId, List<DataRequestStatus> statuses);
+
     boolean existsByRequestId(String requestId);
 
     List<AaDataRequest> findByFiuIdOrderByCreatedAtDesc(String fiuId);

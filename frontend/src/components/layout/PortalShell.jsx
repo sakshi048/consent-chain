@@ -1,3 +1,4 @@
+import Inbox from "../Inbox";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -87,6 +88,7 @@ export default function PortalShell({ role, active = "dashboard", pageTitle, nav
         <header className="portal-topbar">
           <div className="portal-topbar-leading">{compactNav && <Link className="portal-topbar-brand" to={`/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home"><ConsentChainLogo size="compact" /></Link>}{!compactNav && <button ref={menuButton} aria-controls="workspace-nav" aria-expanded={mobileNavOpen} className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button>}<div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{pageTitle || roleNames[role] || role}</strong></div></div>
           <div className="portal-topbar-actions">
+            {session && <Inbox key={session.role + session.username} session={session} />}
             {showRefreshButton && <button className="portal-icon-button" type="button" aria-label="Refresh current page" onClick={() => window.location.reload()}><FiRefreshCw /></button>}
             {institutionRole && compactNav
               ? <div className="portal-institution-profile">{recognizedInstitution && <BankLogo name={institutionLabel} className="portal-bank-logo" />}<button className="portal-direct-signout" type="button" onClick={signOut}><FiLogOut /><span>Sign out</span></button></div>

@@ -8,6 +8,9 @@ public interface LoanApplicationRepository extends JpaRepository<LoanApplication
     List<LoanApplication> findByOwnerIdOrderByUpdatedAtDesc(Long ownerId);
     List<LoanApplication> findByFiuIdAndSubmittedAtIsNotNullOrderBySubmittedAtDesc(String fiuId);
 
+    List<LoanApplication> findTop20ByOwnerIdAndSubmittedAtIsNotNullOrderByUpdatedAtDesc(Long ownerId);
+    List<LoanApplication> findTop20ByFiuIdAndSubmittedAtIsNotNullOrderByUpdatedAtDesc(String fiuId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<LoanApplication> findByReference(String reference);
 }
