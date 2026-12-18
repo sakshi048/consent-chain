@@ -1,3 +1,4 @@
+import RiskPanel from "../components/RiskPanel";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
@@ -265,11 +266,7 @@ export default function AdminDatabaseDashboard() {
 
         {active === "overview" ? (
           <>
-            {data.auditLogs.some(log => log.action === "REPORT_ACCESS_DENIED") &&
-              <div role="status" className="cc-access-warning">
-                <strong>Blocked report access</strong>
-                <span>{data.auditLogs.filter(log => log.action === "REPORT_ACCESS_DENIED").length} attempts in audit history. Open Audit logs for institution and request details.</span>
-              </div>}
+            <RiskPanel data={data} open={setActive} />
             <section className="admin-metric-grid">
               {[
                 ["Users", data.users.length, FiUsers],
