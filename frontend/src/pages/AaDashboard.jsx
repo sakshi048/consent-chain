@@ -1,3 +1,4 @@
+import StatusOverview from "../components/StatusOverview";
 import LoanDesk from "../components/LoanDesk";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -308,6 +309,7 @@ export default function AaDashboard() {
                 } catch (e) { setError(e.message); }
             }} />}
             {activeView === "dashboard" && <>
+                <StatusOverview title="Consent status" rows={consents} />
                 <section className="aa-summary-grid" aria-label="Consent summary">
                     <SummaryCard icon={FiLayers} label="Total Consents" value={consentCounts.total} loading={loading} />
                     <SummaryCard icon={FiCheckCircle} label="Active" value={consentCounts.active} tone="green" loading={loading} />

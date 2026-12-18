@@ -1,3 +1,4 @@
+import StatusOverview from "../components/StatusOverview";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -177,6 +178,7 @@ export default function FipDashboard() {
             {activeSection === "dashboard" && <div className={`fip-stat-grid count-${stats.length}`}>{stats.map(([label, value, Icon, tone]) => <div className={`fip-stat-card ${tone}`} key={label}><span className="fip-stat-icon"><Icon /></span><div><span>{label}</span><strong>{loading ? "—" : value}</strong></div></div>)}</div>}
             {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
+            {activeSection === "dashboard" && <StatusOverview title="Request status" rows={requests} />}
             {activeSection === "dashboard" ? <section className={`${panel} fip-recent-panel`}>
                 <div className="fip-section-heading"><div><p className="fip-eyebrow">LIVE WORKFLOW</p><h2>Recent requests</h2><p>Latest activity routed to {session?.institutionId || "your institution"}.</p></div>
                     <button type="button" onClick={() => navigate("/fip/requests")} className="fip-link-button">View request queue <FiArrowRight /></button></div>

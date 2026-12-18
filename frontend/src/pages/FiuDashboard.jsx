@@ -1,3 +1,4 @@
+import StatusOverview from "../components/StatusOverview";
 import FinancialReport, { ReportAlert } from "../components/FinancialReport";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -136,6 +137,7 @@ export default function FiuDashboard() {
             {activeSection === "dashboard" && <div className="fiu-stat-grid">{stats.map(([label, value, Icon, tone]) => <div className={`fiu-stat-card ${tone}`} key={label}><span className="fiu-stat-icon"><Icon /></span><div><span>{label}</span><strong>{loading ? "—" : value}</strong></div></div>)}</div>}
             {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
+            {activeSection === "dashboard" && <StatusOverview title="Request status" rows={requests} />}
             {activeSection === "dashboard" ? <section className={`${panel} fiu-recent-panel`}><div className="fiu-section-heading"><div><p className="fiu-eyebrow">LATEST ACTIVITY</p><h2>Recent requests</h2><p>Requests and delivery updates for {session?.institutionId || "your institution"}.</p></div><button type="button" onClick={() => navigate("/fiu/requests")} className="fiu-link-button">View all requests <FiArrowRight /></button></div>
                 {loading ? <p className="fiu-empty-state">Loading requests…</p> : recentRequests.length === 0 ? <div className="fiu-dashboard-empty"><span><FiFileText /></span><h3>No requests yet</h3><p>Review a loan application first. Sent consent requests will appear here.</p><button className="fiu-new-request-button" onClick={() => navigate("/fiu/applications")}><FiBriefcase /> Review applications</button></div> : <div className="fiu-recent-list">{recentRequests.map((request) => <button key={request.requestId} type="button" onClick={() => openRequest(request)} className="fiu-recent-row"><span className="fiu-request-mark"><FiActivity /></span><span className="fiu-recent-main"><strong>{request.requestId}</strong><small>{request.purpose || "Data request"} <i>·</i> {request.fipId || "Customer choice"} <i>·</i> {request.createdAt ? new Date(request.createdAt).toLocaleDateString() : ""}</small></span><Status value={request.status} /><FiArrowRight className="fiu-row-arrow" /></button>)}</div>}
                 {recentRequests.length > 0 && <div className="fiu-note"><span>Consent decisions and account selection remain with the AA user.</span><span>Financial report is available from each completed request.</span></div>}

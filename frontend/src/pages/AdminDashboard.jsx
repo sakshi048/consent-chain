@@ -1,3 +1,4 @@
+import StatusOverview from "../components/StatusOverview";
 import ProofCheck from "../components/ProofCheck";
 import RiskPanel from "../components/RiskPanel";
 import ConsentTimeline from "../components/ConsentTimeline";
@@ -268,6 +269,7 @@ export default function AdminDatabaseDashboard() {
 
         {active === "overview" ? (
           <>
+            <StatusOverview title="Consent status" rows={data.consents} />
             <RiskPanel data={data} open={setActive} />
             <section className="admin-metric-grid">
               {[
