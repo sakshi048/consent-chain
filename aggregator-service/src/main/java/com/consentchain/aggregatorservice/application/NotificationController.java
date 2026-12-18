@@ -47,7 +47,7 @@ public class NotificationController {
                 result.add(loan(a, "/fiu/applications?case=" + a.reference));
             for (var r : requests.findTop30ByFiuIdOrderByCreatedAtDesc(institution))
                 result.add(request(r, "/fiu/requests/" + r.getRequestId()));
-        } else if (p.hasRole("FIP") && institution != null && !institution.isBlank()) {
+        } else if (p.hasRole("FIP") && institution != null && directory.getVerifiedFips().contains(institution)) {
             for (var r : requests.findTop30ByFipIdAndStatusInOrderByCreatedAtDesc(institution,
                     List.of(CONSENT_APPROVED, DATA_REQUESTED, DATA_RECEIVED, FULFILLMENT_FAILED, REVOKED)))
                 result.add(request(r, "/fip/requests/" + r.getRequestId()));

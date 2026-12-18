@@ -45,7 +45,15 @@ export default function Inbox({ session }) {
             {!items.length && !error && <p>No recent updates.</p>}
             {[...items].sort((a,b) => Number(read.has(a.key))-Number(read.has(b.key))).map(item =>
                 <a className="block border-t border-slate-100 py-3 break-words hover:bg-slate-50" key={item.key} href={item.destination}
-                    onClick={() => { mark([item.key]); setOpen(false); }}>
+                    onClick={event => {
+                        mark([item.key]);
+                        setOpen(false);
+                        if (item.destination.startsWith("/aa/dashboard") && window.location.pathname === "/aa/dashboard") {
+                            event.preventDefault();
+                            window.history.replaceState(null, "", item.destination);
+                            window.location.reload();
+                        }
+                    }}>
                     <span className={read.has(item.key) ? "text-slate-600" : "font-semibold text-emerald-900"}>
                         {item.status.replaceAll("_"," ").toLowerCase()}</span>
                     <small className="block break-all">{item.reference}</small>

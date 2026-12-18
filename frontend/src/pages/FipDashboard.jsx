@@ -124,13 +124,13 @@ export default function FipDashboard() {
         return matchesQuery && (statusFilter === "ALL" || request.status === statusFilter);
     }), [requests, query, statusFilter]);
     const counts = useMemo(() => ({
-        incoming: requests.filter((r) => r.status === "CONSENT_APPROVED").length,
+        incoming: requests.filter((r) => r.status === "CONSENT_APPROVED" && r.bankReview !== "VERIFIED").length,
         active: requests.filter((r) => r.status === "DATA_REQUESTED").length,
         received: requests.filter((r) => r.status === "DATA_RECEIVED").length,
         exceptions: requests.filter((r) => r.status === "FULFILLMENT_FAILED").length,
     }), [requests]);
     const stats = [
-        ["Awaiting delivery", counts.incoming, FiClock, "awaiting"],
+        ["Awaiting verification", counts.incoming, FiClock, "awaiting"],
         ["In fulfillment", counts.active, FiActivity, "working"],
         ["Data received", counts.received, FiCheckCircle, "complete"],
         ...(counts.exceptions > 0 ? [["Exceptions", counts.exceptions, FiAlertTriangle, "exception"]] : []),

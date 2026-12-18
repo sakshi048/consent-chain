@@ -27,7 +27,7 @@ public class AccountService {
     @Value("${institutions.verified-fip-ids:HDFC,SBI,ICICI}")
     private String verifiedBanks = "HDFC,SBI,ICICI";
 
-    static java.util.Optional<String> eligibleBank(LinkedBankAccount account, String banks) {
+    public static java.util.Optional<String> eligibleBank(LinkedBankAccount account, String banks) {
         String pan = account.getUser().getPanNumber();
         if (!"LINKED".equals(account.getStatus()) || pan == null || pan.isBlank()
                 || account.getCustomerPan() == null || !pan.trim().equalsIgnoreCase(account.getCustomerPan().trim())) return java.util.Optional.empty();

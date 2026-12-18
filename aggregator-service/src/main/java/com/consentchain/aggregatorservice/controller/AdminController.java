@@ -70,7 +70,7 @@ public class AdminController {
 
     @GetMapping("/audit-logs")
     public List<AuditLog> auditLogs() {
-        return auditLogRepository.findAll();
+        return auditLogRepository.findTop500ByOrderByTimestampDescIdDesc();
     }
 
     @GetMapping("/blockchain-audit")

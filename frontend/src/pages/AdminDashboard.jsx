@@ -57,7 +57,7 @@ const sectionCopy = {
   workflows: ["Request activity", "Inspect delivery, consent history and exceptions."],
   partnerOperations: ["Partner Sync Retries", "Failed partner operations with retry support."],
   integrations: ["Integration Health", "Connectivity status for partner systems and the blockchain outbox."],
-  auditLogs: ["Audit Logs", "Track platform and data access activities."],
+  auditLogs: ["Audit Logs", "Review the latest 500 platform and data access events."],
   blockchainAudit: ["Blockchain Audit", "On-chain audit records for consent lifecycle events."],
   accounts: ["Linked Accounts", "Bank accounts linked by users with consent."],
   consents: ["Consents", "Manage and monitor all consents on the platform."],

@@ -121,6 +121,8 @@ class AggregatorServiceApplicationTests {
     @Autowired AaDataRequestService creation;
     @Autowired LinkedBankAccountRepository accounts;
     @Autowired DataRequestExecutionService delivery;
+    @Autowired com.consentchain.aggregatorservice.controller.BankReviewController bankReview;
+    @Autowired com.consentchain.aggregatorservice.application.NotificationController inbox;
 
     @Test
     @Transactional
@@ -167,6 +169,19 @@ class AggregatorServiceApplicationTests {
         row.setStatus(DataRequestStatus.CONSENT_APPROVED);
         var other = linked.stream().filter(a -> !a.getId().equals(chosen.getId())).findFirst().orElseThrow();
         assertThrows(IllegalArgumentException.class, () -> delivery.executeDataRequest("ROUTE-1", other.getId()));
+        var provider = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(66L,"bank","FIP","ICICI");
+        var stranger = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(67L,"other","FIP","HDFC");
+        var hold = new com.consentchain.aggregatorservice.controller.BankReviewController.Review("HOLD",null);
+        var pass = new com.consentchain.aggregatorservice.controller.BankReviewController.Review("VERIFIED","HOLD");
+        var denied = org.springframework.web.server.ResponseStatusException.class;
+        assertThrows(denied, () -> bankReview.review("ROUTE-1",hold,stranger));
+        assertThrows(denied, () -> bankReview.review("ROUTE-1",hold,fiu));
+        assertTrue(inbox.inbox(stranger).getBody().isEmpty());
+        assertEquals("HOLD",bankReview.review("ROUTE-1",hold,provider).bankReview());
+        assertThrows(IllegalStateException.class, () -> delivery.executeDataRequest("ROUTE-1",chosen.getId()));
+        assertEquals("BANK_HOLD",inbox.inbox(provider).getBody().getFirst().status());
+        assertEquals("VERIFIED",bankReview.review("ROUTE-1",pass,provider).bankReview());
+        assertThrows(denied, () -> bankReview.review("ROUTE-1",pass,provider));
         body.setFipId("HDFC");
         assertThrows(IllegalArgumentException.class, () -> creation.createDataRequest(body, fiu));
     }

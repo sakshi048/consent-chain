@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { riskSignals } from "../src/components/risk.js";
 import { api } from "../src/api.js";
 
 test("a timed out write is never automatically replayed", async (t) => {
@@ -30,4 +31,16 @@ test("login uses its own timeout and identifies the unavailable service without 
   await assert.rejects(api("bank", "/auth/login", { method: "POST" }), /Sign-in timed out.*8081/);
   assert.equal(timeout.mock.calls[0].arguments[0], 60000);
   assert.equal(send.mock.callCount(), 2);
+});
+
+test("risk signals group blocked access by consent and prioritize failed revocations", () => {
+  const auditLogs = ["a","a","b","a"].map((consentId,i) => ({
+    consentId, action: "REPORT_ACCESS_DENIED", timestamp: "2026-12-0" + (i+1)
+  }));
+  const alerts = riskSignals({ auditLogs, workflows: [], blockchainAudit: [],
+    partnerOperations: [{ operationType: "FIP_CONSENT_REVOKE", referenceId: "c", status: "FAILED" }] });
+  assert.equal(alerts.length,3);
+  assert.equal(alerts.find(a=>a.reference==="a").count,3);
+  assert.equal(alerts.find(a=>a.reference==="c").urgent,true);
+  assert.equal(alerts.at(-1).reference,"b");
 });
