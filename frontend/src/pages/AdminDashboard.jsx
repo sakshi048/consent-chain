@@ -6,8 +6,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import PortalShell from "../components/layout/PortalShell";
 import { BankLogo } from "../components/BankBrand";
-import { FiCheckCircle, FiLayers, FiLink, FiUsers } from "react-icons/fi";
+import { FiCheckCircle, FiLayers, FiLink, FiUsers, FiRefreshCw, FiActivity, FiShieldOff, FiAlertTriangle, FiServer } from "react-icons/fi";
 import "./AdminDashboard.css";
+import "./OperationsWorkspace.css";
 
 const DATASETS = [
   { key: "users", label: "Users", endpoint: "/aa/admin/users" },
@@ -82,8 +83,8 @@ function Table({ columns, rows, emptyMessage }) {
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((row, index) => (
-            <tr className="hover:bg-slate-50" key={row.id ?? row.consentId ?? `${index}`}>
-              {columns.map((column) => <td className="px-4 py-3 text-slate-700" key={column.label}>{column.render(row)}</td>)}
+            <tr className="hover:bg-slate-50" key={row.id ?? row.requestId ?? `${row.consentId || "record"}-${index}`}>
+              {columns.map((column) => <td className="px-4 py-3 text-slate-700" data-label={column.label} key={column.label}>{column.render(row)}</td>)}
             </tr>
           ))}
         </tbody>
@@ -142,7 +143,7 @@ export default function AdminDatabaseDashboard() {
 
   const current = {
     users: {
-      title: "Users from database",
+      title: "Registered users",
       columns: [
         { label: "ID", render: (row) => display(row.id) },
         { label: "Name", render: userName },
@@ -153,7 +154,7 @@ export default function AdminDatabaseDashboard() {
       rows: data.users,
     },
     accounts: {
-      title: "Linked bank accounts from database",
+      title: "Linked bank accounts",
       columns: [
         { label: "Owner", render: (row) => userName(row.user) },
         { label: "Bank", render: (row) => <span className="admin-bank-cell"><BankLogo name={row.bankName} className="admin-bank-logo" />{display(row.bankName)}</span> },
@@ -164,7 +165,7 @@ export default function AdminDatabaseDashboard() {
       rows: data.accounts,
     },
     consents: {
-      title: "Consents from database",
+      title: "Consent records",
       columns: [
         { label: "Consent ID", render: (row) => display(row.consentId) },
         { label: "Request ID", render: (row) => display(row.requestId) },
@@ -178,7 +179,7 @@ export default function AdminDatabaseDashboard() {
       rows: data.consents,
     },
     auditLogs: {
-      title: "Audit logs from database",
+      title: "Activity records",
       columns: [
         { label: "Time", render: (row) => date(row.timestamp) },
         { label: "User", render: (row) => display(row.username || row.userId) },
@@ -263,36 +264,41 @@ export default function AdminDatabaseDashboard() {
       { key: "auditLogs", label: "Audit logs", iconName: "audit" },
       { key: "blockchainAudit", label: "Blockchain audit", iconName: "audit" },
     ]}>
-      <div className="admin-workspace">
+      <div className="admin-workspace" data-overview={active === "overview"}>
         {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Could not load all admin data: {error}</div>}
-        <header className="admin-page-heading"><div><p className="admin-kicker">PLATFORM OPERATIONS</p><h1>{pageTitle}</h1><p>{pageDescription}</p></div><button onClick={refresh} disabled={loading}>{loading ? "Loading…" : "↻  Refresh data"}</button></header>
+        <header className="admin-page-heading"><div><p className="admin-kicker">Platform operations</p><h1>{pageTitle}</h1><p>{pageDescription}</p></div><button onClick={refresh} disabled={loading}><FiRefreshCw aria-hidden="true" />{loading ? "Loading…" : "Refresh data"}</button></header>
 
         {active === "overview" ? (
           <>
             <section className="admin-metric-grid">
               {[
-                ["Users", data.users.length, FiUsers],
-                ["Linked accounts", data.accounts.length, FiLink],
-                ["Consents", data.consents.length, FiLayers],
-                ["Active consents", activeConsents, FiCheckCircle],
-                ["Institutions in requests", new Set(data.workflows.flatMap(r => [r.fipId, r.fiuId]).filter(Boolean)).size, FiLayers],
-                ["Data delivered", data.workflows.filter(r => r.status === "DATA_RECEIVED").length, FiCheckCircle],
-                ["Revoked consents", data.consents.filter(c => c.status === "REVOKED").length, FiLayers],
-                ["Failed partner operations", data.partnerOperations.filter(op => op.status === "FAILED").length, FiLink],
-              ].map(([label, value, Icon], index) => <article key={label} className={`admin-metric-card tone-${index}`}><span className="admin-metric-icon"><Icon aria-hidden="true" /></span><div><p>{label}</p><strong>{loading ? "…" : value}</strong></div></article>)}
+                ["Users", data.users.length, FiUsers, "users"],
+                ["Linked accounts", data.accounts.length, FiLink, "accounts"],
+                ["Consents", data.consents.length, FiLayers, "consents"],
+                ["Active consents", activeConsents, FiCheckCircle, "consents"],
+                ["Institutions in requests", new Set(data.workflows.flatMap(r => [r.fipId, r.fiuId]).filter(Boolean)).size, FiServer, "workflows"],
+                ["Data delivered", data.workflows.filter(r => r.status === "DATA_RECEIVED").length, FiActivity, "workflows"],
+                ["Revoked consents", data.consents.filter(c => c.status === "REVOKED").length, FiShieldOff, "consents"],
+                ["Failed partner operations", data.partnerOperations.filter(op => op.status === "FAILED").length, FiAlertTriangle, "partnerOperations"],
+              ].map(([label, value, Icon, section], index) => (
+                <button type="button" key={label} className={`admin-metric-card tone-${index}`}
+                    onClick={() => setActive(section)} title={`Open ${sectionCopy[section][0]}`} aria-label={`${label}, ${loading ? "loading" : value}. Open ${sectionCopy[section][0]}`}>
+                  <span className="admin-metric-icon"><Icon aria-hidden="true" /></span>
+                  <div><p>{label}</p><strong>{loading ? "…" : value}</strong></div>
+                </button>
+              ))}
             </section>
-            <StatusOverview title="Consent status" rows={data.consents} />
-            <RiskPanel data={data} open={setActive} />
-            <section className={`admin-operations-grid ${exceptions.length === 0 ? "is-clear" : "has-exceptions"}`}>
-              {exceptions.length > 0 && <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage="No workflow exceptions need attention." /></article>}
+            <div className="operations-watch">
+              <RiskPanel data={data} open={setActive} />
               <article className="admin-panel admin-integration-panel"><header><div><h2>Integration health</h2><p>Live status returned by the aggregator service.</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.type)}</strong><small>{display(item.institutionId)}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>
-              {exceptions.length === 0 && recentAuditPanel}
-            </section>
-            {exceptions.length > 0 && recentAuditPanel}
+            </div>
+            {exceptions.length > 0 && <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage="No workflow exceptions need attention." /></article>}
+            <StatusOverview title="Consent status" rows={data.consents} />
+            {recentAuditPanel}
           </>
         ) : (
           <section className="admin-panel admin-dataset-panel">
-            <header><div><h2>{current.title}</h2><p>{current.rows.length} {current.rows.length === 1 ? "record" : "records"} from the authenticated admin API.</p></div></header>
+            <header><div><h2>{current.title}</h2><p>{current.rows.length} {current.rows.length === 1 ? "record" : "records"} in this view.</p></div></header>
             <Table columns={current.columns} rows={current.rows} emptyMessage={loading ? "Loading database records…" : "No records in the database."} />
           </section>
         )}

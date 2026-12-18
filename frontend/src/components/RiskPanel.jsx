@@ -7,9 +7,9 @@ export default function RiskPanel({ data, open }) {
     const signals = useMemo(() => riskSignals(data), [data]);
     const rows = signals.filter(r => (!urgent || r.urgent) &&
         (r.title + " " + r.reference).toLowerCase().includes(query.trim().toLowerCase()));
-    return <article className="admin-panel my-5 p-5">
-        <h2 className="font-semibold">Security & operations alerts · {signals.length}</h2>
-        <p className="text-sm text-slate-600 my-2">Three or more attempts per reference or a failed revocation receive priority. Blocked access counts cover the loaded audit history.</p>
+    return <article className="admin-panel operations-alerts p-5">
+        <h2 className="font-semibold">Security & operations alerts <span className="operations-count">{signals.length}</span></h2>
+        <p className="text-sm text-slate-600 my-2">Priority includes failed revocations and references with three or more attempts. Counts reflect the loaded audit history.</p>
         <div className="flex flex-wrap items-center gap-3 my-4">
             <input type="search" className="border rounded-lg p-2 max-w-full" aria-label="Filter alerts" placeholder="Search alerts or reference" value={query} onChange={e => setQuery(e.target.value)} />
             <label><input type="checkbox" checked={urgent} onChange={e => setUrgent(e.target.checked)} /> Priority only</label>
