@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FiEye, FiEyeOff, FiLock, FiMail, FiPhone, FiUser } from "react-icons/fi";
+import { FiShield, FiEye, FiEyeOff, FiLock, FiMail, FiPhone, FiUser } from "react-icons/fi";
 import { api } from "../api";
 import AuthBrand from "./AuthBrand";
 import ConsentChainLogo from "./ConsentChainLogo";
@@ -50,7 +50,7 @@ export default function Signup() {
                 <section className="auth-login-form-side">
                     <div className="auth-login-form-wrap auth-signup-form-wrap">
                         <div className="auth-mobile-brand"><ConsentChainLogo size="compact" /></div>
-                        <p className="auth-context">Academic sandbox</p>
+                        <p className="auth-context"><FiShield aria-hidden="true" /> Academic sandbox</p>
                         <h2 className="auth-form-title">Create a customer account</h2>
                         <p className="auth-guidance">Use fictional details for every field, including PAN and mobile number.</p>
                         <form className="auth-login-form auth-signup-form" onSubmit={handleSubmit}>

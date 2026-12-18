@@ -269,8 +269,6 @@ export default function AdminDatabaseDashboard() {
 
         {active === "overview" ? (
           <>
-            <StatusOverview title="Consent status" rows={data.consents} />
-            <RiskPanel data={data} open={setActive} />
             <section className="admin-metric-grid">
               {[
                 ["Users", data.users.length, FiUsers],
@@ -283,6 +281,8 @@ export default function AdminDatabaseDashboard() {
                 ["Failed partner operations", data.partnerOperations.filter(op => op.status === "FAILED").length, FiLink],
               ].map(([label, value, Icon], index) => <article key={label} className={`admin-metric-card tone-${index}`}><span className="admin-metric-icon"><Icon aria-hidden="true" /></span><div><p>{label}</p><strong>{loading ? "…" : value}</strong></div></article>)}
             </section>
+            <StatusOverview title="Consent status" rows={data.consents} />
+            <RiskPanel data={data} open={setActive} />
             <section className={`admin-operations-grid ${exceptions.length === 0 ? "is-clear" : "has-exceptions"}`}>
               {exceptions.length > 0 && <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage="No workflow exceptions need attention." /></article>}
               <article className="admin-panel admin-integration-panel"><header><div><h2>Integration health</h2><p>Live status returned by the aggregator service.</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.type)}</strong><small>{display(item.institutionId)}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>

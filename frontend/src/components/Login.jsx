@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiEye, FiEyeOff, FiLock, FiUser } from "react-icons/fi";
+import { FiArrowRight, FiBriefcase, FiEye, FiEyeOff, FiLock, FiShield, FiUser } from "react-icons/fi";
 import { api } from "../api";
 import { setSession, homeFor } from "../session";
 import AuthBrand from "./AuthBrand";
@@ -52,18 +52,18 @@ const Login = () => {
                 <section className="auth-login-form-side">
                     <div className="auth-login-form-wrap">
                         <div className="auth-mobile-brand"><ConsentChainLogo size="compact" /></div>
-                        <p className="auth-context">Academic sandbox</p>
-                        <h2 className="auth-form-title">Sign in to ConsentChain</h2>
+                        <p className="auth-context"><FiShield aria-hidden="true" /> Academic sandbox</p>
+                        <h2 className="auth-form-title">Welcome back</h2>
+                        <p className="auth-intro">Sign in to your ConsentChain account.</p>
 
                         <div className="auth-role-tabs" role="group" aria-label="Choose account type">
                             {[["institution", "FIP / FIU"], ["user", "Customer"], ["admin", "Admin"]].map(([key, label]) => (
                                 <button key={key} type="button" disabled={loading} aria-pressed={mode === key} onClick={() => { if (key === mode) return; setMode(key); setError(""); setShowPassword(false); setFormData({ institutionId: "", username: "", password: "" }); }}>
-                                    {label}
+                                    {key === "institution" ? <FiBriefcase aria-hidden="true" /> : key === "admin" ? <FiShield aria-hidden="true" /> : <FiUser aria-hidden="true" />}{label}
                                 </button>
                             ))}
                         </div>
 
-                        <p className="auth-guidance">Use demo details only. Never enter real financial information.</p>
                         <form className="auth-login-form" onSubmit={handleSubmit}>
                             {mode !== "user" && <label className="auth-field" htmlFor="institutionId">
                                 <span>{mode === "admin" ? "Admin username" : "Institution ID"}</span>
@@ -81,7 +81,8 @@ const Login = () => {
                             </label>
 
                             {error && <p role="alert" className="auth-error">{error}</p>}
-                            <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Sign in"}</button>
+                            <p className="auth-guidance">Use demo details only. Never enter real financial information.</p>
+                            <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Sign in"}{!loading && <FiArrowRight aria-hidden="true" />}</button>
                         </form>
 
                         {mode !== "admin" && <p className="auth-signup-prompt">New customer? <Link to="/signup">Create an account</Link></p>}

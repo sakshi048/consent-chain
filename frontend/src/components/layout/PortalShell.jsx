@@ -13,6 +13,7 @@ import UserMark from "../UserMark";
 import { BankLogo } from "../BankBrand";
 import { hasBankBrand } from "../bankBrandUtils";
 import "./portal.css";
+import "./workspace.css";
 
 const iconMap = {
   dashboard: FiGrid,
@@ -65,7 +66,7 @@ export default function PortalShell({ role, active = "dashboard", pageTitle, nav
         <Link className="portal-brand" to={role === "USER" ? "/aa/dashboard" : role === "ADMIN" ? "/admin" : `/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home">
           <ConsentChainLogo dark size="sidebar" />
         </Link>
-        <div className="portal-workspace-label">WORKSPACE</div>
+        <div className="portal-workspace-label">{role === "ADMIN" ? "Administration" : "Workspace"}</div>
         <nav className="portal-nav" aria-label={`${roleNames[role]} navigation`}>
           {navItems.map((item) => {
             const Icon = item.icon || iconMap[item.iconName] || FiGrid;
@@ -80,23 +81,23 @@ export default function PortalShell({ role, active = "dashboard", pageTitle, nav
         </nav>
         <div className="portal-sidebar-bottom">
           {showSidebarNote && <div className="portal-security-note"><FiShield /><span>Consent stays explicit.<br />Every share is traceable.</span></div>}
-          <button className="portal-nav-item portal-signout" onClick={signOut}><FiLogOut /><span>Sign out</span></button>
-          <div className="portal-version">CONSENTCHAIN · ACADEMIC SANDBOX</div>
+          <button aria-label="Sign out" className="portal-nav-item portal-signout" onClick={signOut}><FiLogOut /><span>Sign out</span></button>
+          <div className="portal-version">Academic sandbox</div>
         </div>
       </aside>}
       <section className="portal-workspace">
         <header className="portal-topbar">
-          <div className="portal-topbar-leading">{compactNav && <Link className="portal-topbar-brand" to={`/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home"><ConsentChainLogo size="compact" /></Link>}{!compactNav && <button ref={menuButton} aria-controls="workspace-nav" aria-expanded={mobileNavOpen} className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button>}<div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{pageTitle || roleNames[role] || role}</strong></div></div>
+          <div className="portal-topbar-leading">{compactNav && <Link className="portal-topbar-brand" to={`/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home"><ConsentChainLogo dark size="compact" /></Link>}{!compactNav && <button ref={menuButton} aria-controls="workspace-nav" aria-expanded={mobileNavOpen} className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button>}<div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{pageTitle || roleNames[role] || role}</strong></div></div>
           <div className="portal-topbar-actions">
             {session && <Inbox key={session.role + session.username} session={session} />}
             {showRefreshButton && <button className="portal-icon-button" type="button" aria-label="Refresh current page" onClick={() => window.location.reload()}><FiRefreshCw /></button>}
             {institutionRole && compactNav
-              ? <div className="portal-institution-profile">{recognizedInstitution && <BankLogo name={institutionLabel} className="portal-bank-logo" />}<button className="portal-direct-signout" type="button" onClick={signOut}><FiLogOut /><span>Sign out</span></button></div>
+              ? <div className="portal-institution-profile">{recognizedInstitution && <BankLogo name={institutionLabel} className="portal-bank-logo" />}<button className="portal-direct-signout" aria-label="Sign out" type="button" onClick={signOut}><FiLogOut /><span>Sign out</span></button></div>
               : institutionRole
               ? recognizedInstitution
                 ? <BankLogo name={institutionLabel} className="portal-bank-logo" />
                 : <div className="portal-institution-identity"><strong>{session?.username || session?.institutionId || role}</strong><small>{session?.institutionId || role} · {role}</small></div>
-              : <div className="portal-user-menu">{role === "ADMIN" ? <AdminMark className="portal-admin-avatar" size={34} /> : role === "USER" ? <UserMark className="portal-user-mark" size={34} /> : <span className="portal-avatar">{initials}</span>}<span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || role}</small></span></div>}
+              : <div className="portal-user-menu">{role === "ADMIN" ? <AdminMark className="portal-admin-avatar" size={34} /> : role === "USER" ? <UserMark className="portal-user-mark" size={34} /> : <span className="portal-avatar">{initials}</span>}<span><strong>{session?.name || session?.username || role}</strong><small>{session?.institutionId || (role === "USER" ? "Customer" : "Administrator")}</small></span></div>}
           </div>
         </header>
         {compactNav && <nav className="portal-top-nav" aria-label={`${roleNames[role]} navigation`}>{navItems.map((item) => { const Icon = item.icon || iconMap[item.iconName] || FiGrid; return item.href ? <Link key={item.key} className={`portal-top-nav-item ${active === item.key ? "is-active" : ""}`} to={item.href} aria-current={active === item.key ? "page" : undefined}><Icon aria-hidden="true" /><span>{item.label}</span>{item.count > 0 && <em>{item.count}</em>}</Link> : <button key={item.key} type="button" className={`portal-top-nav-item ${active === item.key ? "is-active" : ""}`} onClick={() => (item.onClick || onNavSelect)?.(item)}><Icon aria-hidden="true" /><span>{item.label}</span>{item.count > 0 && <em>{item.count}</em>}</button>; })}</nav>}

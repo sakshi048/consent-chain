@@ -40,10 +40,10 @@ export default function Inbox({ session }) {
     }
     const count = items.filter(item => !read.has(item.key)).length;
     return <>
-        <button className="relative shrink-0 p-2" aria-label={"Notifications, " + count + " unread"} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button className="cc-inbox-toggle relative shrink-0 p-2" aria-label={"Notifications, " + count + " unread"} aria-expanded={open} onClick={() => setOpen(!open)}>
             <FiBell size={18} />{count > 0 && <span className="absolute -top-1 -right-1 rounded-full bg-orange-900 text-white text-xs px-1">{count}</span>}
         </button>
-        {open && createPortal(<aside aria-label="Notifications" className="fixed top-16 right-2 z-[999] w-[min(370px,95vw)] max-h-[75vh] overflow-auto rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 p-4">
+        {open && createPortal(<aside aria-label="Notifications" className="cc-inbox fixed top-16 right-2 z-[999] w-[min(370px,95vw)] max-h-[75vh] overflow-auto rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 p-4">
             <div className="flex justify-between items-center"><strong>Notifications</strong>
                 <button aria-label="Close notifications" onClick={() => setOpen(false)}><FiX /></button></div>
             <button className="text-sm my-3 text-orange-900" onClick={() => mark(items.map(i => i.key))}>Mark all as read</button>

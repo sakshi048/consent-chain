@@ -32,7 +32,7 @@
 .fip-stat-icon svg { width: 20px; height: 20px; }
 .fip-stat-card > div { display: grid; gap: 5px; }
 .fip-stat-card > div span { color: #70757a; font-size: 12px; line-height: 1.35; }
-.fip-stat-card > div strong { color: var(--fip-ink); font-family: Manrope, Inter, sans-serif; font-size: 27px; line-height: 1; }
+.fip-stat-card > div strong { color: var(--fip-ink); font-family: var(--cc-body); font-size: 27px; line-height: 1; }
 
 .fip-dashboard .rounded-2xl { border-color: var(--fip-line); border-radius: 14px; box-shadow: 0 5px 18px #30343b08; }
 .fip-recent-panel { overflow: hidden; }

@@ -309,13 +309,13 @@ export default function AaDashboard() {
                 } catch (e) { setError(e.message); }
             }} />}
             {activeView === "dashboard" && <>
-                <StatusOverview title="Consent status" rows={consents} />
                 <section className="aa-summary-grid" aria-label="Consent summary">
                     <SummaryCard icon={FiLayers} label="Total Consents" value={consentCounts.total} loading={loading} />
                     <SummaryCard icon={FiCheckCircle} label="Active" value={consentCounts.active} tone="green" loading={loading} />
                     <SummaryCard icon={FiClock} label="Pending" value={consentCounts.pending} tone="amber" loading={loading} />
                     <SummaryCard icon={FiXCircle} label="Expired" value={consentCounts.expired} tone="red" loading={loading} />
                 </section>
+                <StatusOverview title="Consent status" rows={consents} />
                 {!loading && consentCounts.pending > 0 && (
                     <button className="aa-review" onClick={() => setActiveView("requests")}>
                         <FiClock aria-hidden="true" />

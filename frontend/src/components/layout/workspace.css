@@ -1,0 +1,180 @@
+.portal-page-content {
+  --panel-radius: 18px;
+  --panel-pad: clamp(18px,2vw,30px);
+}
+.portal-shell .portal-page-content :is(.aa-dashboard-main,.admin-workspace,.fiu-dashboard,.fip-dashboard,.fiu-create-page) {
+  font-family:var(--cc-body);
+  color:var(--cc-ink);
+  background:transparent;
+  max-width:none;
+  margin:0;
+  padding:0;
+  min-width:0;
+}
+.portal-shell .portal-page-content :is(.aa-dashboard-main,.admin-workspace) { gap:24px; }
+.portal-shell .portal-page-content :is(.aa-page-heading,.admin-page-heading,.fiu-page-heading,.fip-page-heading,.fiu-create-heading) {
+  border:none;
+  box-shadow:none;
+  background:none;
+  padding:0;
+  margin:0;
+  gap:18px;
+}
+.portal-shell .portal-page-content :is(.fiu-page-heading,.fip-page-heading,.fiu-create-heading) { margin-bottom:28px; }
+.portal-shell .portal-page-content h1 {
+  font: 470 clamp(36px,3.5vw,52px)/1.08 var(--editorial);
+  letter-spacing:-.04em;
+  color:var(--cc-ink);
+  margin:0;
+  text-wrap:balance;
+}
+.portal-shell .portal-page-content h2 { font-family:var(--cc-body); font-weight:620; letter-spacing:-.028em; color:var(--cc-ink); }
+.portal-shell .portal-page-content :is(.aa-overline,.admin-kicker,.fiu-eyebrow,.fip-eyebrow,.fiu-create-eyebrow) {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  margin:0 0 14px;
+  color:var(--cc-accent);
+  font:650 11px/1.4 var(--cc-body);
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.portal-shell .portal-page-content :is(.aa-overline,.admin-kicker,.fiu-eyebrow,.fip-eyebrow,.fiu-create-eyebrow)::before {
+  content:"";
+  width:23px;
+  height:1px;
+  background:var(--cc-copper);
+}
+.portal-shell .portal-page-content h1 + p { font:400 14px/1.6 var(--cc-body); color:var(--cc-subtle); margin-top:8px; max-width:70ch; }
+
+/* Shared metric strip */
+.portal-shell .portal-page-content :is(.aa-summary-grid,.admin-metric-grid,.fiu-stat-grid,.fip-stat-grid) {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:1px;
+  border-radius:var(--panel-radius);
+  background:var(--cc-line);
+  box-shadow:var(--card-shadow);
+  overflow:hidden;
+  margin:0;
+}
+.portal-shell .portal-page-content :is(.fiu-stat-grid,.fip-stat-grid) { margin-bottom:24px; }
+.portal-shell .portal-page-content .fip-stat-grid.count-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) {
+  padding:clamp(18px,1.8vw,28px);
+  min-height:124px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-direction:row-reverse;
+  background:white;
+  color:var(--cc-ink);
+  box-shadow:none;
+  border:none;
+  border-radius:0;
+  gap:6px;
+  transform:none;
+  position:relative;
+}
+.portal-shell .portal-page-content :is(.fiu-stat-card,.fip-stat-card)::before { display:none; }
+.portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card):first-child {
+  color:#fffaf3;
+  background:repeating-radial-gradient(ellipse 60% 105% at 110% 140%,transparent 0 7px,#e8ac7738 8px,transparent 9px 12px) bottom right/45% 65% no-repeat,var(--cc-graphite);
+}
+.portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) > span:first-child {
+  background:none;
+  color:var(--cc-copper);
+  align-self:flex-start;
+  width:20px;
+  height:20px;
+  border:none;
+}
+.portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card):first-child > span:first-child { color:#eda87a; }
+.portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) div :is(p,span) {
+  color:inherit;
+  opacity:.8;
+  font:500 13px/1.4 var(--cc-body);
+  margin:0;
+  letter-spacing:0;
+}
+.portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) strong {
+  display:block;
+  margin:10px 0 0;
+  color:inherit;
+  font:520 34px/1.1 var(--cc-body);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.045em;
+}
+
+/* Content surfaces and lists */
+.portal-shell .portal-page-content :is(.aa-panel,.aa-profile-card,.aa-connect-card,.aa-account-card,.admin-panel,
+  .fiu-recent-panel,.fip-recent-panel,.fiu-queue-panel,.fip-queue-panel,.fiu-detail-hero,.fip-detail-hero,
+  .fiu-detail-card,.fip-detail-card,.fiu-create-card,.loan-surface,.loan-status,.cc-report,.sanction-letter,.cc-overview) {
+  background:white;
+  border:1px solid #3025130a;
+  box-shadow:var(--card-shadow);
+  border-radius:var(--panel-radius);
+  min-width:0;
+}
+.portal-shell .portal-page-content :is(.aa-panel-heading,.admin-panel>header,.fiu-section-heading,.fip-section-heading) h2 { font-size:19px; }
+.portal-shell .portal-page-content :is(.fiu-recent-row,.fip-recent-row,.loan-row) { border-color:var(--cc-line); padding-block:18px; }
+.portal-shell .portal-page-content :is(.fiu-recent-row,.fip-recent-row,.loan-row):hover { background:var(--paper); }
+.portal-shell .portal-page-content :is(.fiu-request-mark,.fip-request-mark) { background:#f7f0ea; color:var(--cc-accent); border-radius:12px; }
+.portal-shell .portal-page-content table { font:400 13px/1.55 var(--cc-body); font-variant-numeric:tabular-nums; }
+.portal-shell .portal-page-content table :is(th,td) { border-color:#eeece7; padding-block:16px; }
+.portal-shell .portal-page-content table th {
+  color:var(--cc-subtle);
+  background:var(--paper);
+  font:620 11px/1.5 var(--cc-body);
+  text-transform:uppercase;
+  letter-spacing:.065em;
+  padding-block:13px;
+}
+.portal-shell .portal-page-content tbody tr:hover { background:#fbf8f4; }
+.portal-shell .portal-page-content :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  font-family:var(--cc-body);
+  border-radius:9px;
+  min-height:40px;
+  accent-color:var(--cc-accent);
+}
+.portal-shell .portal-page-content :is(input,select,textarea):focus-visible { outline:2px solid var(--cc-focus); outline-offset:2px; }
+.cc-inbox { font:14px/1.55 var(--cc-body); box-shadow:0 16px 64px #26221e24; border-radius:16px; }
+@media(max-width:900px) {
+  .portal-shell .portal-page-content :is(.aa-summary-grid,.admin-metric-grid,.fiu-stat-grid,.fip-stat-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:680px) {
+  .portal-page-content { --panel-radius:14px; }
+  .portal-shell .portal-page-content :is(.aa-dashboard-main,.admin-workspace) { gap:18px; }
+  .portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) { padding:15px; min-height:104px; }
+  .portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) > span:first-child { display:none; }
+  .portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) strong { font-size:28px; }
+  .portal-shell .portal-page-content :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:16px; }
+}
+
+.portal-shell :is(.admin-workspace,.aa-dashboard-main) > :is(.cc-overview,.admin-panel.my-5) { margin-block:0; }
+.portal-shell .portal-page-content .admin-panel > header { padding:20px; }
+.portal-shell .portal-page-content .admin-panel input[type=search] { width:min(100%,320px); }
+@media(min-width:681px) and (max-width:1100px) {
+  .portal-brand .cc-logo-sidebar { width:42px; overflow:hidden; }
+}
+@media(max-width:680px) {
+  .portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) {
+    flex-direction:row;
+    text-align:left;
+    align-items:flex-start;
+  }
+  .portal-shell .portal-page-content :is(.aa-summary-card,.admin-metric-card,.fiu-stat-card,.fip-stat-card) div :is(span,p) { min-height:2.8em; }
+  .portal-shell .portal-page-content .fip-page-heading { flex-direction:column; align-items:stretch; }
+  .portal-shell .portal-page-content .fip-stat-grid.count-3 article { padding-inline:9px; }
+  .portal-shell .portal-page-content .fip-stat-grid.count-3 article div p { font-size:12px; }
+  .portal-shell .portal-page-content .fiu-page-heading > div:has(.fiu-refresh-button) { display:flex; flex-wrap:wrap; }
+  .portal-shell .portal-page-content .fiu-page-heading button { flex:1 0 auto; width:auto; padding-inline:12px; }
+}
+
+.portal-page-content .admin-workspace { grid-template-columns:minmax(0,1fr); }
+.portal-page-content .admin-workspace > * { min-width:0; }
+@media(max-width:380px) {
+  .portal-page-content .admin-page-heading { overflow-wrap:anywhere; }
+  .portal-page-content .admin-metric-card div span { white-space:normal; }
+  .portal-breadcrumb strong { max-width:43vw; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+}

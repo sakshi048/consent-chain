@@ -38,10 +38,10 @@ export default function BankAuthorizationCallback() {
                 <div className={`mb-5 grid h-12 w-12 place-items-center rounded-full ${error ? "bg-red-50 text-red-700" : complete ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                     {error ? <FiAlertCircle size={24} /> : complete ? <FiCheckCircle size={24} /> : <FiClock size={24} />}
                 </div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-[.14em] text-teal-700">Bank authorization</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-[.14em] text-[var(--cc-accent)]">Bank authorization</p>
                 <h1 className="text-2xl font-bold">{error ? "Connection needs attention" : complete ? "Account connected" : "Finishing secure connection"}</h1>
                 {error ? <p role="alert" className="mt-3 text-sm leading-6 text-red-700">{error}</p> : <p role="status" className="mt-3 text-sm leading-6 text-slate-600">{message}</p>}
-                <button className="mt-7 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white" onClick={() => navigate("/aa/dashboard#accounts", { replace: true })}>Return to linked accounts</button>
+                <button className="mt-7 rounded-lg bg-[var(--cc-accent)] hover:bg-[var(--cc-copper-dark)] px-4 py-2.5 text-sm font-semibold text-white" onClick={() => navigate("/aa/dashboard#accounts", { replace: true })}>Return to linked accounts</button>
             </section>
         </main>
     </PortalShell>;
