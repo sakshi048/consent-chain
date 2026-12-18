@@ -10,6 +10,7 @@ import UserMark from "../components/UserMark";
 import { BankLogo } from "../components/BankBrand";
 import { hasBankBrand, resolveBankBrand } from "../components/bankBrandUtils";
 import "./AaDashboard.css";
+import "./CustomerWorkspace.css";
 
 const panel = "rounded-xl border border-slate-200 bg-white shadow-sm";
 const primaryButton = "inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50";
@@ -44,7 +45,7 @@ function ConsentTable({ rows, selectedId, onSelect, emptyMessage }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
                 {rows.map((consent) => <tr key={consent.consentId} tabIndex={0} onClick={() => onSelect(consent)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(consent); } }} className={`aa-consent-row transition-colors hover:bg-teal-50/60 ${selectedId === consent.consentId ? "is-selected" : ""}`}>
-                    <td className="whitespace-nowrap px-4 py-3.5"><button type="button" className="aa-consent-id" onClick={(event) => { event.stopPropagation(); onSelect(consent); }}>{consent.consentId}<span>View details</span></button></td>
+                    <td className="whitespace-nowrap px-4 py-3.5"><button type="button" className="aa-consent-id" onClick={(event) => { event.stopPropagation(); onSelect(consent); }}><span className="customer-id" title={consent.consentId}>{consent.consentId}</span><span>View details</span></button></td>
                     <td className="px-4 py-3.5">{consent.fiuId || "—"}</td>
                     <td className="aa-purpose-cell px-4 py-3.5" title={consent.purpose || "—"}>{consent.purpose || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3.5">{date(consent.toDate || consent.expiresAt)}</td>
@@ -294,7 +295,18 @@ export default function AaDashboard() {
         }
     }} showSecureBadge={false} showSidebarNote={false} showRefreshButton={false}>
         <main className="aa-dashboard-main">
-            <div className="aa-page-heading"><div><p className="aa-overline">ACCOUNT AGGREGATOR</p><h1>{title}</h1><p className="aa-subtitle">{activeView === "applications" ? "Apply for a loan and follow the lender’s review." : activeView === "dashboard" ? "Manage your financial data consents and decide what you share." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review consent history, data sharing and blockchain proofs." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>
+            {activeView === "dashboard" ? <header className="customer-welcome">
+                <div>
+                    <p className="customer-kicker"><FiShield aria-hidden="true" /> Personal workspace</p>
+                    <h1>{title}</h1>
+                    <p>{loading || loadError ? "Manage access to your financial records." : consentCounts.pending
+                        ? `${consentCounts.pending} ${consentCounts.pending === 1 ? "request needs" : "requests need"} your decision.`
+                        : "No consent requests are waiting for your decision."}</p>
+                </div>
+                <button type="button" onClick={() => setActiveView(consentCounts.pending ? "requests" : "accounts")}>
+                    {consentCounts.pending ? "Review requests" : "Manage accounts"} <FiArrowRight />
+                </button>
+            </header> : <div className="aa-page-heading"><div><p className="aa-overline">ACCOUNT AGGREGATOR</p><h1>{title}</h1><p className="aa-subtitle">{activeView === "applications" ? "Apply for a loan and follow the lender’s review." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review consent history, data sharing and blockchain proofs." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>}
             {loadError && <div role="alert" className="aa-alert">{loadError} <button type="button" onClick={refresh}>Retry</button></div>}
             {error && <div role="alert" className="aa-alert"><FiAlertCircle />{error}</div>}
             {notice && <div role="status" className="aa-notice"><FiCheckCircle />{notice}</div>}
@@ -309,26 +321,39 @@ export default function AaDashboard() {
                 } catch (e) { setError(e.message); }
             }} />}
             {activeView === "dashboard" && <>
-                <section className="aa-summary-grid" aria-label="Consent summary">
+                <section className="aa-summary-grid aa-dashboard-summary" aria-label="Consent summary">
                     <SummaryCard icon={FiLayers} label="Total Consents" value={consentCounts.total} loading={loading} />
                     <SummaryCard icon={FiCheckCircle} label="Active" value={consentCounts.active} tone="green" loading={loading} />
                     <SummaryCard icon={FiClock} label="Pending" value={consentCounts.pending} tone="amber" loading={loading} />
                     <SummaryCard icon={FiXCircle} label="Expired" value={consentCounts.expired} tone="red" loading={loading} />
                 </section>
-                <StatusOverview title="Consent status" rows={consents} />
-                {!loading && consentCounts.pending > 0 && (
-                    <button className="aa-review" onClick={() => setActiveView("requests")}>
-                        <FiClock aria-hidden="true" />
-                        <span>{consentCounts.pending} {consentCounts.pending === 1 ? "request needs" : "requests need"} your decision</span>
-                        <strong>Review <FiArrowRight aria-hidden="true" /></strong>
-                    </button>
-                )}
-                <section className="aa-work-area aa-dashboard-work-area">
-                    <div className={`${panel} aa-list-panel`}>
-                        <header className="aa-panel-heading"><div><h2>Recent Consents</h2><p>Review the purpose, recipient and status of each request.</p></div><button className="aa-text-button" onClick={() => setActiveView("consents")}>View all <FiArrowRight /></button></header>
-                        <ConsentTable rows={sortedConsents.slice(0, 6)} onSelect={openDashboardConsent} emptyMessage={loading ? "Loading consents…" : "No consent records yet. Requests sent to your PAN will appear here."} />
-                    </div>
-                </section>
+                <div className="customer-overview">
+                    <section className="customer-recent">
+                        <header className="aa-panel-heading">
+                            <h2>Recent consents</h2>
+                            <button className="aa-text-button" onClick={() => setActiveView("consents")}>View all <FiArrowRight /></button>
+                        </header>
+                        {!sortedConsents.length && <p className="aa-empty-message">{loading ? "Loading consents…" : loadError ? "Consent records unavailable." : "No consent records yet. New requests will appear here."}</p>}
+                        {sortedConsents.slice(0, 6).map(row => <button type="button" key={row.consentId}
+                            className="customer-consent" onClick={() => openDashboardConsent(row)}>
+                            <span className="customer-initial">{row.fiuId?.slice(0,2) || <FiFileText />}</span>
+                            <span><strong>{row.purpose || "Data request"}</strong>
+                                <small>{row.fiuId || "—"} · Data through {date(row.toDate || row.expiresAt)}</small>
+                                <small title={row.consentId}>{row.consentId}</small>
+                            </span>
+                            <Status value={row.status} /><FiArrowRight aria-hidden="true" />
+                        </button>)}
+                    </section>
+                    <aside className="customer-tools" aria-label="Account shortcuts and consent status">
+                        <section>
+                            <h2>Quick access</h2>
+                            <button onClick={() => setActiveView("applications")}><FiFileText /> Loan applications <FiArrowRight /></button>
+                            <button onClick={() => setActiveView("accounts")}><FiLink2 /> Linked accounts <FiArrowRight /></button>
+                            <button onClick={() => setActiveView("audit")}><FiActivity /> Audit activity <FiArrowRight /></button>
+                        </section>
+                        <StatusOverview title="Consent status" rows={consents} ring />
+                    </aside>
+                </div>
             </>}
 
             {(activeView === "consents" || activeView === "requests") && <section className={`${panel} aa-full-list`}>
