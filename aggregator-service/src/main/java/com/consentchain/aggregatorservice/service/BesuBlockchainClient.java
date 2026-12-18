@@ -50,7 +50,12 @@ public class BesuBlockchainClient implements BlockchainClient {
     @Override
     public String submitEvent(String eventKey, BlockchainConsentEventType eventType, String consentReference, String commitmentHash) {
         try {
-            if (isEventRecorded(eventKey)) return "ALREADY_RECORDED";
+            if (isEventRecorded(eventKey)) {
+                if (!verifyEvent(eventKey, eventType, consentReference, commitmentHash)) {
+                    throw new IllegalStateException("Existing event key has a different commitment");
+                }
+                return "ALREADY_RECORDED";
+            }
             Function function = new Function("recordEvent",
                     Arrays.asList(bytes32(eventKey), new Uint8(BigInteger.valueOf(eventType.getContractValue())), bytes32(consentReference), bytes32(commitmentHash)),
                     Collections.emptyList());

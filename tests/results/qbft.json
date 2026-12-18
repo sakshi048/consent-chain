@@ -1,0 +1,288 @@
+{
+  "startedAt": "2026-12-18T08:43:12.627Z",
+  "chainId": 1337,
+  "validators": 4,
+  "peers": 3,
+  "client": "besu/v24.12.2/linux-x86_64/openjdk-java-21",
+  "address": "0x809d550fca64d94Bd9F66E60752A544199cfAC3D",
+  "deployment": "0xfb72191794a18ff596ea485f206f1ed899d8789226e46e5afec17dbf81bd210c",
+  "block": 33435,
+  "samples": [
+    {
+      "type": 0,
+      "tx": "0xec8fc35c3e9bc6c8f99bc30d6f646571e416341420215aae38812b3964b56099",
+      "block": 33441,
+      "gas": 115920,
+      "confirmationMs": 9116.894,
+      "valid": {
+        "match": true,
+        "ms": 201.713
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 69.324
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 92.106
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 71.083
+      }
+    },
+    {
+      "type": 1,
+      "tx": "0x46f32c8356307cbfea6f0dde6678b94a1d155b138298effb83225d6c61aaee72",
+      "block": 33443,
+      "gas": 115932,
+      "confirmationMs": 1379.643,
+      "valid": {
+        "match": true,
+        "ms": 65.44
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 56.247
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 70.778
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 50.365
+      }
+    },
+    {
+      "type": 2,
+      "tx": "0xb79980c749cc02537e903f118101caddd86b57136145a32d579356b1c1ca818d",
+      "block": 33444,
+      "gas": 115932,
+      "confirmationMs": 1355.052,
+      "valid": {
+        "match": true,
+        "ms": 75.29
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 63.061
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 78.738
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 78.416
+      }
+    },
+    {
+      "type": 3,
+      "tx": "0xb77690bb804b57829a1350b74ae688e3a6728664b651077c7a35799c4ff9e4b6",
+      "block": 33445,
+      "gas": 115908,
+      "confirmationMs": 2893.946,
+      "valid": {
+        "match": true,
+        "ms": 255.25
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 186.027
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 223.285
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 263.899
+      }
+    },
+    {
+      "type": 0,
+      "tx": "0x6550d013e227cb406cf846ac21401f5ea9d87ba7556bb23a1df27a706de0b5d4",
+      "block": 33447,
+      "gas": 115920,
+      "confirmationMs": 3167.091,
+      "valid": {
+        "match": true,
+        "ms": 129.112
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 148.538
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 164.052
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 169.539
+      }
+    },
+    {
+      "type": 1,
+      "tx": "0xf12d0444d81e83b7e7f47a7ee662b8afc208204593e681f23a25f57e5851b8a2",
+      "block": 33449,
+      "gas": 115932,
+      "confirmationMs": 3539.05,
+      "valid": {
+        "match": true,
+        "ms": 150.73
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 163.552
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 113.006
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 171.885
+      }
+    },
+    {
+      "type": 2,
+      "tx": "0x6c46fd26227b0708e3d5cd024e950d5c652cb9b8ff1791e3659038ac285d0d50",
+      "block": 33451,
+      "gas": 115932,
+      "confirmationMs": 3445.724,
+      "valid": {
+        "match": true,
+        "ms": 165.211
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 165.928
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 151.992
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 89.426
+      }
+    },
+    {
+      "type": 3,
+      "tx": "0x78d37617d36b351bceb59e7f64ba0d1ffdc13671ab60b4a3a5689975a9ff8ed0",
+      "block": 33453,
+      "gas": 115932,
+      "confirmationMs": 4398.34,
+      "valid": {
+        "match": true,
+        "ms": 165.714
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 112.552
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 166.293
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 157.944
+      }
+    },
+    {
+      "type": 0,
+      "tx": "0x6d0485db397fdb09d83486c9b15768efe144f17faa81835a44aad80269d87cf1",
+      "block": 33455,
+      "gas": 115908,
+      "confirmationMs": 2999.852,
+      "valid": {
+        "match": true,
+        "ms": 112.13
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 158.754
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 222.128
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 100.477
+      }
+    },
+    {
+      "type": 1,
+      "tx": "0x5d5a2833bcc3e159301a2619e339d23e511f302b896ac5d38714aac6db327a4e",
+      "block": 33457,
+      "gas": 115932,
+      "confirmationMs": 3668.013,
+      "valid": {
+        "match": true,
+        "ms": 106.626
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 82.369
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 74.653
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 57.342
+      }
+    },
+    {
+      "type": 2,
+      "tx": "0xd0d5644e5c78866b8199905a1427c02db6e4f46353c4a94d442aa70e52d1fafd",
+      "block": 33458,
+      "gas": 115932,
+      "confirmationMs": 1544.972,
+      "valid": {
+        "match": true,
+        "ms": 109.929
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 127.703
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 101.819
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 77.204
+      }
+    },
+    {
+      "type": 3,
+      "tx": "0x05682fcdba4bb3b3b6b7e95673b51e260b5ed8edd7c0403c9f6f92c78ef88f46",
+      "block": 33459,
+      "gas": 115932,
+      "confirmationMs": 1581.989,
+      "valid": {
+        "match": true,
+        "ms": 180.002
+      },
+      "alteredHash": {
+        "match": false,
+        "ms": 105.922
+      },
+      "alteredReference": {
+        "match": false,
+        "ms": 208.655
+      },
+      "alteredType": {
+        "match": false,
+        "ms": 121.956
+      }
+    }
+  ]
+}

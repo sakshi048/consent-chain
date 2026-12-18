@@ -217,9 +217,10 @@ public class ConsentService {
         consent.setCreatedAt(
                 LocalDateTime.now());
 
-        consent.setExpiresAt(
-                LocalDateTime.now()
-                        .plusDays(30));
+        // Persist the same microsecond precision used by the event commitment.
+        // A database rounding a nanosecond value could otherwise change the CREATED proof.
+        consent.setExpiresAt(LocalDateTime.now().plusDays(30)
+                .truncatedTo(java.time.temporal.ChronoUnit.MICROS));
 
         // -----------------------------------------------------
         // SAVE
