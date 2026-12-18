@@ -1,0 +1,111 @@
+// Windows UI smoke checks for disposable.py. Never point this at the development database.
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { mkdtempSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { setTimeout as wait } from "node:timers/promises";
+import assert from "node:assert/strict";
+
+assert.ok(process.env.DEMO_SUFFIX && process.env.TEST_PASSWORD);
+const server = createServer(async (req,res) => {
+    const path = new URL(req.url, "http://127.0.0.1").pathname;
+    try {
+        const route = path.match(/^\/api\/(aa|bank)\/(.*)$/);
+        if (route) {
+            if (req.method !== "GET" && !["/api/aa/aa/auth/login","/api/bank/auth/login"].includes(path)) {
+                res.writeHead(405); res.end(); return;
+            }
+            const body = [];
+            for await (const chunk of req) body.push(chunk);
+            const port = route[1] === "aa" ? 18082 : 18081;
+            const response = await fetch("http://127.0.0.1:" + port + "/" + route[2], {
+                method:req.method, redirect:"error",
+                headers:{"Content-Type":"application/json", Authorization:req.headers.authorization || ""},
+                body:body.length ? Buffer.concat(body) : undefined
+            });
+            res.writeHead(response.status, {"Content-Type":"application/json","Cache-Control":"no-store"});
+            res.end(await response.text());
+        } else {
+            const file = /^\/assets\/[a-zA-Z0-9_.-]+$/.test(path) ? "dist"+path : "dist/index.html";
+            const types = { js:"text/javascript", css:"text/css", png:"image/png", html:"text/html" };
+            res.writeHead(200, {"Content-Type": types[file.split(".").pop()] || "application/octet-stream"});
+            res.end(readFileSync(file));
+        }
+    } catch { res.writeHead(502); res.end(); }
+});
+await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+const origin = "http://127.0.0.1:"+server.address().port;
+const dir = mkdtempSync(join(tmpdir(),"cc-portals-"));
+const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    ["--headless=new","--disable-gpu","--no-first-run","--user-data-dir="+dir,"--remote-debugging-port=0","about:blank"],
+    {stdio:"ignore",windowsHide:true});
+const results = [];
+try {
+    const portFile = join(dir,"DevToolsActivePort");
+    for(let i=0;i<300 && !existsSync(portFile);i++) await wait(200);
+    const port = parseInt(readFileSync(portFile,"utf8"));
+    const page = (await (await fetch("http://127.0.0.1:"+port+"/json")).json()).find(p=>p.type==="page");
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise(resolve=>ws.onopen=resolve);
+    const calls = new Map();
+    let id=0;
+    ws.onmessage = e => {
+        const response=JSON.parse(e.data);
+        if (calls.has(response.id)) {
+            calls.get(response.id)(response.result);
+            calls.delete(response.id);
+        }
+    };
+    const call=(method,params={})=>new Promise(resolve=>{
+        calls.set(++id,resolve);
+        ws.send(JSON.stringify({id,method,params}));
+    });
+    const run=async expression=>(await call("Runtime.evaluate",{expression,returnByValue:true}))?.result?.value;
+    async function until(expression,label) {
+        for(let n=0;n<300;n++) {
+            if(await run(expression)) return;
+            await wait(250);
+        }
+        throw Error("Browser timeout on "+label);
+    }
+    await call("Page.enable");
+    const suffix=process.env.DEMO_SUFFIX;
+    const cases=[
+        ["USER",1,null,process.env.DEMO_CUSTOMER,"/aa/dashboard"],
+        ["FIU",0,"BAJAJ","FIU"+suffix,"/fiu/dashboard"],
+        ["FIP",0,"HDFC","FIP"+suffix,"/fip/dashboard"],
+        ["ADMIN",2,null,process.env.TEST_ADMIN,"/admin"]
+    ];
+    for (const width of [1366,390]) for(const [role,tab,bank,user,home] of cases) {
+        await call("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
+        await call("Page.navigate",{url:origin+"/login"});
+        await until("!!document.querySelector('.auth-submit')","sign-in form");
+        await run("sessionStorage.clear(); document.querySelectorAll('.auth-role-tabs button')["+tab+"].click()");
+        await wait(150);
+        const fields=tab===2 ? {institutionId:user} : bank ? {institutionId:bank,username:user} : {username:user};
+        fields.password=process.env.TEST_PASSWORD;
+        for (const [name,value] of Object.entries(fields))
+            await run("(()=>{const el=document.getElementById("+JSON.stringify(name)+"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,"+JSON.stringify(value)+"); el.dispatchEvent(new Event('input',{bubbles:true}))})()");
+        await wait(150);
+        const start=performance.now();
+        await run("document.querySelector('.auth-submit').click()");
+        await until("location.pathname==="+JSON.stringify(home)+" && !!document.querySelector('h1')",role);
+        const shellMs=+(performance.now()-start).toFixed(1);
+        await until("!!document.querySelector('.cc-overview')",role+" status chart");
+        assert.equal(await run("JSON.parse(sessionStorage.getItem('cc-session')).role"),role);
+        await run("document.querySelector('button[aria-label^=Notifications]').click()");
+        await until("!!document.querySelector('aside[aria-label=Notifications] a')",role+" inbox");
+        const overflow=await run("document.documentElement.scrollWidth-document.documentElement.clientWidth");
+        results.push({role,width,shellMs,overflow});
+        writeFileSync("../tests/results/browser.json",JSON.stringify(results,null,2)+"\n");
+        console.log("Portal",role,width,overflow);
+        assert.equal(overflow,0);
+        await run("sessionStorage.clear()");
+    }
+    ws.close();
+} finally {
+    edge.kill();
+    server.closeAllConnections();
+    server.close();
+}

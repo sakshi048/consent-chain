@@ -1,0 +1,50 @@
+[
+  {
+    "role": "USER",
+    "width": 1366,
+    "shellMs": 951.8,
+    "overflow": 0
+  },
+  {
+    "role": "FIU",
+    "width": 1366,
+    "shellMs": 668.5,
+    "overflow": 0
+  },
+  {
+    "role": "FIP",
+    "width": 1366,
+    "shellMs": 537.3,
+    "overflow": 0
+  },
+  {
+    "role": "ADMIN",
+    "width": 1366,
+    "shellMs": 601.8,
+    "overflow": 0
+  },
+  {
+    "role": "USER",
+    "width": 390,
+    "shellMs": 580.3,
+    "overflow": 0
+  },
+  {
+    "role": "FIU",
+    "width": 390,
+    "shellMs": 551,
+    "overflow": 0
+  },
+  {
+    "role": "FIP",
+    "width": 390,
+    "shellMs": 554.1,
+    "overflow": 0
+  },
+  {
+    "role": "ADMIN",
+    "width": 390,
+    "shellMs": 564,
+    "overflow": 0
+  }
+]

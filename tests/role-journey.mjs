@@ -1,23 +1,32 @@
 // Run only against disposable loopback services with a fictional bank fixture.
+import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function runJourney({ aa, bank, internal, password, pan, bankUser, admin }) {
+export async function runJourney({ aa, bank, internal, password, pan, bankUser, admin, live = false, after }) {
     for (const url of [aa, bank]) assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
+    const observations = { startedAt: new Date().toISOString(), proofs: [], checks: [] };
+    const save = () => {
+        if (live) writeFileSync("tests/results/journey.json", JSON.stringify(observations, null, 2) + "\n");
+    };
     const id = randomUUID().slice(0, 8);
     const user = "owner" + id;
     async function request(url, method = "GET", token, body, expected = [200], extra = {}) {
+        const before = performance.now();
         const response = await fetch(url, {
             method, redirect: "manual", signal: AbortSignal.timeout(90000),
             headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
                 ...(body && !(body instanceof URLSearchParams) ? { "Content-Type": "application/json" } : {}), ...extra },
             body: body instanceof URLSearchParams ? body : JSON.stringify(body)
         });
+        const raw = await response.text();
+        const route = new URL(url).pathname.split("/").map(segment =>
+            segment.length > 24 || /^(LA-|REQ-|CONSENT-)/i.test(segment) ? ":ref" : segment).join("/");
+        observations.checks.push({ method, route, status:response.status, expected, ms:+(performance.now()-before).toFixed(3) });
         assert.ok(expected.includes(response.status), method + " " + new URL(url).pathname + " HTTP " + response.status);
         if (response.status >= 300 && response.status < 400) return new URL(response.headers.get("location"));
-        const raw = await response.text();
         try { return JSON.parse(raw); } catch { return raw; }
     }
     async function until(read, check, label) {
@@ -85,6 +94,20 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
         assert.equal((await request(application+"/request","POST",lender,body)).consentId,row.consentId);
         return row;
     };
+    async function verifyChain(consentId, expected) {
+        const endpoint = aa + "/aa/consents/" + consentId + "/blockchain-audit";
+        await request(endpoint, "GET", other, undefined, [403]);
+        const proofs = await until(() => request(endpoint,"GET",owner), rows =>
+            expected.every(event => rows.some(r => r.eventType === event && r.status === "SUBMITTED")), "Besu confirmation");
+        assert.deepEqual(proofs.map(r => r.eventType).sort(), [...expected].sort());
+        for (const r of proofs) {
+            observations.proofs.push({ event: r.eventType, hash:r.transactionHash, verified:r.verifiedOnChain,
+                termsMatch:r.currentTermsMatch, attempts:r.attempts });
+            save();
+            assert.equal(r.verifiedOnChain,true);
+            assert.equal(r.currentTermsMatch,true);
+        }
+    }
     const row=await create("A");
     const consent=aa+"/aa/consents/"+row.consentId;
     const item=base+"/"+row.requestId;
@@ -148,7 +171,8 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     assert.equal((await request(consent,"GET",owner)).status,"REVOKED");
     await request(item+"/result","GET",lender,undefined,[403]);
     assert.ok((await activity()).events.some(e=>e.action==="REPORT_ACCESS_DENIED"));
-    assert.equal((await request(consent+"/blockchain-audit","GET",owner)).length,0);
+    if (live) await verifyChain(row.consentId, ["CREATED","APPROVED","REVOKED"]);
+    else assert.equal((await request(consent+"/blockchain-audit","GET",owner)).length,0);
     console.log("PASS scoped delivery, duplicate prevention, revocation and retained history");
     const rejected=await create("B");
     await request(aa+"/aa/consents/"+rejected.consentId+"/reject","PUT",owner);
@@ -162,6 +186,22 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     assert.equal((await request(base+"/"+revoked.requestId,"GET",lender)).status,"REVOKED");
     assert.ok((await request(aa+"/aa/admin/workflows","GET",operator)).some(r=>r.requestId===row.requestId));
     console.log("PASS rejection, blocked future sharing and admin tracking");
+    if (live) {
+        await verifyChain(rejected.consentId,["CREATED","REJECTED"]);
+        await verifyChain(revoked.consentId,["CREATED","APPROVED","REVOKED"]);
+        assert.equal(new Set(observations.proofs.map(r => r.hash)).size,8);
+        console.log("PASS eight distinct Besu lifecycle proofs");
+    }
+    await request(caseUrl+"/schedule","GET",provider,undefined,[403]);
+    await request(caseUrl+"/schedule","GET",operator,undefined,[403]);
+    await request(item+"/bank-review","POST",provider,{decision:"HOLD",previous:"VERIFIED"},[409]);
+    await request(item+"/bank-review","POST",owner,{decision:"VERIFIED"},[403]);
+    const visible = await request(aa+"/aa/admin/audit-logs","GET",operator);
+    assert.ok(visible.some(r => r.action === "REPORT_ACCESS_DENIED"));
+    for (let n=0;n<4;n++) await request(item+"/result","GET",lender,undefined,[403]);
+    observations.finishedAt = new Date().toISOString();
+    save();
+    if (after) await after({ owner, lender, provider, operator, user, id, aa, bank, admin, password });
     return {user,id};
 }
 
@@ -172,5 +212,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (![aa, bank, internal, password, pan, bankUser, admin].every(Boolean)) {
         throw Error("Missing test configuration. See tests/README.md.");
     }
-    await runJourney({ aa, bank, internal, password, pan, bankUser, admin });
+    await runJourney({ aa, bank, internal, password, pan, bankUser, admin, live: process.env.TEST_BESU === "true" });
 }

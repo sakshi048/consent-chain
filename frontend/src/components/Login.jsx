@@ -33,6 +33,7 @@ const Login = () => {
                     : await api("bank", "/auth/login", { method: "POST", body: { institutionId: formData.institutionId.trim(), username: formData.username.trim(), password: formData.password } });
             if (mode === "admin" && data.role !== "ADMIN") throw new Error("This account is not an administrator.");
             if (mode === "user" && data.role !== "USER") throw new Error("This account is not an AA user account.");
+            if (mode === "institution" && !["FIP","FIU"].includes(data?.role)) throw new Error("An institution account is required.");
             if (!data?.accessToken || !data.role) throw new Error("Sign-in did not return a valid session. Check the service and retry.");
             setSession({ accessToken: data.accessToken, role: data.role, userId: data.userId, username: data.username, name: data.name, institutionId: data.institutionId || null });
             navigate(homeFor(data.role), { replace: true });
@@ -56,7 +57,7 @@ const Login = () => {
 
                         <div className="auth-role-tabs" role="group" aria-label="Choose account type">
                             {[["institution", "FIP / FIU"], ["user", "Customer"], ["admin", "Admin"]].map(([key, label]) => (
-                                <button key={key} type="button" disabled={loading} aria-pressed={mode === key} onClick={() => { setMode(key); setError(""); setShowPassword(false); setFormData({ institutionId: "", username: "", password: "" }); }}>
+                                <button key={key} type="button" disabled={loading} aria-pressed={mode === key} onClick={() => { if (key === mode) return; setMode(key); setError(""); setShowPassword(false); setFormData({ institutionId: "", username: "", password: "" }); }}>
                                     {label}
                                 </button>
                             ))}
