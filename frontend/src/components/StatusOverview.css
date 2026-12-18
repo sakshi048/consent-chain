@@ -3,19 +3,21 @@
 .cc-overview-title h2 { font-size:16px; font-weight:700; color:#213142; }
 .cc-overview-title span,.cc-overview li span { font-size:12px; color:var(--cc-muted); }
 .cc-segments { display:flex; overflow:hidden; gap:2px; margin:16px 0; height:6px; border-radius:8px; }
-.cc-overview [data-kind] { background:#596e89; }
-.cc-overview :is([data-kind=ACTIVE],[data-kind=DATA_RECEIVED]) { background:#21614e; }
-.cc-overview :is([data-kind=PENDING],[data-kind=PENDING_CONSENT]) { background:#bd7428; }
-.cc-overview [data-kind=BANK_REVIEW] { background:#996443; }
-.cc-overview [data-kind=REVOKED] { background:#953e50; }
-.cc-overview [data-kind=REJECTED] { background:#754d83; }
-.cc-overview [data-kind=EXPIRED] { background:#808991; }
-.cc-overview [data-kind=HOLD] { background:#8f5321; }
-.cc-overview [data-kind=DATA_REQUESTED] { background:#39858c; }
-.cc-overview [data-kind=FULFILLMENT_FAILED] { background:#bf4832; }
+.cc-overview [data-kind] { --segment:#596e89; }
+.cc-overview :is([data-kind=ACTIVE],[data-kind=DATA_RECEIVED]) { --segment:#21614e; }
+.cc-overview :is([data-kind=PENDING],[data-kind=PENDING_CONSENT]) { --segment:#bd7428; }
+.cc-overview [data-kind=BANK_REVIEW] { --segment:#996443; }
+.cc-overview [data-kind=REVOKED] { --segment:#953e50; }
+.cc-overview [data-kind=REJECTED] { --segment:#754d83; }
+.cc-overview [data-kind=EXPIRED] { --segment:#808991; }
+.cc-overview [data-kind=HOLD] { --segment:#8f5321; }
+.cc-overview [data-kind=DATA_REQUESTED] { --segment:#39858c; }
+.cc-overview [data-kind=FULFILLMENT_FAILED] { --segment:#bf4832; }
 .cc-overview ul,.cc-overview li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:0; margin:0; }
 .cc-overview ul { gap:10px 24px; }
 .cc-overview li { color:var(--cc-ink); font-size:13px; font-variant-numeric:tabular-nums; }
 .cc-overview i { width:9px; height:9px; border-radius:50%; }
 @media(prefers-reduced-motion:no-preference){ .cc-segments { transform-origin:left; animation:ccReveal .36s ease-out; } }
 @keyframes ccReveal { from { transform:scaleX(.8); opacity:.3; } }
+
+.cc-overview [data-kind] { background:var(--segment); stroke:var(--segment); }

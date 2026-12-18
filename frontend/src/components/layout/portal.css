@@ -1,7 +1,7 @@
 .portal-shell {
   --rail: 238px;
   --gutter: clamp(22px, 3.6vw, 66px);
-  --bar: 74px;
+  --bar: 66px;
   display: flex;
   min-height: 100dvh;
   font: 14px/1.55 var(--cc-body);
@@ -9,7 +9,7 @@
   color: var(--cc-ink);
 }
 .portal-workspace { min-width: 0; flex: 1; position: relative; }
-.portal-page-content { max-width: 1440px; margin: auto; padding: clamp(26px,3vw,50px) var(--gutter) 70px; }
+.portal-page-content { max-width: 1260px; margin: auto; padding: clamp(24px,2vw,32px) var(--gutter) 70px; }
 .portal-page-content > main.role-dashboard { max-width: none; padding: 0; }
 .portal-sidebar {
   position: sticky;
@@ -66,7 +66,7 @@
   min-height: var(--bar);
   justify-content: space-between;
   border-bottom: 1px solid var(--cc-line);
-  padding-inline: max(var(--gutter), calc((100% - 1440px)/2 + var(--gutter)));
+  padding-inline: max(var(--gutter), calc((100% - 1260px)/2 + var(--gutter)));
   background: var(--paper);
 }
 .portal-breadcrumb { color: var(--cc-muted); font-size: 13px; }
