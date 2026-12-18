@@ -97,6 +97,10 @@ public class DataRequestExecutionService {
                     "A linked bank account must be selected");
         }
 
+        if (request.getApprovedAccountId() != null && !request.getApprovedAccountId().equals(linkedAccountId)) {
+            throw new IllegalArgumentException("Use the account selected when you approved this request");
+        }
+
         LinkedBankAccount selectedAccount = linkedBankAccountRepository
                 .findByIdAndUserId(linkedAccountId, request.getUserId())
                 .filter(account -> "LINKED".equalsIgnoreCase(account.getStatus()))

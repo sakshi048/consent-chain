@@ -36,6 +36,6 @@ export async function api(service, path, { method = "GET", body, query, signal }
     window.location.assign("/login");
   }
   if (!response.ok || data?.success === false)
-    throw new Error(data?.message || data?.error || (typeof data === "string" && data) || `Request failed (${response.status})`);
+    throw Object.assign(new Error(data?.message || data?.error || (typeof data === "string" && data) || `Request failed (${response.status})`), { status: response.status });
   return data;
 }

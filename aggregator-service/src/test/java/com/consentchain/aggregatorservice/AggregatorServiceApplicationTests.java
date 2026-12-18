@@ -70,7 +70,13 @@ class AggregatorServiceApplicationTests {
         requests.saveAndFlush(request);
 
         assertTrue(active());
+        assertTrue(consentService.allowsReport(request));
         consentService.revokeConsent("C-REVOKE");
+        assertFalse(consentService.allowsReport(request));
+        assertEquals(403, assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> creation.getFiuResult(request)).getStatusCode().value());
+        assertTrue(logs.findByConsentIdOrderByTimestampAscIdAsc("C-REVOKE").stream()
+                .anyMatch(log -> log.getAction() == AuditAction.REPORT_ACCESS_DENIED));
         assertFalse(active());
         doThrow(new RuntimeException("Bank offline")).doNothing()
                 .when(bank).revokeConsentAtFip("C-REVOKE", "HDFC");
@@ -112,11 +118,120 @@ class AggregatorServiceApplicationTests {
                         .map(AuditLog::getAction).toList());
     }
 
-    private boolean active() {
-        return consents.existsByConsentIdAndStatusAndExpiresAtAfter("C-REVOKE", ConsentStatus.ACTIVE, LocalDateTime.now());
+    @Autowired AaDataRequestService creation;
+    @Autowired LinkedBankAccountRepository accounts;
+    @Autowired DataRequestExecutionService delivery;
+
+    @Test
+    @Transactional
+    void customerRoutesPanRequestAndOnlyTheChosenAccountCanDeliver() {
+        User owner = new User();
+        owner.setName("Routing test");
+        owner.setUsername("routing-owner");
+        owner.setEmail("routing@example.invalid");
+        owner.setPassword("unused-test-value");
+        owner.setRole(Role.USER);
+        owner.setPanNumber("ABCDE1234F");
+        users.save(owner);
+        for (String bankName : java.util.List.of("HDFC", "ICICI")) {
+            LinkedBankAccount account = new LinkedBankAccount();
+            account.setBankName(bankName);
+            account.setUser(owner);
+            account.setStatus("LINKED");
+            account.setAccountNumber("DEMO-" + bankName);
+            account.setCustomerPan(owner.getPanNumber());
+            accounts.save(account);
+        }
+        var linked = accounts.findByUserId(owner.getId());
+        var chosen = linked.stream().filter(a -> "ICICI".equals(a.getBankName())).findFirst().orElseThrow();
+        var body = new com.consentchain.aggregatorservice.dto.AaDataRequestCreateRequest();
+        body.setRequestId("ROUTE-1");
+        body.setCustomerPan("abcde1234f");
+        body.setPurpose("Test");
+        body.setDataScopes(java.util.List.of("ACCOUNT"));
+        body.setFromDate(java.time.LocalDate.now());
+        body.setToDate(java.time.LocalDate.now());
+        var fiu = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(99L,"demo","FIU","BAJAJ");
+        var row = creation.createDataRequest(body, fiu);
+        assertNull(row.getFipId());
+        var id = row.getConsentId();
+        assertThrows(IllegalArgumentException.class, () -> consentService.approveConsent(id, null));
+        assertThrows(IllegalArgumentException.class, () -> consentService.approveConsent(id, -1L));
+        var approved = consentService.approveConsent(id, chosen.getId());
+        assertEquals("ICICI", approved.getFipId());
+        assertEquals("ICICI", row.getFipId());
+        assertEquals(chosen.getId(), row.getApprovedAccountId());
+        assertEquals(id, creation.createDataRequest(body, fiu).getConsentId());
+        assertNull(com.consentchain.aggregatorservice.dto.InstitutionDataRequestResponse.from(row).approvedAccountId());
+        approved.setStatus(ConsentStatus.ACTIVE);
+        row.setStatus(DataRequestStatus.CONSENT_APPROVED);
+        var other = linked.stream().filter(a -> !a.getId().equals(chosen.getId())).findFirst().orElseThrow();
+        assertThrows(IllegalArgumentException.class, () -> delivery.executeDataRequest("ROUTE-1", other.getId()));
+        body.setFipId("HDFC");
+        assertThrows(IllegalArgumentException.class, () -> creation.createDataRequest(body, fiu));
     }
 
-    private long confirmations() {
-        return logs.findAll().stream().filter(log -> log.getDescription().equals("FIP confirmed revocation of consent C-REVOKE")).count();
-    }
-}
+    @Autowired com.consentchain.aggregatorservice.application.LoanApplicationService loans;
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"approve", "decline"})
+    @Transactional
+    void submittedCaseRoutesToLenderAndCreatesOneConsent(String outcome) {
+        User u = new User();
+        u.setName("Demo Applicant");
+        u.setUsername("case-demo");
+        u.setEmail("case@example.invalid");
+        u.setPassword("unused-test-value");
+        u.setRole(Role.USER);
+        u.setPanNumber("ABCDE4567J");
+        users.save(u);
+        var customer = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(u.getId(),"case-demo","USER",null);
+        var fiu = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(52L,"demo","FIU","BAJAJ");
+        var form = new com.consentchain.aggregatorservice.application.LoanApplicationService.Form(
+                "BAJAJ","Personal",java.math.BigDecimal.TEN,12,java.math.BigDecimal.ONE,"Salaried","Education",null);
+        var draft = loans.save(null, form, customer);
+        assertTrue(loans.queue(fiu).applications().isEmpty());
+        var ref = draft.reference();
+        var submitted = loans.transition(ref,"submit",draft.terms().revision(),null,customer);
+        assertEquals("******567J", loans.queue(fiu).applications().get(0).applicant().maskedPan());
+        loans.transition(ref,"review",submitted.terms().revision(),null,fiu);
+        var data = new com.consentchain.aggregatorservice.dto.AaDataRequestCreateRequest();
+        data.setPurpose("Underwriting");
+        data.setDataScopes(java.util.List.of("ACCOUNT","TRANSACTIONS"));
+        data.setFromDate(java.time.LocalDate.now().minusMonths(1));
+        data.setToDate(java.time.LocalDate.now());
+        var response = loans.request(ref,data,fiu);
+        assertEquals(u.getId(),creation.getDataRequest(response.requestId()).getUserId());
+        data.setCustomerPan(null);
+        data.setDataScopes(java.util.List.of("TRANSACTIONS","ACCOUNT"));
+        assertEquals(response.requestId(),loans.request(ref,data,fiu).requestId());
+        assertEquals("CONSENT_REQUESTED",loans.queue(customer).applications().get(0).status());
+        assertEquals(1,consents.findByUserId(u.getId()).size());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> loans.delete(ref,customer));
+        var conflict = org.springframework.web.server.ResponseStatusException.class;
+        long version = loans.queue(fiu).applications().get(0).terms().revision();
+        assertThrows(conflict, () -> loans.transition(ref,"review-report",version,null,fiu));
+        var request = creation.getDataRequest(response.requestId());
+        request.setStatus(DataRequestStatus.DATA_RECEIVED);
+        var consent = consents.findByConsentId(request.getConsentId()).orElseThrow();
+        consent.setStatus(ConsentStatus.ACTIVE);
+        consent.setExpiresAt(LocalDateTime.now().plusHours(1));
+        assertThrows(conflict, () -> loans.transition(ref,"approve",version,"Premature",fiu));
+        var reviewed = loans.transition(ref,"review-report",version,null,fiu);
+        long reviewedVersion = reviewed.terms().revision();
+        assertThrows(conflict, () -> loans.transition(ref,"approve",reviewedVersion,"Invalid",customer));
+        assertThrows(conflict, () -> loans.transition(ref,"ask",reviewedVersion," ",fiu));
+        var question = loans.transition(ref,"ask",reviewedVersion,"Confirm employment",fiu);
+        assertEquals("NEEDS_INFO", loans.queue(customer).applications().get(0).status());
+        long waiting = question.terms().revision();
+        assertThrows(conflict, () -> loans.transition(ref,"approve",waiting,"Invalid",fiu));
+        assertThrows(conflict, () -> loans.transition(ref,"reply",waiting,"Invalid",fiu));
+        var reply = loans.transition(ref,"reply",waiting,"Salaried",customer);
+        long ready = reply.terms().revision();
+        assertThrows(conflict, () -> loans.transition(ref,"decline",reviewedVersion,"Stale",fiu));
+        consent.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        assertThrows(conflict, () -> loans.transition(ref,"approve",ready,"Expired",fiu));
+        consent.setExpiresAt(LocalDateTime.now().plusHours(1));
+        consent.setStatus(ConsentStatus.REVOKED);
+        assertThrows(conflict, () -> loans.transition(ref,"approve",ready,"Revoked",fiu));
+        if ("approve".equals(outc

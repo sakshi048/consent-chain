@@ -26,7 +26,7 @@ public class ResourceAuthorizationService {
         if (principal.hasRole("FIU") && principal.institutionId() != null
                 && principal.institutionId().equals(consent.getFiuId())) return;
         if (principal.hasRole("FIP") && principal.institutionId() != null
-                && principal.institutionId().equalsIgnoreCase(consent.getFipId() == null ? defaultFipId : consent.getFipId())
+                && principal.institutionId().equalsIgnoreCase(consent.getFipId())
                 && (consent.getStatus() == com.consentchain.aggregatorservice.model.ConsentStatus.ACTIVE
                 || consent.getStatus() == com.consentchain.aggregatorservice.model.ConsentStatus.REVOKED
                 || consent.getStatus() == com.consentchain.aggregatorservice.model.ConsentStatus.EXPIRED)) return;

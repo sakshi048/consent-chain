@@ -3,6 +3,7 @@ import { api } from "../api";
 import "./ConsentTimeline.css";
 
 const labels = {
+    REPORT_ACCESS_DENIED: "Report access attempt blocked",
     CONSENT_CREATED: "Consent requested",
     APPROVAL_REQUESTED: "Approval sent for bank confirmation",
     CONSENT_APPROVED: "Bank confirmed consent",
@@ -42,9 +43,11 @@ export default function ConsentTimeline({ consentId, revision, onChange }) {
     if (!consentId) return null;
     const current = state?.consentId === consentId ? state : null;
     const events = current?.data?.events;
-    const sync = current?.data?.revocation || current?.data?.registration;
+    const sync = [current?.data?.revocation, current?.data?.registration].find(value => value && value !== "NONE");
     return <section className="cc-history" aria-label="Consent timeline">
         <header><strong>Consent timeline</strong><button type="button" onClick={() => setAttempt(n => n + 1)}>Refresh</button></header>
+        {events?.some(event => event.action === "REPORT_ACCESS_DENIED") &&
+            <p className="cc-access-warning" role="alert">A report access attempt was blocked because consent was inactive. No records were returned for that attempt.</p>}
         {!current ? <p>Loading activity…</p> : current.error ? <p role="alert">{current.error}</p> :
             events?.length ? <ol>{events.map(({action, timestamp}, index) =>
                 <li key={index}><span>{labels[action] || action}</span>

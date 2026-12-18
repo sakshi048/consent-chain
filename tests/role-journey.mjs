@@ -71,11 +71,18 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     console.log("PASS bank-hosted linking, replay prevention and admin masking");
     const base=aa+"/aa/data-requests";
     const create=async suffix=>{
-        const body={requestId:"REQ-"+id+suffix,customerPan:pan,purpose:"Fictional loan",dataScopes:["ACCOUNT"],
-            fipId:"HDFC",fromDate:"2025-01-01",toDate:"2025-01-31"};
-        const row=await request(base,"POST",lender,body,[200,201]);
+        const queue=aa+"/aa/applications";
+        const draft=await request(queue,"POST",owner,{fiuId:"BAJAJ",loanType:"Personal",amount:45000,
+            tenureMonths:12,monthlyIncome:30000,employment:"Salaried",purpose:"Fictional loan "+suffix});
+        const application=queue+"/"+draft.reference;
+        await request(application+"/submit","POST",other,{revision:draft.terms.revision},[403]);
+        const submitted=await request(application+"/submit","POST",owner,{revision:draft.terms.revision});
+        await request(application+"/review","POST",lender,{revision:submitted.terms.revision});
+        const body={purpose:"Fictional underwriting",dataScopes:["ACCOUNT"],fromDate:"2025-01-01",toDate:"2025-01-31"};
+        await request(base,"POST",lender,{...body,customerPan:pan},[409]);
+        const row=await request(application+"/request","POST",lender,body);
         assert.equal(row.status,"PENDING_CONSENT");
-        assert.equal((await request(base,"POST",lender,body,[200,201])).consentId,row.consentId);
+        assert.equal((await request(application+"/request","POST",lender,body)).consentId,row.consentId);
         return row;
     };
     const row=await create("A");
@@ -88,7 +95,7 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     await request(item,"GET",provider,undefined,[403]);
     await request(item+"/result","GET",lender,undefined,[409]);
     await request(execute,"POST",owner,undefined,[400]);
-    await request(consent+"/approve","PUT",owner);
+    await request(consent+"/approve?accountId="+linked.id,"PUT",owner);
     await until(activity,x=>x.registration==="SUCCEEDED","bank registration");
     assert.equal((await request(item,"GET",provider)).status,"CONSENT_APPROVED");
     assert.ok(!(await request(consent,"GET",provider)).user);
@@ -107,7 +114,8 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
         "DATA_DELIVERED","CONSENT_REVOKED","REVOCATION_CONFIRMED"]);
     assert.equal((await request(item,"GET",lender)).status,"DATA_RECEIVED");
     assert.equal((await request(consent,"GET",owner)).status,"REVOKED");
-    assert.deepEqual((await request(item+"/result","GET",lender)).responseData,result.responseData);
+    await request(item+"/result","GET",lender,undefined,[403]);
+    assert.ok((await activity()).events.some(e=>e.action==="REPORT_ACCESS_DENIED"));
     assert.equal((await request(consent+"/blockchain-audit","GET",owner)).length,0);
     console.log("PASS scoped delivery, duplicate prevention, revocation and retained history");
     const rejected=await create("B");
@@ -115,7 +123,7 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     assert.equal((await request(base+"/"+rejected.requestId,"GET",lender)).status,"REJECTED");
     const revoked=await create("C");
     const c=aa+"/aa/consents/"+revoked.consentId;
-    await request(c+"/approve","PUT",owner);
+    await request(c+"/approve?accountId="+linked.id,"PUT",owner);
     await until(()=>request(c,"GET",owner),x=>x.status==="ACTIVE","second approval");
     await request(c+"/revoke","PUT",owner);
     await request(base+"/"+revoked.requestId+"/execute?accountId="+linked.id,"POST",owner,undefined,[400]);

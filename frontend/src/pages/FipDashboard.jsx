@@ -10,7 +10,7 @@ import "./FipDashboard.css";
 const panel = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 function Status({ value }) {
-    const labels = { CONSENT_APPROVED: "Approved · awaiting account", DATA_REQUESTED: "In fulfillment", DATA_RECEIVED: "Data delivered", FULFILLMENT_FAILED: "Delivery failed", PENDING_CONSENT: "Waiting for consent", REJECTED: "Rejected", ACTIVE: "Active", REVOKED: "Revoked", EXPIRED: "Expired" };
+    const labels = { CONSENT_APPROVED: "Approved · awaiting delivery", DATA_REQUESTED: "In fulfillment", DATA_RECEIVED: "Data delivered", FULFILLMENT_FAILED: "Delivery failed", PENDING_CONSENT: "Waiting for consent", REJECTED: "Rejected", ACTIVE: "Active", REVOKED: "Revoked", EXPIRED: "Expired" };
     const text = labels[value] || String(value || "UNKNOWN").replaceAll("_", " ");
     const cls = ["DATA_RECEIVED", "ACTIVE", "CONSENT_APPROVED"].includes(value)
         ? "bg-emerald-100 text-emerald-800"
@@ -102,7 +102,7 @@ export default function FipDashboard() {
         exceptions: requests.filter((r) => r.status === "FULFILLMENT_FAILED").length,
     }), [requests]);
     const stats = [
-        ["Awaiting account selection", counts.incoming, FiClock, "awaiting"],
+        ["Awaiting delivery", counts.incoming, FiClock, "awaiting"],
         ["In fulfillment", counts.active, FiActivity, "working"],
         ["Data received", counts.received, FiCheckCircle, "complete"],
         ...(counts.exceptions > 0 ? [["Exceptions", counts.exceptions, FiAlertTriangle, "exception"]] : []),

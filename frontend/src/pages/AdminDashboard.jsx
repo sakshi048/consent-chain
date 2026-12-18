@@ -265,6 +265,11 @@ export default function AdminDatabaseDashboard() {
 
         {active === "overview" ? (
           <>
+            {data.auditLogs.some(log => log.action === "REPORT_ACCESS_DENIED") &&
+              <div role="status" className="cc-access-warning">
+                <strong>Blocked report access</strong>
+                <span>{data.auditLogs.filter(log => log.action === "REPORT_ACCESS_DENIED").length} attempts in audit history. Open Audit logs for institution and request details.</span>
+              </div>}
             <section className="admin-metric-grid">
               {[
                 ["Users", data.users.length, FiUsers],

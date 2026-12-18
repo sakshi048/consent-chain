@@ -127,7 +127,8 @@ public class PartnerSyncService {
         payload.setRequestId(request.getRequestId());
         payload.setCustomerPan(pan);
         payload.setFiuId(fiuId);
-        payload.setFipId(request.getFipId());
+        // Keep the original FIU payload stable even if approval precedes a retry.
+        payload.setFipId(request.getApprovedAccountId() == null ? request.getFipId() : null);
         payload.setPurpose(request.getPurpose());
         payload.setDataScopes(List.of(request.getDataScopes().split(",")));
         payload.setFromDate(request.getFromDate());

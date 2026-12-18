@@ -31,3 +31,43 @@ Institution registration requires the internal service header. The PowerShell se
 The aggregator adds an optional consent_id to audit_logs and extends audit action and request status enums. Verify existing schema compatibility before upgrading a populated database. Legacy events without a structured consent ID are excluded from timelines. No event times are inferred from free-text descriptions.
 
 Use this scenario for the current API. The older run-scripts/e2e-test.ps1 expects legacy linking, synchronous approval and explicit consent creation.
+
+## Customer-selected bank regression check
+
+For a local MySQL database that still has the original eight audit actions, apply
+[the lifecycle upgrade](../docs/databaseScripts/upgrade-consent-lifecycle.sql) once
+to the aggregator schema. Never reset the database for this change. Restart the
+aggregator with the project's Hibernate update setting so it adds the nullable
+`aa_data_requests.approved_account_id` column before using the new form.
+
+1. Link two accounts from different verified banks to the same fictional AA customer through bank authorization.
+2. Submit a new FIU request with the customer's PAN, purpose, scopes and dates. Omit `fipId`. The request starts with no assigned bank. The FIU should see neither the linked-account list nor account IDs.
+3. Open the customer's pending consent. Check that both accounts appear and no account is selected. Choose one. Approval sends `PUT /aa/consents/{consentId}/approve?accountId={linkedId}`. Only the selected bank should receive the registration.
+4. Wait for bank confirmation. Reload the consent and verify the approved account is still selected. Delivery requires separate confirmation. A different account ID must fail even when both accounts belong to the same customer.
+5. Check previously created bank-specific requests separately. They retain their original provider and require an account at that bank for delivery.
+
+## FIU report and revocation
+
+On a database using the legacy MySQL audit enum, run [the report alert upgrade](../docs/databaseScripts/upgrade-report-alerts.sql)
+after the lifecycle upgrade and before starting the updated aggregator. Verify that the action column includes REPORT_ACCESS_DENIED.
+The report endpoint requires active, unexpired consent even when the request still shows DATA_RECEIVED.
+A rejected read leaves the delivery receipt intact and adds an event to the customer's consent timeline and admin audit history.
+An already open report checks status every ten seconds while visible. Returning to the tab requires a new authorization check.
+These controls cannot retract information already received or prevent screenshots.
+
+The [synthetic transaction fixture](fixtures/transactions-jun-dec-2026.csv) has four demo accounts across three customers,
+with three entries per account per calendar month. June through November 2026 gives 72 rows and December through the 17th adds 12.
+Use it as a separate statement fixture. Do not append it to the rolling seed or match production data by account suffix.
+The CSV has no database keys and is not loaded on startup. Balances and loan snapshots are separate from transaction flows.
+
+## Loan application workflow
+
+Use the [loan application schema](../docs/databaseScripts/loan-applications.sql) on the existing aggregator schema before starting the updated service. It requires the AA user table. The supplied demo database already has the table after this upgrade.
+
+1. Open the customer portal at `/aa/dashboard#applications`. Save a draft, edit it, and check the masked PAN. The server derives the applicant from the signed-in AA identity.
+2. Open `/fiu/applications` as the chosen lender in another session. A draft is private. Submit from the customer session and refresh the lender queue.
+3. Start review. The applicant may withdraw until a consent request is created. The lender may decline with a reason or request financial records. Submission of the loan application never approves data access.
+4. Open the consent form from the reviewed case. The request API takes purpose, scopes and dates. It derives borrower and institution from the case. Retry of the same normalized terms returns the original request. Changed terms conflict once the case has a request.
+5. The customer can open the linked request from application history. The existing bank-confirmation and separate data-delivery workflow still applies. The case tracks the handoff to consent, not final loan sanction.
+
+A request from an FIU without an application through the previous direct POST route returns HTTP 409. Use `tests/role-journey.mjs` with disposable services for the application flow. The older PowerShell smoke script uses the superseded request contract.

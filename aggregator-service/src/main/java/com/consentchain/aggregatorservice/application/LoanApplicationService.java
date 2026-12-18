@@ -1,0 +1,261 @@
+package com.consentchain.aggregatorservice.application;
+
+import com.consentchain.aggregatorservice.dto.AaDataRequestCreateRequest;
+import com.consentchain.aggregatorservice.dto.InstitutionDataRequestResponse;
+import com.consentchain.aggregatorservice.model.*;
+import com.consentchain.aggregatorservice.repository.ConsentRepository;
+import com.consentchain.aggregatorservice.repository.UserRepository;
+import com.consentchain.aggregatorservice.security.AuthenticatedPrincipal;
+import com.consentchain.aggregatorservice.service.AaDataRequestService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+import static com.consentchain.aggregatorservice.application.LoanApplication.Stage.*;
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+@Transactional
+public class LoanApplicationService {
+    public record Form(String fiuId, String loanType, BigDecimal amount, int tenureMonths,
+                       BigDecimal monthlyIncome, String employment, String purpose, Long revision) {}
+    public record Applicant(String name, String maskedPan) {}
+    public record Update(String action, String note, LocalDateTime recordedAt) {}
+    public record View(String reference, Applicant applicant, Form terms, String status, String requestId,
+                       String decisionNote, LocalDateTime submittedAt, LocalDateTime updatedAt, String delivery, List<Update> history) {}
+    public record Queue(Applicant applicant, List<String> lenders, List<View> applications) {}
+
+    private final LoanApplicationRepository applications;
+    private final UserRepository users;
+    private final ConsentRepository consents;
+    private final AaDataRequestService requests;
+
+    public LoanApplicationService(LoanApplicationRepository applications, UserRepository users, AaDataRequestService requests, ConsentRepository consents) {
+        this.consents = consents;
+        this.applications = applications;
+        this.users = users;
+        this.requests = requests;
+    }
+
+    private static void validate(boolean valid, String message) {
+        if (!valid) throw new ResponseStatusException(BAD_REQUEST, message);
+    }
+
+    private static void require(boolean allowed) {
+        if (!allowed) throw new ResponseStatusException(FORBIDDEN, "Application access denied");
+    }
+
+    private static void state(boolean allowed) {
+        if (!allowed) throw new ResponseStatusException(CONFLICT, "Application changed. Refresh the queue before continuing.");
+    }
+
+    private User owner(Long id) {
+        return users.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Applicant unavailable"));
+    }
+
+    private static Applicant applicant(User user) {
+        String pan = user.getPanNumber();
+        return new Applicant(user.getName(), pan != null && pan.length() == 10 ? "******" + pan.substring(6) : "Unavailable");
+    }
+
+    private View view(LoanApplication a) {
+        return new View(a.reference, applicant(owner(a.ownerId)), new Form(a.fiuId, a.loanType, a.amount,
+                a.tenureMonths, a.monthlyIncome, a.employment, a.purpose, a.revision), a.status.name(),
+                a.requestId, a.decisionNote, a.submittedAt, a.updatedAt, delivery(a, false),
+                a.history.stream().map(e -> new Update(e.action, e.note, e.recordedAt)).toList());
+    }
+
+    private String delivery(LoanApplication a, boolean lock) {
+        if (a.requestId == null) return null;
+        var request = requests.getDataRequest(a.requestId);
+        state(a.ownerId.equals(request.getUserId()) && a.fiuId.equals(request.getFiuId()));
+        if (request.getStatus() != DataRequestStatus.DATA_RECEIVED) return request.getStatus().name();
+        var id = request.getConsentId();
+        if (id == null) return "UNAVAILABLE";
+        var consent = (lock ? consents.lockForDecision(id) : consents.findByConsentId(id)).orElse(null);
+        if (consent == null || !a.requestId.equals(consent.getRequestId())
+                || !a.ownerId.equals(consent.getUser().getId()) || !a.fiuId.equals(consent.getFiuId())) return "UNAVAILABLE";
+        if (consent.getStatus() != ConsentStatus.ACTIVE) return consent.getStatus().name();
+        return consent.getExpiresAt() != null && consent.getExpiresAt().isAfter(LocalDateTime.now())
+                ? "DATA_RECEIVED" : "EXPIRED";
+    }
+
+    private void requireDelivery(LoanApplication a) {
+        if (!"DATA_RECEIVED".equals(delivery(a, true)))
+            throw new ResponseStatusException(CONFLICT, "A delivered report with active consent is required.");
+    }
+
+    private static String message(String note) {
+        validate(note != null && !note.isBlank() && note.length() <= 240, "Enter a message of up to 240 characters.");
+        return note.strip();
+    }
+
+    private void lender(AuthenticatedPrincipal p) {
+        require(p.hasRole("FIU") && p.institutionId() != null && requests.getVerifiedFius().contains(p.institutionId()));
+    }
+
+    @Transactional(readOnly = true)
+    public Queue queue(AuthenticatedPrincipal p) {
+        if (p.hasRole("USER")) {
+            return new Queue(applicant(owner(p.userId())), requests.getVerifiedFius(),
+                    applications.findByOwnerIdOrderByUpdatedAtDesc(p.userId()).stream().map(this::view).toList());
+        }
+        lender(p);
+        return new Queue(null, List.of(), applications.findByFiuIdAndSubmittedAtIsNotNullOrderBySubmittedAtDesc(
+                p.institutionId()).stream().map(this::view).toList());
+    }
+
+    private LoanApplication locked(String reference, AuthenticatedPrincipal p) {
+        var a = applications.findByReference(reference)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Application unavailable"));
+        if (p.hasRole("USER")) require(a.ownerId.equals(p.userId()));
+        else {
+            lender(p);
+            require(a.submittedAt != null && a.fiuId.equals(p.institutionId()));
+        }
+        return a;
+    }
+
+    private static boolean money(BigDecimal value) {
+        return value != null && value.signum() >= 0 && value.scale() <= 2
+                && value.compareTo(new BigDecimal("1000000000000")) < 0;
+    }
+
+    private void validIdentity(User u) {
+        validate(u.getPanNumber() != null && u.getPanNumber().matches("[A-Z]{5}[0-9]{4}[A-Z]")
+                && users.findByPanNumber(u.getPanNumber()).map(User::getId).filter(u.getId()::equals).isPresent(),
+                "A matching PAN is required on the customer profile.");
+    }
+
+    public View save(String reference, Form form, AuthenticatedPrincipal p) {
+        require(p.hasRole("USER"));
+        var a = reference == null ? new LoanApplication() : locked(reference, p);
+        state(a.status == DRAFT && (reference == null || Objects.equals(form.revision(), a.revision)));
+        validate(form.fiuId() != null && requests.getVerifiedFius().contains(form.fiuId()), "Choose a verified lender.");
+        validate(form.loanType() != null && Set.of("Personal","Home","Vehicle","Education","Business").contains(form.loanType()), "Choose a loan type.");
+        validate(money(form.amount()) && form.amount().signum() > 0 && money(form.monthlyIncome()), "Check loan amount and income.");
+        validate(form.tenureMonths() >= 1 && form.tenureMonths() <= 480, "Enter a tenure of 1 to 480 months.");
+        validate(form.employment() != null && Set.of("Salaried","Self-employed","Student","Retired","Other").contains(form.employment()), "Choose employment type.");
+        validate(form.purpose() != null && !form.purpose().isBlank() && form.purpose().length() <= 240, "Enter a purpose up to 240 characters.");
+        a.ownerId = p.userId();
+        a.loanType = form.loanType();
+        a.fiuId = form.fiuId();
+        a.employment = form.employment();
+        a.monthlyIncome = form.monthlyIncome();
+        a.amount = form.amount();
+        a.tenureMonths = form.tenureMonths();
+        a.purpose = form.purpose().trim();
+        a.updatedAt = LocalDateTime.now();
+        return view(applications.saveAndFlush(a));
+    }
+
+    public void delete(String reference, AuthenticatedPrincipal p) {
+        require(p.hasRole("USER"));
+        var a = locked(reference, p);
+        state(a.status == DRAFT);
+        applications.delete(a);
+    }
+
+    public View transition(String reference, String action, long revision, String note, AuthenticatedPrincipal p) {
+        var a = locked(reference, p);
+        state(a.revision == revision);
+        String entry = null;
+        switch (action) {
+            case "submit" -> {
+                require(p.hasRole("USER"));
+                state(a.status == DRAFT);
+                validIdentity(owner(a.ownerId));
+                validate(requests.getVerifiedFius().contains(a.fiuId), "The lender is no longer available.");
+                a.status = SUBMITTED;
+                a.submittedAt = LocalDateTime.now();
+            }
+            case "withdraw" -> {
+                require(p.hasRole("USER"));
+                state(a.status == SUBMITTED || a.status == UNDER_REVIEW);
+                a.status = WITHDRAWN;
+            }
+            case "review" -> {
+                lender(p);
+                state(a.status == SUBMITTED);
+                a.status = UNDER_REVIEW;
+            }
+            case "review-report" -> {
+                lender(p);
+                state(a.status == CONSENT_REQUESTED);
+                requireDelivery(a);
+                a.status = REPORT_REVIEWED;
+            }
+            case "ask" -> {
+                lender(p);
+                state(a.status == REPORT_REVIEWED);
+                requireDelivery(a);
+                entry = message(note);
+                a.status = NEEDS_INFO;
+            }
+            case "reply" -> {
+                require(p.hasRole("USER"));
+                state(a.status == NEEDS_INFO);
+                entry = message(note);
+                a.status = REPORT_REVIEWED;
+            }
+            case "approve" -> {
+                lender(p);
+                state(a.status == REPORT_REVIEWED);
+                requireDelivery(a);
+                entry = message(note);
+                a.decisionNote = entry;
+                a.status = APPROVED;
+            }
+            case "decline" -> {
+                lender(p);
+                state(a.status == UNDER_REVIEW || a.status == REPORT_REVIEWED || a.status == NEEDS_INFO
+                        || (a.status == CONSENT_REQUESTED && Set.of("REJECTED", "REVOKED", "EXPIRED",
+                            "FULFILLMENT_FAILED", "UNAVAILABLE").contains(delivery(a, false))));
+                entry = message(note);
+                a.decisionNote = entry;
+                a.status = DECLINED;
+            }
+            default -> throw new ResponseStatusException(BAD_REQUEST, "Unknown application action");
+        }
+        a.updatedAt = LocalDateTime.now();
+        a.history.add(new LoanApplication.Update(action, entry, a.updatedAt, p.userId()));
+        return view(applications.saveAndFlush(a));
+    }
+
+    public InstitutionDataRequestResponse request(String reference, AaDataRequestCreateRequest body, AuthenticatedPrincipal p) {
+        lender(p);
+        var a = locked(reference, p);
+        state(a.status == UNDER_REVIEW || a.status == CONSENT_REQUESTED);
+        validate(body.getCustomerPan() == null && body.getFipId() == null && body.getUserId() == null
+                && body.getFiuId() == null, "Applicant and lender come from the application.");
+        validate(body.getPurpose() != null && !body.getPurpose().isBlank() && body.getPurpose().length() <= 160, "Enter a valid purpose.");
+        validate(body.getDataScopes() != null && !body.getDataScopes().isEmpty()
+                && body.getDataScopes().stream().noneMatch(Objects::isNull), "Choose the information needed.");
+        validate(body.getFromDate() != null && body.getToDate() != null &&
+                !body.getFromDate().isAfter(body.getToDate()) && !body.getToDate().isAfter(java.time.LocalDate.now()), "Check the statement dates.");
+        var u = owner(a.ownerId);
+        validIdentity(u);
+        body.setCustomerPan(u.getPanNumber());
+        body.setPurpose(body.getPurpose().trim());
+        body.setDataScopes(body.getDataScopes().stream().map(v -> v.trim().toUpperCase(Locale.ROOT)).sorted().toList());
+        // Locking the case and retaining its request ID also covers retries from another browser.
+        if (a.requestId != null) {
+            var existing = requests.getDataRequest(a.requestId);
+            state(existing.getPurpose().equals(body.getPurpose()) && existing.getFromDate().equals(body.getFromDate())
+                    && existing.getToDate().equals(body.getToDate())
+                    && existing.getDataScopes().equals(String.join(",", body.getDataScopes())));
+            return InstitutionDataRequestResponse.from(existing);
+        }
+        body.setRequestId("REQ-" + UUID.randomUUID().toString().toUpperCase(Locale.ROOT));
+        var request = requests.createDataRequest(body, p);
+        state(request.getUserId().equals(a.ownerId));
+        a.requestId = request.getRequestId();
+        a.status = CONSENT_REQUESTED;
+        a.updatedAt = LocalDateTime.now();
+        a.history.add(new LoanApplication.Update("request", null, a.updatedAt, p.userId()));
+        return InstitutionDataRequestResponse.from(request);
+    }
+}

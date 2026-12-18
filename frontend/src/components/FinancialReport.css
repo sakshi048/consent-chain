@@ -1,0 +1,117 @@
+
+.cc-report {
+  --rule: #e5e1dc;
+  margin: 0;
+  padding: clamp(14px, 2.2vw, 32px);
+  color: #242b32;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cc-report section + section { margin-top: 30px; }
+.cc-report section > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 14px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.cc-report small, .cc-report p { color: #575f67; font-weight: 450; }
+.report-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #804321;
+  margin-bottom: 22px;
+}
+.report-mode span { color: #59616b; font-weight: 450; margin-left: auto; }
+.report-scroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; }
+.cc-report table { width: 100%; border-collapse: collapse; text-align: left; }
+.cc-report :is(th,td) { padding: 14px 16px; vertical-align: middle; }
+.cc-report td { border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.cc-report th { background: #f6f5f2; font-size: 12px; white-space: nowrap; }
+.cc-report :is(th,td):last-child { text-align: right; font-weight: 650; white-space: nowrap; }
+.cc-report .report-ledger td:first-child { white-space: nowrap; color: #525b65; }
+.report-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  padding: 18px 22px;
+  background: #292f36;
+  border-radius: 10px;
+  color: white;
+  margin-bottom: 18px;
+}
+.report-totals div + div { padding-left: 24px; border-left: 1px solid #ffffff40; }
+.report-totals dt { font-size: 13px; color: #f7cba9; }
+.report-totals dd { font-size: clamp(17px,2vw,25px); font-weight: 600; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.report-tools, .cc-report footer { display: flex; gap: 10px; align-items: center; }
+.report-tools { justify-content: space-between; margin-block: 12px; }
+.report-tools label { display: flex; align-items: center; gap: 10px; width: min(100%, 380px); }
+.report-tools input { min-width: 0; width: 100%; outline-offset: 3px; }
+.report-tools :is(label,select), .cc-report button {
+  min-width: 0;
+  border: 1px solid #cbc6be;
+  background: white;
+  padding: 9px 13px;
+  border-radius: 8px;
+  min-height: 42px;
+}
+.cc-report footer { margin-top: 16px; font-size: 13px; color: #47505a; }
+.cc-report footer span { margin-right: auto; }
+.cc-report button:disabled { color: #74777a; background: #f6f5f2; cursor: not-allowed; }
+.report-type { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .045em; padding: 4px 9px; border-radius: 6px; }
+.report-type[data-type=CREDIT] { color: #136045; background: #e6f5ef; }
+.report-type[data-type=DEBIT] { color: #874324; background: #faeee5; }
+.report-alert {
+  margin: 20px;
+  display: flex;
+  gap: 14px;
+  border: 1px solid #e4c3af;
+  background: #fff6ef;
+  color: #6c361c;
+  padding: 18px;
+  border-radius: 10px;
+}
+.report-alert svg { flex: none; margin-top: 2px; font-size: 20px; }
+.report-alert p { font-size: 14px; margin-top: 4px; }
+.report-alert button { margin-top: 12px; font-weight: 650; text-decoration: underline; }
+@media (max-width: 650px) {
+  .report-tools { align-items: stretch; flex-direction: column; }
+  .report-tools label { width: 100%; }
+  .report-tools input, .report-tools select { font-size: 16px; }
+  .report-mode { flex-wrap: wrap; }
+  .report-mode span { display: none; }
+  .report-totals { padding: 14px; gap: 10px; }
+  .report-totals div + div { padding-left: 10px; }
+  .report-scroll { border: 0; border-radius: 0; }
+  .cc-report table, .cc-report tbody { display: block; }
+  .cc-report thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+  .cc-report tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    align-items: center;
+    gap: 7px 12px;
+    border-top: 1px solid var(--rule);
+    padding: 14px 0;
+  }
+  .cc-report td { border: 0; padding: 0; font-size: 13px; }
+  .cc-report td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: #59616b;
+    font-weight: 450;
+    margin-bottom: 3px;
+  }
+  .cc-report td:nth-child(even) { text-align: right; }
+  .cc-report td:last-child { text-align: right; white-space: normal; }
+  .cc-report .report-ledger td:nth-child(2) { grid-area: 1/1; text-align: left; font-weight: 650; }
+  .cc-report .report-ledger td:first-child { grid-area: 2/1; }
+  .cc-report .report-ledger td:nth-child(3) { grid-area: 2/2; text-align: right; }
+  .cc-report .report-ledger td:last-child { grid-area: 1/2; }
+  .cc-report table[aria-label="Loan records"] td:last-child { grid-column: 1/-1; text-align: left; }
+  .cc-report footer { flex-wrap: wrap; }
+  .cc-report footer button { padding-inline: 9px; }
+}

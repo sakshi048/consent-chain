@@ -95,11 +95,11 @@ public class AaDataRequestService {
             if (!isAllowed(verifiedFiuIds, fiuId)) {
                 throw new RuntimeException("FIU institution is not verified for this demo environment");
             }
-            fipId = request.getFipId() == null || request.getFipId().isBlank()
-                    ? defaultFipId : request.getFipId().trim();
-            if (!isAllowed(verifiedFipIds, fipId)) {
-                throw new RuntimeException("Selected FIP is not verified for this demo environment");
+            // A PAN resolves the owner only. The owner assigns the bank during approval.
+            if (request.getFipId() != null && !request.getFipId().isBlank()) {
+                throw new IllegalArgumentException("Remove the bank selection. The customer chooses the account.");
             }
+            fipId = null;
         } else if (principal.hasRole("USER")) {
             var owner = userRepository.findById(principal.userId())
                     .orElseThrow(() -> new RuntimeException("AA user not found"));
@@ -156,7 +156,7 @@ public class AaDataRequestService {
                     "Requested data end date cannot be in the future");
         }
 
-        if (fipId == null || !isAllowed(verifiedFipIds, fipId)) {
+        if (!principal.hasRole("FIU") && !isAllowed(verifiedFipIds, fipId)) {
             throw new RuntimeException("Selected FIP is not verified for this demo environment");
         }
 
@@ -165,7 +165,7 @@ public class AaDataRequestService {
         if (existing.isPresent()) {
             AaDataRequest saved = existing.get();
             boolean same = saved.getUserId().equals(ownerUserId) && saved.getFiuId().equals(fiuId)
-                    && saved.getFipId() != null && saved.getFipId().equals(fipId)
+                    && java.util.Objects.equals(saved.getApprovedAccountId() == null ? saved.getFipId() : null, fipId)
                     && saved.getPurpose().equals(request.getPurpose())
                     && saved.getDataScopes().equalsIgnoreCase(String.join(",", request.getDataScopes()))
                     && java.util.Objects.equals(saved.getFromDate(), request.getFromDate())
@@ -176,7 +176,7 @@ public class AaDataRequestService {
 
         // Create consent using existing service
         Consent consent =
-                consentService.createConsent(
+                consentService.createRequestConsent(
                         request.getRequestId(),
                         ownerUserId,
                         fiuId,
@@ -274,7 +274,24 @@ public class AaDataRequestService {
     }
 
     public java.util.Map<String, Object> getFiuResult(AaDataRequest request) {
-        return fiuClientService.getDataRequestResult(request.getRequestId(), request.getFiuId());
+        requireReportAccess(request);
+        var result = fiuClientService.getDataRequestResult(request.getRequestId(), request.getFiuId());
+        // Consent can change during the partner call.
+        requireReportAccess(request);
+        return result;
+    }
+
+    private void requireReportAccess(AaDataRequest request) {
+        if (consentService.allowsReport(request)) return;
+        try {
+            consentService.recordBlockedReport(request);
+        } catch (org.springframework.dao.DataAccessException exception) {
+            org.slf4j.LoggerFactory.getLogger(AaDataRequestService.class)
+                    .error("Blocked FIU report access, but audit write failed for {}", request.getRequestId());
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                "Report access blocked. Consent has been revoked, expired or is no longer active.");
     }
 
     private String normalizePan(String pan) {

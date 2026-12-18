@@ -29,6 +29,13 @@ public class AaDataRequest {
     @Column(name = "fip_id")
     private String fipId;
 
+    // Only the owner can see this reference. Legacy bank-specific requests have no binding.
+    @Column(name = "approved_account_id")
+    private Long approvedAccountId;
+
+    public Long getApprovedAccountId() { return approvedAccountId; }
+    public void setApprovedAccountId(Long id) { approvedAccountId = id; }
+
     @Column(nullable = false)
     private String purpose;
 

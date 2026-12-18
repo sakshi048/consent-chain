@@ -21,7 +21,7 @@ class ConsentLifecycleTest {
     private final AuditService audit = mock(AuditService.class);
     private final BlockchainAuditService chain = mock(BlockchainAuditService.class);
     private final ConsentService service = new ConsentService(consents, mock(UserRepository.class),
-            audit, requests, chain, sync);
+            audit, requests, chain, sync, mock(LinkedBankAccountRepository.class));
     private final Consent consent = new Consent();
     private final AaDataRequest request = new AaDataRequest();
 
@@ -38,7 +38,7 @@ class ConsentLifecycleTest {
 
     @Test
     void approvalWaitsForBank() {
-        assertEquals(ConsentStatus.PENDING, service.approveConsent("C1").getStatus());
+        assertEquals(ConsentStatus.PENDING, service.approveConsent("C1", null).getStatus());
         verify(sync).enqueue(PartnerOperationType.FIP_CONSENT_REGISTER, "C1", "HDFC");
         verifyNoInteractions(chain);
     }
@@ -46,7 +46,7 @@ class ConsentLifecycleTest {
     @Test
     void expiredConsentCannotBeApproved() {
         consent.setExpiresAt(LocalDateTime.now().minusSeconds(1));
-        assertThrows(IllegalStateException.class, () -> service.approveConsent("C1"));
+        assertThrows(IllegalStateException.class, () -> service.approveConsent("C1", null));
         verifyNoInteractions(sync, chain);
     }
 
@@ -57,7 +57,7 @@ class ConsentLifecycleTest {
         verify(sync).cancelUnsentConsentRegistration("C1");
         assertEquals(DataRequestStatus.REJECTED, request.getStatus());
         assertEquals(ConsentStatus.REJECTED, consent.getStatus());
-        assertThrows(RuntimeException.class, () -> service.approveConsent("C1"));
+        assertThrows(RuntimeException.class, () -> service.approveConsent("C1", null));
     }
 
     @ParameterizedTest

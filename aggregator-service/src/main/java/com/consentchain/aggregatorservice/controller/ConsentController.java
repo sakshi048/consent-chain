@@ -136,6 +136,7 @@ public class ConsentController {
 
     @PutMapping("/{consentId}/approve")
     public ResponseEntity<?> approveConsent(
+            @RequestParam(required = false) Long accountId,
             @PathVariable String consentId,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
 
@@ -145,7 +146,7 @@ public class ConsentController {
 
             Consent consent =
                     consentService
-                            .approveConsent(consentId);
+                            .approveConsent(consentId, accountId);
 
             return ResponseEntity.ok(consent);
 

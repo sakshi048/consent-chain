@@ -24,6 +24,21 @@ import java.nio.charset.StandardCharsets;
 @Service
 public class AccountService {
 
+    @Value("${institutions.verified-fip-ids:HDFC,SBI,ICICI}")
+    private String verifiedBanks = "HDFC,SBI,ICICI";
+
+    static java.util.Optional<String> eligibleBank(LinkedBankAccount account, String banks) {
+        String pan = account.getUser().getPanNumber();
+        if (!"LINKED".equals(account.getStatus()) || pan == null || pan.isBlank()
+                || account.getCustomerPan() == null || !pan.trim().equalsIgnoreCase(account.getCustomerPan().trim())) return java.util.Optional.empty();
+        return java.util.Arrays.stream(banks.split(",")).map(String::trim)
+                .filter(id -> !id.isBlank() && id.equalsIgnoreCase(account.getBankName())).findFirst();
+    }
+
+    public LinkedBankAccountResponse maskedAccount(LinkedBankAccount account) {
+        return LinkedBankAccountResponse.from(account, eligibleBank(account, verifiedBanks).isPresent());
+    }
+
     private final UserRepository userRepository;
     private final LinkedBankAccountRepository accountRepository;
     private final RestTemplate restTemplate;
@@ -102,7 +117,7 @@ public class AccountService {
         LinkedBankAccount saved = accountRepository.save(linked);
         auditService.log(user, AuditAction.BANK_LINKED, "Linked " + selected.bankName()
                 + " account ending " + selected.accountNumber().substring(Math.max(0, selected.accountNumber().length() - 4)));
-        return LinkedBankAccountResponse.from(saved);
+        return maskedAccount(saved);
     }
 
     private record PendingAuthorization(Long userId, Instant expiresAt) {}

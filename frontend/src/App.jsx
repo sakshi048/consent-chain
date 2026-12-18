@@ -32,6 +32,7 @@ function App() {
         <Route path="/fiu/requests" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
         <Route path="/fiu/requests/:requestId" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
         <Route path="/fiu/requests/:requestId/data" element={<RequireRole role="FIU"><FiuDashboard /></RequireRole>} />
+        <Route path="/fiu/applications" element={<RequireRole role="FIU"><FiuCreateRequest /></RequireRole>} />
         <Route path="/fiu/requests/new" element={<RequireRole role="FIU"><FiuCreateRequest /></RequireRole>} />
 
         <Route path="/aa/dashboard" element={<RequireRole role="USER"><AaDashboard /></RequireRole>} />

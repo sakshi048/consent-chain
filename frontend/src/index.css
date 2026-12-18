@@ -120,3 +120,130 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.portal-shell,.auth-screen) * { animation: none !important; transition: none !important; }
 }
+
+/* Workspace hierarchy and interaction states */
+:root {
+  --cc-title: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --cc-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --cc-accent: #874a28;
+  --cc-focus: #a45e33;
+  --cc-ink: #252b32;
+  --cc-subtle: #555f69;
+  --cc-motion: 160ms cubic-bezier(.2,.7,.3,1);
+}
+body, .portal-shell, .auth-screen.auth-login { font-family: var(--cc-body); }
+.portal-shell :is(h1,h2,h3,h4), .auth-screen :is(h1,h2) { font-family: var(--cc-title); }
+.portal-shell .portal-page-content { width: 100%; min-width: 0; }
+.portal-page-content > :is(main,.admin-workspace) { max-width: 1440px; margin-inline: auto; }
+.portal-page-content .fiu-create-page { max-width: 1152px; }
+.portal-shell .portal-page-content :is(.aa-page-heading,.admin-page-heading,.fip-page-heading,.fiu-page-heading,.fiu-create-heading) h1 {
+  font-size: clamp(26px, 2.35vw, 36px);
+  letter-spacing: -.038em;
+  font-weight: 750;
+  color: var(--cc-ink);
+}
+.portal-page-content :is(.aa-panel-heading,.admin-panel,.fip-section-heading,.fiu-section-heading,.fiu-full-data-header) h2 {
+  font-size: clamp(17px, 1.35vw, 21px);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.portal-page-content :is(.aa-summary-card,.fiu-stat-card,.fip-stat-card,.admin-metric-card) strong {
+  font-family: var(--cc-title);
+  font-variant-numeric: tabular-nums;
+}
+.portal-shell :is(.fiu-new-request-button,.fiu-submit-button,.aa-action-row button:first-child,.aa-release-box button.bg-teal-700) {
+  background: var(--cc-accent);
+  border-color: var(--cc-accent);
+  color: white;
+}
+.portal-shell :is(.portal-top-nav-item,.portal-nav-item) { font-weight: 550; }
+.portal-shell :is(.portal-top-nav-item,.portal-nav-item).is-active { font-weight: 700; }
+.portal-shell .cc-access-warning {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  color: #763b20;
+  background: #fff4ea;
+  border: 1px solid #edceb7;
+  border-left: 4px solid #a05d39;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.portal-shell,.auth-screen) :is(button,a,input,select) {
+    transition: color var(--cc-motion), background-color var(--cc-motion),
+      border-color var(--cc-motion), box-shadow var(--cc-motion), transform var(--cc-motion);
+  }
+  :is(.portal-shell,.auth-screen) button:enabled:active { transform: translateY(1px); }
+  .portal-page-content :is(.aa-work-area,.admin-operations-grid,.fiu-create-card,.cc-report,.aa-account-page,.fip-request-detail-page,.fiu-request-detail-page,.report-alert,.cc-access-warning) {
+    animation: cc-enter 210ms cubic-bezier(.2,.7,.3,1) both;
+  }
+  .portal-shell .portal-top-nav-item.is-active::after { animation: cc-underline 180ms ease-out; }
+  .portal-page-content tbody tr { transition: background-color var(--cc-motion); }
+}
+@keyframes cc-enter { from { opacity: .65; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes cc-underline { from { transform: scaleX(.35); } to { transform: scaleX(1); } }
+
+/* Action colors are paired with visible verbs throughout the portal. */
+.portal-shell {
+  --action-primary: #874a28;
+  --action-positive: #205c49;
+  --action-danger: #963939;
+  --action-warning: #865113;
+  --action-neutral: #35404b;
+}
+.portal-shell :is(.cc-btn,.aa-danger-button,.aa-secondary-button,.fiu-cancel-button,.fiu-refresh-button,.fip-refresh-button,.admin-retry-button,.fiu-submit-button,.fiu-new-request-button,.aa-action-row button,.aa-release-box button.bg-teal-700) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--btn-border,#c9c5bf);
+  border-radius: 8px;
+  padding: 10px 15px;
+  min-height: 43px;
+  background: var(--btn-bg,#fff);
+  color: var(--btn-text,var(--action-neutral));
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  box-shadow: 0 1px 2px #23293008;
+  cursor: pointer;
+}
+.portal-shell :is(.cc-btn.primary,.fiu-new-request-button,.fiu-submit-button,.aa-action-row button:first-child) {
+  --btn-bg: var(--action-primary);
+  --btn-text: white;
+  --btn-border: var(--btn-bg);
+  --btn-hover: #713c20;
+}
+.portal-shell :is(.aa-action-row button.bg-teal-700,.aa-release-box button.bg-teal-700,.cc-btn.positive) {
+  --btn-bg: var(--action-positive);
+  --btn-text: white;
+  --btn-border: var(--btn-bg);
+  --btn-hover: #154535;
+}
+.portal-shell :is(.cc-btn.danger,.aa-danger-button) {
+  --btn-bg: #fffafa;
+  --btn-text: var(--action-danger);
+  --btn-border: #d5a3a3;
+  --btn-hover: #fae5e5;
+}
+.portal-shell :is(.admin-retry-button,.cc-btn.warning) {
+  --btn-bg: #fff6e8;
+  --btn-text: var(--action-warning);
+  --btn-border: #d9b980;
+  --btn-hover: #fae8c7;
+}
+.portal-shell :is(.cc-btn,.aa-danger-button,.aa-secondary-button,.fiu-cancel-button,.fiu-refresh-button,.fip-refresh-button,.admin-retry-button,.fiu-submit-button,.fiu-new-request-button,.aa-action-row button,.aa-release-box button.bg-teal-700):enabled:hover {
+  background: var(--btn-hover,#f2f2f0);
+  color: var(--btn-text,var(--action-neutral));
+  box-shadow: 0 2px 5px #23293014;
+}
+.portal-shell button:disabled { cursor: not-allowed; opacity: .58; box-shadow: none; }
+@media (max-width: 600px) {
+  .portal-shell .portal-top-nav { overflow-x: auto; }
+  .portal-shell .portal-top-nav-item { flex: none; }
+  .portal-shell .portal-top-nav-item svg { display: none; }
+  .portal-shell .portal-top-nav-item { padding-inline: 8px; font-size: 12px; }
+}

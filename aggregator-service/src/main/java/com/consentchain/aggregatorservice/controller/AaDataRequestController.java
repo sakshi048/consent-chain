@@ -36,6 +36,10 @@ public class AaDataRequestController {
             AaDataRequestCreateRequest request,
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
 
+        if (principal.hasRole("FIU")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                    new RequestError(false, "Open an assigned loan application before requesting data."));
+        }
         try {
 
             AaDataRequest response =
@@ -97,7 +101,7 @@ public class AaDataRequestController {
                     .body(RequestError.from(e));
         }
         authorizationService.requireDataRequestRead(response, principal);
-        return ResponseEntity.ok(InstitutionDataRequestResponse.from(response));
+        return ResponseEntity.ok(InstitutionDataRequestResponse.from(response, principal.hasRole("USER")));
     }
 
     @GetMapping("/{requestId}/result")
@@ -118,6 +122,11 @@ public class AaDataRequestController {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new RequestError(false, "Financial data has not been delivered"));
         }
-        return ResponseEntity.ok(dataRequestService.getFiuResult(request));
+        var noStore = org.springframework.http.CacheControl.noStore();
+        try {
+            return ResponseEntity.ok().cacheControl(noStore).body(dataRequestService.getFiuResult(request));
+        } catch (org.springframework.web.server.ResponseStatusException denied) {
+            return ResponseEntity.status(denied.getStatusCode()).cacheControl(noStore).body(RequestError.from(denied));
+        }
     }
 }

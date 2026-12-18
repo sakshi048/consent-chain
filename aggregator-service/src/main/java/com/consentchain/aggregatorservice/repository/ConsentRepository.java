@@ -16,6 +16,10 @@ public interface ConsentRepository
     Optional<Consent> findByConsentId(
             String consentId);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select c from Consent c where c.consentId = :id")
+    Optional<Consent> lockForDecision(@org.springframework.data.repository.query.Param("id") String id);
+
     boolean existsByConsentIdAndStatusAndExpiresAtAfter(String consentId,
             ConsentStatus status, LocalDateTime now);
 

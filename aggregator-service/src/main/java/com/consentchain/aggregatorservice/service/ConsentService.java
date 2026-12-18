@@ -11,6 +11,7 @@ import com.consentchain.aggregatorservice.model.User;
 import com.consentchain.aggregatorservice.repository.AaDataRequestRepository;
 import com.consentchain.aggregatorservice.repository.ConsentRepository;
 import com.consentchain.aggregatorservice.repository.UserRepository;
+import com.consentchain.aggregatorservice.repository.LinkedBankAccountRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,21 @@ import java.util.UUID;
 
 @Service
 public class ConsentService {
+
+    private final LinkedBankAccountRepository accounts;
+    @Value("${institutions.verified-fip-ids:HDFC,SBI,ICICI}")
+    private String verifiedBanks;
+
+    // Query current status and deadline even between expiry sweeps.
+    public boolean allowsReport(AaDataRequest request) {
+        return request.getConsentId() != null && consentRepository.existsByConsentIdAndStatusAndExpiresAtAfter(
+                request.getConsentId(), ConsentStatus.ACTIVE, LocalDateTime.now());
+    }
+
+    public void recordBlockedReport(AaDataRequest request) {
+        auditService.record(request.getConsentId(), null, AuditAction.REPORT_ACCESS_DENIED,
+                "Blocked report access by " + request.getFiuId() + " for request " + request.getRequestId());
+    }
 
     private final ConsentRepository consentRepository;
     private final UserRepository userRepository;
@@ -39,7 +55,9 @@ public class ConsentService {
             AuditService auditService,
             AaDataRequestRepository dataRequestRepository,
             BlockchainAuditService blockchainAuditService,
-            PartnerSyncService partnerSyncService) {
+            PartnerSyncService partnerSyncService,
+            LinkedBankAccountRepository accounts) {
+        this.accounts = accounts;
 
         this.consentRepository = consentRepository;
         this.userRepository = userRepository;
@@ -55,6 +73,15 @@ public class ConsentService {
 
     @Transactional
     public Consent createConsent(
+            String requestId, Long userId, String fiuId, String purpose, List<String> dataScopes,
+            LocalDate fromDate, LocalDate toDate, String fipId) {
+        if (fipId == null || fipId.isBlank()) fipId = defaultFipId;
+        return createRequestConsent(requestId, userId, fiuId, purpose, dataScopes, fromDate, toDate, fipId);
+    }
+
+    // FIU requests remain unassigned until the owner picks an eligible linked account.
+    @Transactional
+    public Consent createRequestConsent(
             String requestId,
             Long userId,
             String fiuId,
@@ -91,8 +118,6 @@ public class ConsentService {
             throw new RuntimeException(
                     "FIU ID is required");
         }
-
-        if (fipId == null || fipId.isBlank()) fipId = defaultFipId;
 
         if (purpose == null ||
                 purpose.isBlank()) {
@@ -222,8 +247,7 @@ public class ConsentService {
     // =========================================================
 
     @Transactional
-    public Consent approveConsent(
-            String consentId) {
+    public Consent approveConsent(String consentId, Long accountId) {
 
         // -----------------------------------------------------
         // FIND CONSENT
@@ -265,6 +289,22 @@ public class ConsentService {
 
         // Persist the user's approval intent and let the durable outbox register it at the FIP.
         // The AA consent remains PENDING until the FIP acknowledges registration.
+        if (consent.getFipId() == null) {
+            if (accountId == null) throw new IllegalArgumentException("Choose a linked account to approve this request");
+            AaDataRequest request = dataRequestRepository.findByConsentIdForUpdate(consentId)
+                    .orElseThrow(() -> new IllegalStateException("No matching data request"));
+            User owner = consent.getUser();
+            if (!owner.getId().equals(request.getUserId()) || request.getStatus() != DataRequestStatus.PENDING_CONSENT
+                    || request.getFipId() != null) {
+                throw new IllegalStateException("This request has changed. Refresh its status before continuing.");
+            }
+            String bank = accounts.findByIdAndUserId(accountId, owner.getId())
+                    .flatMap(a -> AccountService.eligibleBank(a, verifiedBanks))
+                    .orElseThrow(() -> new IllegalArgumentException("Choose an account linked to your PAN"));
+            request.setApprovedAccountId(accountId);
+            request.setFipId(bank);
+            consent.setFipId(bank);
+        }
         if (partnerSyncService.registrationPending(consentId)) return consent;
         partnerSyncService.enqueue(PartnerOperationType.FIP_CONSENT_REGISTER, consentId, consent.getFipId());
         auditService.record(consentId, consent.getUser(), AuditAction.APPROVAL_REQUESTED,

@@ -56,7 +56,7 @@ public class AccountController {
         authorizationService.requireAccountAccess(userId, principal);
 
         return ResponseEntity.ok(
-                accountService.getAccounts(userId).stream().map(LinkedBankAccountResponse::from).toList()
+                accountService.getAccounts(userId).stream().map(accountService::maskedAccount).toList()
         );
     }
 }

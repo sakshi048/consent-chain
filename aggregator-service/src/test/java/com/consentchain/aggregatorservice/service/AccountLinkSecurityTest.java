@@ -66,6 +66,7 @@ class AccountLinkSecurityTest {
         mockGrant(state, "ABCDE1234F");
         var linked = service.exchangeHostedAuthorization(9L, "one-time-code", state);
         assertEquals("1111", linked.accountNumberLastFour());
+        assertTrue(linked.eligibleForSharing());
         verify(accounts).save(argThat(account -> "999900001111".equals(account.getAccountNumber())));
         var captor = org.mockito.ArgumentCaptor.forClass(HttpEntity.class);
         verify(restTemplate).exchange(eq("http://localhost:8081/bank/authorization/exchange"),

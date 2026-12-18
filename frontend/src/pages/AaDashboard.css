@@ -294,3 +294,17 @@
 @media (max-width: 480px) {
   .aa-review { padding: 14px; gap: 9px; font-size: 13px; }
 }
+
+.aa-release-box label.aa-bank-choice {
+  display:flex;
+  gap:12px;
+  align-items:center;
+  background:white;
+  padding:14px;
+  border:1px solid #d8d2cc;
+  border-radius:9px;
+  cursor:pointer;
+}
+.aa-bank-choice input[type=radio] { width:18px; height:18px; accent-color:#8b4e2d; }
+.aa-release-box label.aa-bank-choice:has(:checked) { border-color:#90532f; background:#fff8f1; }
+.aa-alert button { text-decoration:underline; font-weight:650; }
