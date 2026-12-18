@@ -59,7 +59,7 @@ try:
     start('bank',18081,'com.consentchain.bankservice.BankServiceApplication')
     start('aggregator',18082,'com.consentchain.aggregatorservice.AggregatorServiceApplication')
     public={k:v for k,v in env.items() if not k.startswith(("BLOCKCHAIN_","AA_AUTH_","INSTITUTION_AUTH_","DEPLOYER_"))}
-    sys.exit(subprocess.run(["node","tests/role-journey.mjs","--disposable"],env=public).returncode)
+    sys.exit(subprocess.run(["node","tests/role-journey.mjs","--disposable","--measure"],env=public).returncode)
 finally:
     for p in procs:
         if p.poll() is None:

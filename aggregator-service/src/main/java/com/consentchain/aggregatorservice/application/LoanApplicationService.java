@@ -64,21 +64,40 @@ public class LoanApplicationService {
     }
 
     private View view(LoanApplication a) {
-        return new View(a.reference, applicant(owner(a.ownerId)), new Form(a.fiuId, a.loanType, a.amount,
+        return view(a, owner(a.ownerId), delivery(a, false), hasOffer(a) ? sanctions.findById(a.id).orElse(null) : null);
+    }
+
+    private static boolean hasOffer(LoanApplication a) {
+        return Set.of(APPROVED, OFFER_ACCEPTED, DISBURSED, OFFER_REJECTED).contains(a.status);
+    }
+
+    private View queueView(LoanQueueRow row) {
+        var a = row.application();
+        state(a.ownerId.equals(row.borrower().getId()));
+        var status = a.requestId == null ? null : deliveryStatus(a, row.request(), row.consent());
+        return view(a, row.borrower(), status, hasOffer(a) ? row.sanction() : null);
+    }
+
+    private View view(LoanApplication a, User borrower, String delivery, LoanSanction sanction) {
+        return new View(a.reference, applicant(borrower), new Form(a.fiuId, a.loanType, a.amount,
                 a.tenureMonths, a.monthlyIncome, a.employment, a.purpose, a.revision), a.status.name(),
-                a.requestId, a.decisionNote, a.submittedAt, a.updatedAt, delivery(a, false),
+                a.requestId, a.decisionNote, a.submittedAt, a.updatedAt, delivery,
                 a.history.stream().map(e -> new Update(e.action, e.note, e.recordedAt)).toList(),
-                Set.of(APPROVED, OFFER_ACCEPTED, DISBURSED, OFFER_REJECTED).contains(a.status) ? sanctions.findById(a.id).map(s -> s.letter(a.reference)).orElse(null) : null);
+                sanction == null ? null : sanction.letter(a.reference));
     }
 
     private String delivery(LoanApplication a, boolean lock) {
         if (a.requestId == null) return null;
         var request = requests.getDataRequest(a.requestId);
-        state(a.ownerId.equals(request.getUserId()) && a.fiuId.equals(request.getFiuId()));
-        if (request.getStatus() != DataRequestStatus.DATA_RECEIVED) return request.getStatus().name();
         var id = request.getConsentId();
-        if (id == null) return "UNAVAILABLE";
-        var consent = (lock ? consents.lockForDecision(id) : consents.findByConsentId(id)).orElse(null);
+        var consent = id == null || request.getStatus() != DataRequestStatus.DATA_RECEIVED ? null
+                : (lock ? consents.lockForDecision(id) : consents.findByConsentId(id)).orElse(null);
+        return deliveryStatus(a, request, consent);
+    }
+
+    private String deliveryStatus(LoanApplication a, AaDataRequest request, Consent consent) {
+        state(request != null && a.ownerId.equals(request.getUserId()) && a.fiuId.equals(request.getFiuId()));
+        if (request.getStatus() != DataRequestStatus.DATA_RECEIVED) return request.getStatus().name();
         if (consent == null || !a.requestId.equals(consent.getRequestId())
                 || !a.ownerId.equals(consent.getUser().getId()) || !a.fiuId.equals(consent.getFiuId())) return "UNAVAILABLE";
         if (consent.getStatus() != ConsentStatus.ACTIVE) return consent.getStatus().name();
@@ -104,11 +123,10 @@ public class LoanApplicationService {
     public Queue queue(AuthenticatedPrincipal p) {
         if (p.hasRole("USER")) {
             return new Queue(applicant(owner(p.userId())), requests.getVerifiedFius(),
-                    applications.findByOwnerIdOrderByUpdatedAtDesc(p.userId()).stream().map(this::view).toList());
+                    applications.forCustomer(p.userId()).stream().map(this::queueView).toList());
         }
         lender(p);
-        return new Queue(null, List.of(), applications.findByFiuIdAndSubmittedAtIsNotNullOrderBySubmittedAtDesc(
-                p.institutionId()).stream().map(this::view).toList());
+        return new Queue(null, List.of(), applications.forLender(p.institutionId()).stream().map(this::queueView).toList());
     }
 
     private LoanApplication locked(String reference, AuthenticatedPrincipal p) {

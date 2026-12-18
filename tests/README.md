@@ -84,3 +84,22 @@ Apply the additive bank-review.sql migration once if Hibernate has not already a
 - Admin alerts group blocked attempts within the latest 500 audit rows and include current delivery, partner and chain failures. These are review indicators. They do not prove malicious intent.
 - On Admin > Blockchain audit, verify a submitted event against the configured private Besu network. Compare the stored snapshot with the current committed terms. A difference may reflect a later legitimate change. Unavailable or disabled networks cannot yield verified proof. Never put raw customer data on-chain.
 - Run the four-role script against fresh disposable fixtures only. It now exercises FIP hold and verification, stale or unauthorized writes, rate approval, customer acceptance, a single simulated disbursement, schedule reconciliation and notification scoping.
+
+## Local research run on Besu
+
+Use a local-only QBFT chain 1337 with four validators and the repository's funded development writer. Keep private keys out of patches and research files. The contract is a separate benchmark instance. The script sends development-network transactions.
+
+1. Use JDK 21, Maven, Python 3.10+, Node 22 and Windows Edge. Run both service Maven suites first. The Python launcher reads test classpaths from Maven Surefire XML. Use a trusted build. Build the frontend with npm run build.
+2. Follow docs/blockchain-setup.md to start Besu, set the local DEPLOYER_PRIVATE_KEY and compile the contract with the locked dependencies in blockchain. Check that RPC is restricted to loopback. Never use the public demo signer on another network.
+3. Archive tests/results before repeating the experiment. The commands replace the latest measurement files. Historical before-* files require a separate run of the earlier code.
+
+~~~powershell
+node blockchain/scripts/measure-qbft.cjs --local-demo
+$env:TEST_UI = 'true'
+python tests/disposable.py --disposable
+python tests/summarize.py
+~~~
+
+The launcher uses loopback ports 18081 and 18082, separate H2 databases, random secrets and synthetic credentials. It terminates its own services. Each execution issues eight additional lifecycle records with different opaque event keys. The browser tests use a local test proxy. Run the summary after all checks pass.
+
+For a paired queue test, use the same workload before and after the queue repository change, with the same UI and tools. Save copies of http.json, journey.json and browser.json under the before- prefix. This is a local exploratory benchmark. Keep database and ledger observations separate.

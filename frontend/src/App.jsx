@@ -1,18 +1,21 @@
+import { lazy, Suspense } from "react";
+import RequireRole from "./components/RequireRole";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./components/Login";
-import Signup from "./components/Signup";
-import FipDashboard from "./pages/FipDashboard";
-import FiuDashboard from "./pages/FiuDashboard";
-import FiuCreateRequest from "./pages/FiuCreateRequest";
-import AdminDashboard from "./pages/AdminDashboard";
-import AaDashboard from "./pages/AaDashboard";
-import BankAuthorizationCallback from "./pages/BankAuthorizationCallback";
-import RequireRole from "./components/RequireRole";
+const Signup = lazy(() => import("./components/Signup"));
+const FipDashboard = lazy(() => import("./pages/FipDashboard"));
+const FiuDashboard = lazy(() => import("./pages/FiuDashboard"));
+const FiuCreateRequest = lazy(() => import("./pages/FiuCreateRequest"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AaDashboard = lazy(() => import("./pages/AaDashboard"));
+const BankAuthorizationCallback = lazy(() => import("./pages/BankAuthorizationCallback"));
+
 
 function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<p role="status" className="p-6 text-slate-600">Opening portal…</p>}>
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
 
@@ -43,6 +46,7 @@ function App() {
           element={<Navigate to="/login" replace />}
         />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

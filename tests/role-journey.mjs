@@ -212,5 +212,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (![aa, bank, internal, password, pan, bankUser, admin].every(Boolean)) {
         throw Error("Missing test configuration. See tests/README.md.");
     }
-    await runJourney({ aa, bank, internal, password, pan, bankUser, admin, live: process.env.TEST_BESU === "true" });
+    const after = process.argv.includes("--measure") ? (await import("./measure.mjs")).measure : undefined;
+    await runJourney({ aa, bank, internal, password, pan, bankUser, admin, after, live: process.env.TEST_BESU === "true" });
 }

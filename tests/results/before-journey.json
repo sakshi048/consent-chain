@@ -1,0 +1,1307 @@
+{
+  "startedAt": "2026-12-18T09:02:21.482Z",
+  "proofs": [
+    {
+      "event": "CREATED",
+      "hash": "0x1fbf77feb7d6b64ba14d62db8b3c14b1a1bf84894659a29f949fa155e568a378",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "APPROVED",
+      "hash": "0xc02d2b6ded99742e28e50dbf8d520a4761fa491f7c8ddde9dafaebd544676210",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "REVOKED",
+      "hash": "0x3299a84b9380c8cf15ee74e3194050642e8d79e7b25bd53904cb2d063e9e2815",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "CREATED",
+      "hash": "0xfcec38dd616d95324cf9c71fc623f4432bfc5a96d1100a06079d68ff3ebe70b5",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "REJECTED",
+      "hash": "0xa85de7b3b1d06c6394dba8ab3147a74f27837e876a76ea8a1525e4e639d49feb",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "CREATED",
+      "hash": "0x3f2feb9edd846194a15aa9f814be87019d8dfd0b10693aedec09e1abeeba5c41",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "APPROVED",
+      "hash": "0xf64cda3a2bdc603d85e6af860a94c8962f2c6123c6b2dad8358f707eb1382813",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    },
+    {
+      "event": "REVOKED",
+      "hash": "0x7428ae6ff5ab59e161a61e81e8f2601c320d519e2db286638f67e6204561d864",
+      "verified": true,
+      "termsMatch": true,
+      "attempts": 1
+    }
+  ],
+  "checks": [
+    {
+      "method": "POST",
+      "route": "/aa/auth/register",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 1334.681
+    },
+    {
+      "method": "POST",
+      "route": "/aa/auth/login",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 337.735
+    },
+    {
+      "method": "POST",
+      "route": "/aa/auth/register",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 652.613
+    },
+    {
+      "method": "POST",
+      "route": "/aa/auth/login",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 345.278
+    },
+    {
+      "method": "POST",
+      "route": "/aa/auth/login",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 332.113
+    },
+    {
+      "method": "POST",
+      "route": "/auth/register",
+      "status": 401,
+      "expected": [
+        401
+      ],
+      "ms": 685.437
+    },
+    {
+      "method": "POST",
+      "route": "/auth/register",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 1103.348
+    },
+    {
+      "method": "POST",
+      "route": "/auth/login",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 446.437
+    },
+    {
+      "method": "POST",
+      "route": "/auth/register",
+      "status": 401,
+      "expected": [
+        401
+      ],
+      "ms": 48.934
+    },
+    {
+      "method": "POST",
+      "route": "/auth/register",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 279.012
+    },
+    {
+      "method": "POST",
+      "route": "/auth/login",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 291.532
+    },
+    {
+      "method": "GET",
+      "route": "/aa/admin/users",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 23.955
+    },
+    {
+      "method": "POST",
+      "route": "/aa/accounts/authorization/start",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 67.349
+    },
+    {
+      "method": "GET",
+      "route": "/bank/authorization/start",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 17.668
+    },
+    {
+      "method": "POST",
+      "route": "/bank/authorization/verify",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 390.014
+    },
+    {
+      "method": "POST",
+      "route": "/bank/authorization/select",
+      "status": 302,
+      "expected": [
+        302,
+        303
+      ],
+      "ms": 47.751
+    },
+    {
+      "method": "POST",
+      "route": "/aa/accounts/authorization/exchange",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 544.7
+    },
+    {
+      "method": "POST",
+      "route": "/aa/accounts/authorization/exchange",
+      "status": 401,
+      "expected": [
+        401
+      ],
+      "ms": 70.529
+    },
+    {
+      "method": "GET",
+      "route": "/aa/admin/accounts",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 48.941
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 144.814
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/submit",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 149.512
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/submit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 186.371
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/review",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 77.642
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 45.774
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/request",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 227.74
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/request",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 342.44
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 58.912
+    },
+    {
+      "method": "PUT",
+      "route": "/aa/consents/:ref/approve",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 26.042
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 20.443
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 13.926
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 400,
+      "expected": [
+        400
+      ],
+      "ms": 46.777
+    },
+    {
+      "method": "PUT",
+      "route": "/aa/consents/:ref/approve",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 131.547
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 48.888
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 45.986
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 25.953
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 21.148
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 29.123
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 35.251
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 24.641
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 63.24
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 61.003
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 400,
+      "expected": [
+        400
+      ],
+      "ms": 100.432
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/bank-review",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 31.231
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/bank-review",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 106.297
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 400,
+      "expected": [
+        400
+      ],
+      "ms": 43.9
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/bank-review",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 58.146
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 342.904
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 20.017
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 8.988
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 69.807
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 58.477
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/review-report",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 62.104
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/ask",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 89.394
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 36.376
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/approve",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 26.457
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/reply",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 87.005
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/approve",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 154.403
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 64.801
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 51.111
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/decline",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 51.4
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/accept-offer",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 16.195
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/accept-offer",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 196.715
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/disburse",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 87.252
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/disburse",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 74.039
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/disburse",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 27.737
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications/:ref/schedule",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 26.885
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications/:ref/schedule",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 11.566
+    },
+    {
+      "method": "GET",
+      "route": "/aa/notifications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 34.095
+    },
+    {
+      "method": "GET",
+      "route": "/aa/notifications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 24.338
+    },
+    {
+      "method": "PUT",
+      "route": "/aa/consents/:ref/revoke",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 98.872
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 41.323
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 35.82
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 25.075
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 148.865
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 66.189
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 139.032
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 31.739
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 18.489
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 114.134
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/activity",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 140.157
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 127.655
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 237.48
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 73.603
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/submit",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 41.41
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/submit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 121.67
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/review",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 85.257
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 10.932
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/request",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 153.744
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/request",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 60.379
+    },
+    {
+      "method": "PUT",
+      "route": "/aa/consents/:ref/reject",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 47.682
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 12.683
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 14.169
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/submit",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 11.373
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/submit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 23.759
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/review",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 23.486
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 16.859
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/request",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 56.028
+    },
+    {
+      "method": "POST",
+      "route": "/aa/applications/:ref/request",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 25.019
+    },
+    {
+      "method": "PUT",
+      "route": "/aa/consents/:ref/approve",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 103.423
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 27.682
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 27.392
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 10.787
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 13.506
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 14.18
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 14.035
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 20.203
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 11.391
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 25.867
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 16.068
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 73.916
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 13.558
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 18.42
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 42.072
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 47.544
+    },
+    {
+      "method": "PUT",
+      "route": "/aa/consents/:ref/revoke",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 52.886
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/execute",
+      "status": 400,
+      "expected": [
+        400
+      ],
+      "ms": 32.11
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 18.206
+    },
+    {
+      "method": "GET",
+      "route": "/aa/admin/workflows",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 73.72
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 48.506
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 60.862
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 19.02
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 37.578
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 58.14
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 62.528
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 61.98
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 108.365
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 47.196
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 58.104
+    },
+    {
+      "method": "GET",
+      "route": "/aa/consents/:ref/blockchain-audit",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 92.171
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications/:ref/schedule",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 15.413
+    },
+    {
+      "method": "GET",
+      "route": "/aa/applications/:ref/schedule",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 14.733
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/bank-review",
+      "status": 409,
+      "expected": [
+        409
+      ],
+      "ms": 24.133
+    },
+    {
+      "method": "POST",
+      "route": "/aa/data-requests/:ref/bank-review",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 14.163
+    },
+    {
+      "method": "GET",
+      "route": "/aa/admin/audit-logs",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "ms": 16.665
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 22.005
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 16.614
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 23.856
+    },
+    {
+      "method": "GET",
+      "route": "/aa/data-requests/:ref/result",
+      "status": 403,
+      "expected": [
+        403
+      ],
+      "ms": 42.987
+    }
+  ],
+  "finishedAt": "2026-12-18T09:02:51.594Z"
+}

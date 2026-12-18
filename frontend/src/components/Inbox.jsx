@@ -20,9 +20,15 @@ export default function Inbox({ session }) {
     }, []);
     useEffect(() => {
         const controller = new AbortController();
-        const refresh = () => { if (!document.hidden) load(controller.signal); };
+        let loading = false;
+        const refresh = async () => {
+            if (loading || document.hidden) return;
+            loading = true;
+            try { await load(controller.signal); }
+            finally { loading = false; }
+        };
         const escape = e => { if (e.key === "Escape") setOpen(false); };
-        const timer = setTimeout(refresh, 0);
+        const timer = setTimeout(refresh, open ? 0 : 1200);
         const interval = setInterval(refresh, 60000);
         window.addEventListener("keydown", escape);
         return () => { clearTimeout(timer); clearInterval(interval); window.removeEventListener("keydown", escape); controller.abort(); };
