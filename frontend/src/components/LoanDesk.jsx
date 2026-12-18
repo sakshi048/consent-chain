@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit3, FiFileText, FiLock, FiPlus, FiRefreshCw, FiSearch, FiTrash2 } from "react-icons/fi";
 import { api } from "../api";
 import "./LoanDesk.css";
+import { RatePreview, SanctionLetter } from "./Sanction";
 
 const endpoint = "/aa/applications";
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
@@ -104,6 +105,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
     const [ref, setRef] = useState(params.get("case") || "");
     const [editing, setEditing] = useState(false);
     const [action, setAction] = useState("");
+    const [quote, setQuote] = useState(null);
     const [note, setNote] = useState("");
     const rows = data?.applications || [];
     const selected = rows.find(row => row.reference === ref);
@@ -129,14 +131,14 @@ export default function LoanDesk({ lender = false, onConsents }) {
     }, [refresh]);
 
     function open(reference = "") {
-        setRef(reference); setMessage(""); setError(""); setEditing(false); setAction(""); setNote("");
+        setRef(reference); setMessage(""); setError(""); setEditing(false); setAction(""); setNote(""); setQuote(null);
     }
 
     async function change(action, body) {
         const confirmText = {
             submit: "Send these application details to " + terms?.fiuId + "? Bank data requires separate consent.",
             delete: "Permanently delete this private draft?", withdraw: "Withdraw this application from review?",
-            approve: "Approve " + money.format(terms?.amount || 0) + " for " + terms?.tenureMonths + " months? This decision is final.",
+            approve: "Approve " + money.format(terms?.amount || 0) + " for " + terms?.tenureMonths + " months at " + quote?.annualRate + "% per year? This decision is final.",
             decline: "Send this decline reason to the applicant?"
         };
         if (confirmText[action] && !window.confirm(confirmText[action])) return;
@@ -145,7 +147,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
             const path = endpoint + (selected ? "/" + selected.reference : "");
             const result = await api("aa", path + (["save","delete"].includes(action) ? "" : "/" + action), {
                 method: action === "delete" ? "DELETE" : action === "save" && selected ? "PUT" : "POST",
-                body: action === "delete" ? undefined : body || { revision: terms.revision, note: note.trim() }
+                body: action === "delete" ? undefined : body || { revision: terms.revision, note: note.trim(), ...(action === "approve" ? { annualRate: quote.annualRate } : {}) }
             });
             const remaining = rows.filter(row => row.reference !== selected?.reference);
             setData({ ...data, applications: result ? [result, ...remaining] : remaining });
@@ -178,6 +180,8 @@ export default function LoanDesk({ lender = false, onConsents }) {
                 </dl>
                 {selected.status === "DRAFT" && <p className="loan-help">Submitting shares these details with {terms.fiuId}. Your bank records remain private until you approve a separate consent request.</p>}
                 {selected.status !== "DRAFT" && <Progress row={selected} lender={lender} />}
+                {selected.status === "APPROVED" && <SanctionLetter loan={selected} />}
+                {action === "approve" && <RatePreview loan={selected} quote={quote} onQuote={setQuote} />}
                 {action && <div className="loan-compose">
                     <label>{prompts[action]}<textarea autoFocus rows={3} maxLength={240} value={note} onChange={e => setNote(e.target.value)} /></label>
                     <small>Visible to both parties. Keep bank details, passwords and OTPs private. {note.length}/240</small>
@@ -193,7 +197,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
                         <button disabled={busy} className="cc-btn primary" onClick={() => change("review")}>Start review <FiArrowRight /></button>}
                     {action ? <>
                         <button className="cc-btn" disabled={busy} onClick={() => open(ref)}>Cancel</button>
-                        <button disabled={busy || !note.trim()} className={"cc-btn " + (action === "decline" ? "danger" : "positive")}
+                        <button disabled={busy || !note.trim() || (action === "approve" && !quote)} className={"cc-btn " + (action === "decline" ? "danger" : "positive")}
                             onClick={() => change(action)}>{buttons[action]}</button>
                     </> : <>
                         {selected.status !== "DRAFT" && <button className="cc-btn" disabled={busy} onClick={() => refresh()}><FiRefreshCw /> Refresh</button>}

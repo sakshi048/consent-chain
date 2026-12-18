@@ -1,0 +1,69 @@
+import { createPortal } from "react-dom";
+import { useState } from "react";
+import { FiPrinter } from "react-icons/fi";
+import { api } from "../api";
+import "./Sanction.css";
+
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const inr = value => currency.format(value);
+
+function Payments({ terms, pricing }) {
+    return <div className="sanction-pricing">
+        <div className="sanction-emi"><span>Monthly EMI</span><strong>{inr(pricing.emi)}</strong>
+            <span>{Number(pricing.annualRate).toFixed(2)}% fixed per year · {terms.tenureMonths} months</span></div>
+        <dl>{[["Principal",terms.amount],["Total interest",pricing.totalInterest],
+            ["Final instalment",pricing.finalPayment],["Total repayment",pricing.totalRepayment]].map(([title,value]) =>
+                <div key={title}><dt>{title}</dt><dd>{inr(value)}</dd></div>)}</dl>
+    </div>;
+}
+
+export function RatePreview({ loan, quote, onQuote }) {
+    const [rate, setRate] = useState("");
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState("");
+    async function calculate(event) {
+        event.preventDefault();
+        setPending(true);
+        setError("");
+        try {
+            onQuote(await api("aa", "/aa/applications/" + loan.reference + "/quote", {
+                method: "POST", body: { revision: loan.terms.revision, annualRate: Number(rate) }
+            }));
+        } catch (e) { setError(e.message); }
+        finally { setPending(false); }
+    }
+    return <section className="sanction-preview">
+        <h3>Set loan terms</h3>
+        <form onSubmit={calculate}>
+            <label>Fixed annual interest (%)<input type="number" min="0" max="100" step="0.01" required
+                disabled={pending} placeholder="Enter rate" value={rate}
+                onChange={e => { setRate(e.target.value); onQuote(null); setError(""); }} /></label>
+            <button className="cc-btn primary" disabled={pending || !rate}>{pending ? "Calculating…" : "Calculate EMI"}</button>
+        </form>
+        {error && <p role="alert" className="cc-access-warning">{error}</p>}
+        {quote && <div aria-live="polite"><Payments terms={loan.terms} pricing={quote} />
+            <p>Monthly reducing balance. The final payment adjusts for rounding. Approval issues a demo sanction letter with these terms.</p></div>}
+    </section>;
+}
+
+export function SanctionLetter({ loan }) {
+    const { sanction, terms } = loan;
+    if (!sanction) return <p className="loan-help">No sanction letter was issued with this approval.</p>;
+    const issued = new Date(sanction.issuedAt).toLocaleDateString("en-IN", { dateStyle: "long" });
+    const letter = <section className="sanction-letter" aria-label="Loan sanction letter">
+        <header><strong>{terms.fiuId}</strong><span>Academic demo · No legal validity</span></header>
+        <h2>Loan sanction letter</h2>
+        <p>{sanction.number} · {issued}</p>
+        <p>Dear {sanction.borrower},</p>
+        <p>We have approved your {terms.loanType.toLowerCase()} loan application {loan.reference} for {inr(terms.amount)} on the terms below.</p>
+        <Payments terms={terms} pricing={sanction.pricing} />
+        <p>Interest is calculated monthly on the outstanding principal. The final instalment includes any rounding adjustment. These figures exclude fees and taxes.</p>
+        <p><strong>Lender message</strong><br />{loan.decisionNote}</p>
+        <p className="sanction-disclaimer">ConsentChain academic simulation. This letter does not authorize a transfer of funds or create a repayment obligation.</p>
+    </section>;
+    return <>
+        {letter}
+        <button className="cc-btn primary" onClick={() => window.print()}><FiPrinter /> Print / Save PDF</button>
+        {createPortal(<div className="sanction-print">{letter}</div>, document.body)}
+    </>;
+}

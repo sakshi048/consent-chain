@@ -22,6 +22,7 @@ const Login = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (loading) return;
         setError("");
         setLoading(true);
         try {
@@ -32,6 +33,7 @@ const Login = () => {
                     : await api("bank", "/auth/login", { method: "POST", body: { institutionId: formData.institutionId.trim(), username: formData.username.trim(), password: formData.password } });
             if (mode === "admin" && data.role !== "ADMIN") throw new Error("This account is not an administrator.");
             if (mode === "user" && data.role !== "USER") throw new Error("This account is not an AA user account.");
+            if (!data?.accessToken || !data.role) throw new Error("Sign-in did not return a valid session. Check the service and retry.");
             setSession({ accessToken: data.accessToken, role: data.role, userId: data.userId, username: data.username, name: data.name, institutionId: data.institutionId || null });
             navigate(homeFor(data.role), { replace: true });
         } catch (requestError) {
@@ -54,7 +56,7 @@ const Login = () => {
 
                         <div className="auth-role-tabs" role="group" aria-label="Choose account type">
                             {[["institution", "FIP / FIU"], ["user", "Customer"], ["admin", "Admin"]].map(([key, label]) => (
-                                <button key={key} type="button" aria-pressed={mode === key} onClick={() => { setMode(key); setError(""); }}>
+                                <button key={key} type="button" disabled={loading} aria-pressed={mode === key} onClick={() => { setMode(key); setError(""); setShowPassword(false); setFormData({ institutionId: "", username: "", password: "" }); }}>
                                     {label}
                                 </button>
                             ))}
@@ -74,7 +76,7 @@ const Login = () => {
 
                             <label className="auth-field" htmlFor="password">
                                 <span>Password</span>
-                                <div className="auth-input-wrap"><FiLock aria-hidden="true" /><input type={showPassword ? "text" : "password"} id="password" name="password" value={formData.password} onChange={handleChange} placeholder="Enter your password" autoComplete="current-password" required /><button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <FiEyeOff /> : <FiEye />}</button></div>
+                                <div className="auth-input-wrap"><FiLock aria-hidden="true" /><input type={showPassword ? "text" : "password"} id="password" name="password" value={formData.password} onChange={handleChange} placeholder="Enter your password" autoComplete="current-password" required /><button className="auth-password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}</button></div>
                             </label>
 
                             {error && <p role="alert" className="auth-error">{error}</p>}

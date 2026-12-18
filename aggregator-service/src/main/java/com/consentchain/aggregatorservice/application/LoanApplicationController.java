@@ -39,12 +39,18 @@ public class LoanApplicationController {
         loans.delete(reference, p);
     }
 
-    public record Decision(long revision, String note) {}
+    public record Decision(long revision, String note, java.math.BigDecimal annualRate) {}
+
+    @PostMapping("/{reference}/quote")
+    public LoanSanction.Pricing quote(@PathVariable String reference, @RequestBody Decision decision,
+            @RequestAttribute(REQUEST_ATTRIBUTE) AuthenticatedPrincipal p) {
+        return loans.quote(reference, decision.revision(), decision.annualRate(), p);
+    }
 
     @PostMapping("/{reference}/{action}")
     public LoanApplicationService.View transition(@PathVariable String reference, @PathVariable String action,
             @RequestBody Decision decision, @RequestAttribute(REQUEST_ATTRIBUTE) AuthenticatedPrincipal p) {
-        return loans.transition(reference, action, decision.revision(), decision.note(), p);
+        return loans.transition(reference, action, decision.revision(), decision.note(), decision.annualRate(), p);
     }
 
     @PostMapping("/{reference}/request")

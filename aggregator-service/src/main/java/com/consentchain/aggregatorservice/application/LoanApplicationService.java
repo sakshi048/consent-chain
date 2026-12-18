@@ -25,15 +25,17 @@ public class LoanApplicationService {
     public record Applicant(String name, String maskedPan) {}
     public record Update(String action, String note, LocalDateTime recordedAt) {}
     public record View(String reference, Applicant applicant, Form terms, String status, String requestId,
-                       String decisionNote, LocalDateTime submittedAt, LocalDateTime updatedAt, String delivery, List<Update> history) {}
+                       String decisionNote, LocalDateTime submittedAt, LocalDateTime updatedAt, String delivery, List<Update> history, LoanSanction.Letter sanction) {}
     public record Queue(Applicant applicant, List<String> lenders, List<View> applications) {}
 
     private final LoanApplicationRepository applications;
     private final UserRepository users;
     private final ConsentRepository consents;
+    private final LoanSanctionRepository sanctions;
     private final AaDataRequestService requests;
 
-    public LoanApplicationService(LoanApplicationRepository applications, UserRepository users, AaDataRequestService requests, ConsentRepository consents) {
+    public LoanApplicationService(LoanApplicationRepository applications, UserRepository users, AaDataRequestService requests, ConsentRepository consents, LoanSanctionRepository sanctions) {
+        this.sanctions = sanctions;
         this.consents = consents;
         this.applications = applications;
         this.users = users;
@@ -65,7 +67,8 @@ public class LoanApplicationService {
         return new View(a.reference, applicant(owner(a.ownerId)), new Form(a.fiuId, a.loanType, a.amount,
                 a.tenureMonths, a.monthlyIncome, a.employment, a.purpose, a.revision), a.status.name(),
                 a.requestId, a.decisionNote, a.submittedAt, a.updatedAt, delivery(a, false),
-                a.history.stream().map(e -> new Update(e.action, e.note, e.recordedAt)).toList());
+                a.history.stream().map(e -> new Update(e.action, e.note, e.recordedAt)).toList(),
+                a.status == APPROVED ? sanctions.findById(a.id).map(s -> s.letter(a.reference)).orElse(null) : null);
     }
 
     private String delivery(LoanApplication a, boolean lock) {
@@ -160,6 +163,18 @@ public class LoanApplicationService {
     }
 
     public View transition(String reference, String action, long revision, String note, AuthenticatedPrincipal p) {
+        return transition(reference, action, revision, note, null, p);
+    }
+
+    public LoanSanction.Pricing quote(String reference, long revision, BigDecimal annualRate, AuthenticatedPrincipal p) {
+        lender(p);
+        var a = locked(reference, p);
+        state(a.revision == revision && a.status == REPORT_REVIEWED);
+        requireDelivery(a);
+        return LoanSanction.calculate(a.amount, a.tenureMonths, annualRate);
+    }
+
+    public View transition(String reference, String action, long revision, String note, BigDecimal annualRate, AuthenticatedPrincipal p) {
         var a = locked(reference, p);
         state(a.revision == revision);
         String entry = null;
@@ -206,7 +221,9 @@ public class LoanApplicationService {
                 state(a.status == REPORT_REVIEWED);
                 requireDelivery(a);
                 entry = message(note);
+                var pricing = LoanSanction.calculate(a.amount, a.tenureMonths, annualRate);
                 a.decisionNote = entry;
+                sanctions.save(new LoanSanction(a, owner(a.ownerId).getName(), pricing));
                 a.status = APPROVED;
             }
             case "decline" -> {

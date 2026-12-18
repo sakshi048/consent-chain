@@ -32,3 +32,15 @@ CREATE TABLE IF NOT EXISTS loan_updates (
     PRIMARY KEY (application_id, sequence_no),
     CONSTRAINT fk_loan_update_application FOREIGN KEY (application_id) REFERENCES loan_applications(id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS loan_sanctions (
+    application_id BIGINT NOT NULL PRIMARY KEY,
+    borrower VARCHAR(255) NOT NULL,
+    issued_at DATETIME(6) NOT NULL,
+    annual_rate DECIMAL(5,2) NOT NULL,
+    emi DECIMAL(18,2) NOT NULL,
+    final_payment DECIMAL(18,2) NOT NULL,
+    total_interest DECIMAL(18,2) NOT NULL,
+    total_repayment DECIMAL(18,2) NOT NULL,
+    CONSTRAINT fk_sanction_application FOREIGN KEY (application_id) REFERENCES loan_applications(id)
+) ENGINE=InnoDB;

@@ -235,12 +235,23 @@ class AggregatorServiceApplicationTests {
         consent.setStatus(ConsentStatus.REVOKED);
         assertThrows(conflict, () -> loans.transition(ref,"approve",ready,"Revoked",fiu));
         if ("approve".equals(outcome)) consent.setStatus(ConsentStatus.ACTIVE);
-        var decision = loans.transition(ref,outcome,ready,"Decision explanation",fiu);
+        var rate = new java.math.BigDecimal("10.50");
+        if ("approve".equals(outcome)) {
+            assertThrows(conflict, () -> loans.quote(ref,ready,rate,customer));
+            assertThrows(conflict, () -> loans.transition(ref,"approve",ready,"No rate",fiu));
+            assertEquals(rate,loans.quote(ref,ready,rate,fiu).annualRate());
+        }
+        var decision = loans.transition(ref,outcome,ready,"Decision explanation",rate,fiu);
         var visible = loans.queue(customer).applications().get(0);
         assertEquals("approve".equals(outcome) ? "APPROVED" : "DECLINED", visible.status());
         assertEquals("Decision explanation", visible.decisionNote());
         assertEquals("Salaried",visible.history().get(5).note());
         assertEquals(7,visible.history().size());
+        if ("approve".equals(outcome)) {
+            assertEquals(rate, visible.sanction().pricing().annualRate());
+            assertEquals("SL-" + ref, visible.sanction().number());
+            assertEquals("Demo Applicant", visible.sanction().borrower());
+        } else assertNull(visible.sanction());
         assertThrows(conflict, () -> loans.transition(ref,"decline",decision.terms().revision(),"Overwrite",fiu));
     }
 

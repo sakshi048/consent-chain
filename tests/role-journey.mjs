@@ -111,7 +111,7 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     const currentLoan=async token=>(await request(queueUrl,"GET",token)).applications.find(a=>a.requestId===row.requestId);
     const loan=await currentLoan(lender);
     const caseUrl=queueUrl+"/"+loan.reference;
-    const step=(action,token,revision,note,codes)=>request(caseUrl+"/"+action,"POST",token,{revision,note},codes);
+    const step=(action,token,revision,note,codes)=>request(caseUrl+"/"+action,"POST",token,{revision,note,...(action==="approve"?{annualRate:10.5}:{})},codes);
     const review=await step("review-report",lender,loan.terms.revision);
     const question=await step("ask",lender,review.terms.revision,"Confirm employment");
     assert.equal((await currentLoan(owner)).status,"NEEDS_INFO");
@@ -119,6 +119,7 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     const reply=await step("reply",owner,question.terms.revision,"Salaried");
     const approved=await step("approve",lender,reply.terms.revision,"Approved as requested");
     assert.equal((await currentLoan(owner)).status,"APPROVED");
+    assert.equal((await currentLoan(owner)).sanction.pricing.annualRate,10.5);
     await step("decline",lender,approved.terms.revision,"Overwrite",[409]);
     await request(consent+"/revoke","PUT",owner);
     const history=await until(activity,x=>x.revocation==="SUCCEEDED","bank revocation");
