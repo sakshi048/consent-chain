@@ -1,3 +1,4 @@
+import ProofCheck from "../components/ProofCheck";
 import RiskPanel from "../components/RiskPanel";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -191,6 +192,7 @@ export default function AdminDatabaseDashboard() {
         { label: "Recorded", render: (row) => date(row.recordedAt) },
         { label: "Consent ID", render: (row) => display(row.consentId) },
         { label: "Event", render: (row) => display(row.eventType) },
+        { label: "Integrity", render: row => <ProofCheck key={row.consentId + row.eventType} consentId={row.consentId} eventType={row.eventType} /> },
         { label: "Submission status", render: (row) => display(row.status) },
         { label: "Transaction hash", render: (row) => row.transactionHash ? <code className="block max-w-64 truncate text-xs" title={row.transactionHash}>{row.transactionHash}</code> : "—" },
         { label: "Attempts", render: (row) => display(row.attempts) },

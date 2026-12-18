@@ -89,6 +89,13 @@ class BlockchainAuditServiceTest {
         assertEquals(1, proof.size());
         assertTrue(proof.get(0).verifiedOnChain());
         assertEquals("0xtx", proof.get(0).transactionHash());
+        assertEquals(Boolean.TRUE, proof.get(0).currentTermsMatch());
+        consent.setPurpose("Changed after submission");
+        var changed = service.getAudit(consent.getConsentId(), consent).get(0);
+        assertTrue(changed.verifiedOnChain());
+        assertEquals(Boolean.FALSE, changed.currentTermsMatch());
+        when(client.verifyEvent(event.getEventKey(), event.getEventType(), event.getConsentReference(), event.getCommitmentHash())).thenReturn(false);
+        assertFalse(service.getAudit(consent.getConsentId(), consent).get(0).verifiedOnChain());
     }
 
     @Test

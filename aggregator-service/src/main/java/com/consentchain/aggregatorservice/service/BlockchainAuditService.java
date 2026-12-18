@@ -71,6 +71,7 @@ public class BlockchainAuditService {
         List<BlockchainAuditEvent> events = eventRepository.findByConsentIdOrderByCreatedAtAsc(consentId);
         return events.stream().map(event -> {
             boolean verified = false;
+            Boolean termsMatch = null;
             String message;
             if (event.getStatus() != BlockchainAuditStatus.SUBMITTED) {
                 message = event.getStatus() == BlockchainAuditStatus.FAILED ? "Waiting for local Besu network; retry scheduled" : "Waiting for local Besu network";
@@ -83,9 +84,13 @@ public class BlockchainAuditService {
                             && hmac(event.getCanonicalPayload() != null ? event.getCanonicalPayload()
                                     : canonicalConsent(consent, event.getEventType(), event.getCreatedAt()))
                                     .equals(event.getCommitmentHash());
+                    termsMatch = hmac(canonicalConsent(consent, event.getEventType(), event.getCreatedAt()))
+                            .equals(event.getCommitmentHash());
                     boolean eventExists = blockchainClient.isEventRecorded(event.getEventKey());
                     verified = localCommitmentMatches && eventExists && blockchainClient.verifyEvent(event.getEventKey(), event.getEventType(), event.getConsentReference(), event.getCommitmentHash());
-                    message = verified ? "Local consent commitment matches the immutable Besu record" : eventExists
+                    message = !localCommitmentMatches ? "Integrity warning: event snapshot or reference mismatch"
+                            : verified && !termsMatch ? "Chain proof valid. Current terms differ from the event snapshot."
+                            : verified ? "Event snapshot and current terms match the Besu record" : eventExists
                             ? "The on-chain record or local consent commitment does not match"
                             : "Transaction submitted; waiting for block finality";
                 } catch (RuntimeException error) {
@@ -94,7 +99,7 @@ public class BlockchainAuditService {
             }
             return new BlockchainAuditRecordResponse(event.getEventType(), event.getStatus(), event.getCreatedAt(),
                     "ALREADY_RECORDED".equals(event.getTransactionHash()) ? null : event.getTransactionHash(),
-                    event.getAttempts(), verified, message);
+                    event.getAttempts(), verified, message, termsMatch);
         }).toList();
     }
 

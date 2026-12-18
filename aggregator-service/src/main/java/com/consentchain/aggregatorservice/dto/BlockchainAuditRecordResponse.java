@@ -11,4 +11,4 @@ public record BlockchainAuditRecordResponse(
         String transactionHash,
         int attempts,
         boolean verifiedOnChain,
-        String message) {}
+        String message, Boolean currentTermsMatch) {}
