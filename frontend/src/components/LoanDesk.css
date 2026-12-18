@@ -95,3 +95,21 @@
   .loan-identity span { margin-left: 0; }
   .loan-row small { font-size: 11px; }
 }
+
+.loan-progress { margin: 22px 0; overflow-wrap: anywhere; }
+.loan-outcome { padding: 16px 18px; border-radius: 10px; background: #f1f5f9; color: #304860; }
+.loan-outcome p { margin: 5px 0 0; line-height: 1.55; }
+.loan-outcome[data-state="APPROVED"], .loan-status[data-state="APPROVED"] { background: #e4f4eb; color: #18523e; }
+.loan-outcome[data-state="DECLINED"] { background: #fcf0ee; color: #86312d; }
+.loan-outcome[data-state="NEEDS_INFO"], .loan-status[data-state="NEEDS_INFO"] { background: #fff3dc; color: #774609; }
+.loan-status[data-state="REPORT_REVIEWED"] { background: #edf1ff; color: #35457d; }
+.loan-progress h3 { margin: 24px 0 16px; font-size: 16px; font-weight: 700; }
+.loan-progress ol { padding-left: 6px; }
+.loan-progress li { position: relative; padding: 0 0 18px 19px; border-left: 1px solid #ddd9d2; }
+.loan-progress li:last-child { padding-bottom: 0; border-color: transparent; }
+.loan-progress li::before { content: ""; position: absolute; top: 5px; left: -5px; width: 9px; height: 9px; background: #b4bec7; border-radius: 50%; }
+.loan-progress li:first-child::before { background: #98461e; box-shadow: 0 0 0 4px #f6ece6; }
+.loan-progress time, .loan-compose small { display: block; font-size: 12px; color: var(--cc-subtle); margin-top: 4px; }
+.loan-progress li p { margin-top: 6px; white-space: pre-wrap; }
+.loan-report-action { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 18px; border-top: 1px solid #dedede; margin-top: 20px; }
+.loan-report-action button { white-space: normal; }

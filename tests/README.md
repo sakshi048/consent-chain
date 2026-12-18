@@ -68,6 +68,9 @@ Use the [loan application schema](../docs/databaseScripts/loan-applications.sql)
 2. Open `/fiu/applications` as the chosen lender in another session. A draft is private. Submit from the customer session and refresh the lender queue.
 3. Start review. The applicant may withdraw until a consent request is created. The lender may decline with a reason or request financial records. Submission of the loan application never approves data access.
 4. Open the consent form from the reviewed case. The request API takes purpose, scopes and dates. It derives borrower and institution from the case. Retry of the same normalized terms returns the original request. Changed terms conflict once the case has a request.
-5. The customer can open the linked request from application history. The existing bank-confirmation and separate data-delivery workflow still applies. The case tracks the handoff to consent, not final loan sanction.
+5. The customer can open the linked request from application history. The existing bank-confirmation and separate data-delivery workflow still applies. After delivery, open the financial report as the assigned lender and confirm the review.
+6. Ask for clarification. Refresh the customer application and reply. Verify the question and response appear with timestamps in both sessions. No approval is allowed while the reply is pending.
+7. Refresh the lender application and approve the requested amount and tenure with a message. Check that the customer sees the decision and that another decision fails. Repeat on a separate case with a decline reason. Approval requires a delivered report and active consent. No money is transferred.
+8. On another delivered case revoke consent before approval. Verify approval fails, report access is blocked, and the application can be declined with an explanation. Reapply the schema script for installations missing the loan_updates table.
 
 A request from an FIU without an application through the previous direct POST route returns HTTP 409. Use `tests/role-journey.mjs` with disposable services for the application flow. The older PowerShell smoke script uses the superseded request contract.

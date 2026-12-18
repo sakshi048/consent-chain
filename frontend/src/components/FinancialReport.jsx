@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { FiAlertTriangle, FiLock, FiSearch, FiShield } from "react-icons/fi";
 import { api } from "../api";
 import "./FinancialReport.css";
@@ -120,6 +121,40 @@ export function ReportAlert({ blocked, retry }) {
     </div>;
 }
 
+function ReportDecision({ requestId }) {
+    const navigate = useNavigate();
+    const [loan, setLoan] = useState(null);
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        api("aa", "/aa/applications", { signal: controller.signal }).then(queue => {
+            if (!controller.signal.aborted) setLoan(queue.applications.find(row => row.requestId === requestId));
+        }).catch(() => {
+            if (!controller.signal.aborted) setError("Could not load the application. Refresh the report to retry.");
+        });
+        return () => controller.abort();
+    }, [requestId]);
+
+    async function proceed() {
+        setBusy(true);
+        try {
+            if (loan.status === "CONSENT_REQUESTED") {
+                await api("aa", "/aa/applications/" + loan.reference + "/review-report", {
+                    method: "POST", body: { revision: loan.terms.revision }
+                });
+            }
+            navigate("/fiu/applications?case=" + encodeURIComponent(loan.reference));
+        } catch (e) { setError(e.message); setBusy(false); }
+    }
+    if (error) return <p role="alert" className="cc-access-warning">{error}</p>;
+    if (!loan) return null;
+    return <div className="loan-report-action"><strong>{loan.reference}</strong>
+        <button className="cc-btn primary" disabled={busy} onClick={proceed}>
+            {loan.status === "CONSENT_REQUESTED" ? "Confirm report review & continue" : "Return to application"}
+        </button></div>;
+}
+
 export default function FinancialReport({ request }) {
     const { requestId, consentId, dataScopes } = request;
     const [view, setView] = useState(null);
@@ -170,5 +205,5 @@ export default function FinancialReport({ request }) {
 
     if (!view) return <p role="status" className="fiu-empty-state">Checking report access…</p>;
     if (!view.report) return <ReportAlert blocked={view.blocked} retry={() => { setView(null); setAttempt(attempt + 1); }} />;
-    return <Records report={view.report} scopes={String(dataScopes || "").toUpperCase().split(",").filter(Boolean)} />;
+    return <><Records report={view.report} scopes={String(dataScopes || "").toUpperCase().split(",").filter(Boolean)} /><ReportDecision requestId={requestId} /></>;
 }

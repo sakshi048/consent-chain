@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit3, FiFileText, FiLock, FiPlus, FiRefreshCw, FiSearch, FiTrash2 } from "react-icons/fi";
 import { api } from "../api";
 import "./LoanDesk.css";
@@ -7,8 +7,57 @@ import "./LoanDesk.css";
 const endpoint = "/aa/applications";
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
 const stages = { DRAFT: "Draft", SUBMITTED: "Submitted", UNDER_REVIEW: "Under review",
-    CONSENT_REQUESTED: "Consent requested", WITHDRAWN: "Withdrawn", DECLINED: "Declined" };
+    CONSENT_REQUESTED: "Consent requested", REPORT_REVIEWED: "Decision pending", NEEDS_INFO: "Reply needed",
+    APPROVED: "Approved", WITHDRAWN: "Withdrawn", DECLINED: "Declined" };
 const date = value => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+const deliveryLabels = {
+    PENDING_CONSENT: "Awaiting consent", CONSENT_APPROVED: "Consent approved", DATA_REQUESTED: "Delivery pending",
+    DATA_RECEIVED: "Report delivered", REJECTED: "Consent declined", REVOKED: "Consent revoked",
+    EXPIRED: "Consent expired", UNAVAILABLE: "Report unavailable", FULFILLMENT_FAILED: "Delivery failed"
+};
+const activities = {
+    submit: "Application submitted", review: "Lender started review", request: "Financial data requested",
+    "review-report": "Lender confirmed report review", ask: "Lender requested information",
+    reply: "Applicant replied", approve: "Loan approved", decline: "Application declined", withdraw: "Application withdrawn"
+};
+const prompts = { approve: "Approval message", decline: "Reason for declining", ask: "Question for the applicant", reply: "Your reply" };
+const buttons = { approve: "Confirm approval", decline: "Confirm decline", ask: "Send question", reply: "Send reply" };
+const blocked = ["REJECTED","REVOKED","EXPIRED","UNAVAILABLE","FULFILLMENT_FAILED"];
+const when = value => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const statusLabel = row => row.status === "CONSENT_REQUESTED" && row.delivery ?
+    deliveryLabels[row.delivery] || stages[row.status] : stages[row.status];
+
+function Progress({ row, lender }) {
+    const history = row.history || [];
+    const terminal = ["APPROVED","DECLINED","WITHDRAWN"].includes(row.status);
+    const stopped = blocked.includes(row.delivery);
+    const hint = {
+        SUBMITTED: lender ? "Start review to assess this application." : "Your lender has received the application.",
+        UNDER_REVIEW: lender ? "Review the details before requesting financial data." : "Your lender is reviewing your details.",
+        CONSENT_REQUESTED: row.delivery === "DATA_RECEIVED" ?
+            (lender ? "Open the report and confirm your review to make a decision." : "Your lender can now review the report.") :
+            (lender ? "Check the linked consent request for delivery updates." : "Open the consent request to check the next step."),
+        REPORT_REVIEWED: lender ? "Record a decision or ask the applicant for clarification." : "Your lender has reviewed the report. A decision is pending.",
+        NEEDS_INFO: lender ? "Waiting for the applicant to reply." : "Read the latest question below and send your reply.",
+        APPROVED: "Approved for " + money.format(row.terms.amount) + " over " + row.terms.tenureMonths + " months. No funds have been disbursed.",
+        DECLINED: "The lender declined this application.", WITHDRAWN: "The applicant withdrew this application."
+    };
+    return <section className="loan-progress" aria-label="Application progress">
+        <div className="loan-outcome" data-state={row.status}>
+            <strong>{statusLabel(row)}</strong><p>{hint[row.status]}</p>
+            {row.decisionNote && <p>{row.decisionNote}</p>}
+            {!terminal && stopped && <p>{deliveryLabels[row.delivery]}. Approval requires a delivered report with active consent.</p>}
+        </div>
+        <h3>Application history</h3>
+        <ol>{[...history].reverse().map((item,i) => <li key={history.length-i}>
+            <strong>{activities[item.action]}</strong><time dateTime={item.recordedAt}>{when(item.recordedAt)}</time>
+            {item.note && <p>{item.note}</p>}
+        </li>)}
+        {row.submittedAt && !history.some(item => item.action === "submit") &&
+            <li>Application submitted<time>{when(row.submittedAt)}</time></li>}</ol>
+    </section>;
+}
 
 function ApplicationForm({ initial, applicant, lenders, onSave, onBack, busy }) {
     const [terms, setTerms] = useState(initial?.terms || {
@@ -51,9 +100,10 @@ export default function LoanDesk({ lender = false, onConsents }) {
     const [busy, setBusy] = useState(false);
     const [query, setQuery] = useState("");
     const [stage, setStage] = useState("ALL");
-    const [ref, setRef] = useState("");
+    const [params] = useSearchParams();
+    const [ref, setRef] = useState(params.get("case") || "");
     const [editing, setEditing] = useState(false);
-    const [declining, setDeclining] = useState(false);
+    const [action, setAction] = useState("");
     const [note, setNote] = useState("");
     const rows = data?.applications || [];
     const selected = rows.find(row => row.reference === ref);
@@ -79,13 +129,14 @@ export default function LoanDesk({ lender = false, onConsents }) {
     }, [refresh]);
 
     function open(reference = "") {
-        setRef(reference); setMessage(""); setError(""); setEditing(false); setDeclining(false); setNote("");
+        setRef(reference); setMessage(""); setError(""); setEditing(false); setAction(""); setNote("");
     }
 
     async function change(action, body) {
         const confirmText = {
             submit: "Send these application details to " + terms?.fiuId + "? Bank data requires separate consent.",
             delete: "Permanently delete this private draft?", withdraw: "Withdraw this application from review?",
+            approve: "Approve " + money.format(terms?.amount || 0) + " for " + terms?.tenureMonths + " months? This decision is final.",
             decline: "Send this decline reason to the applicant?"
         };
         if (confirmText[action] && !window.confirm(confirmText[action])) return;
@@ -100,7 +151,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
             setData({ ...data, applications: result ? [result, ...remaining] : remaining });
             open(result?.reference);
             setMessage({ save: "Draft saved. Review the details before submitting.", submit: "Application sent to the lender.",
-                delete: "Draft deleted.", withdraw: "Application withdrawn.", review: "Review started.", decline: "Application declined." }[action]);
+                delete: "Draft deleted.", withdraw: "Application withdrawn.", review: "Review started.", approve: "Loan approved.", ask: "Question sent.", reply: "Reply sent.", decline: "Application declined." }[action]);
         } catch (e) { setError(e.message); }
         finally { setBusy(false); }
     }
@@ -114,19 +165,23 @@ export default function LoanDesk({ lender = false, onConsents }) {
                 onSave={body => change("save", body)} onBack={() => open(ref)} /> : selected ?
             <article className="loan-surface">
                 <button className="loan-back" disabled={busy} onClick={() => open()}><FiArrowLeft /> All applications</button>
-                <header><span className="loan-status" data-state={selected.status}>{stages[selected.status]}</span>
+                <header><span className="loan-status" data-state={selected.status}>{statusLabel(selected)}</span>
                     <h2>{terms.loanType} loan · {money.format(terms.amount)}</h2>
                     <p>{selected.reference}</p></header>
                 <dl className="loan-facts">
                     {[["Applicant",selected.applicant.name], ["PAN",selected.applicant.maskedPan], ["Lender",terms.fiuId],
                         ["Requested tenure",terms.tenureMonths + " months"], ["Employment",terms.employment],
                         ["Monthly income",money.format(terms.monthlyIncome)], ["Loan purpose",terms.purpose],
-                        ["Last updated",date(selected.updatedAt)], ["Decision reason",selected.decisionNote],
+                        ["Last updated",date(selected.updatedAt)], ["Financial data",deliveryLabels[selected.delivery]],
                         ["Consent request",selected.requestId]].filter(([,value]) => value).map(([key,value]) =>
                         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
                 </dl>
                 {selected.status === "DRAFT" && <p className="loan-help">Submitting shares these details with {terms.fiuId}. Your bank records remain private until you approve a separate consent request.</p>}
-                {declining && <label>Reason for declining<textarea rows={2} maxLength={240} value={note} onChange={e => setNote(e.target.value)} /></label>}
+                {selected.status !== "DRAFT" && <Progress row={selected} lender={lender} />}
+                {action && <div className="loan-compose">
+                    <label>{prompts[action]}<textarea autoFocus rows={3} maxLength={240} value={note} onChange={e => setNote(e.target.value)} /></label>
+                    <small>Visible to both parties. Keep bank details, passwords and OTPs private. {note.length}/240</small>
+                </div>}
                 <footer>
                     {!lender && selected.status === "DRAFT" && <>
                         <button disabled={busy} className="cc-btn danger" onClick={() => change("delete")}><FiTrash2 /> Delete draft</button>
@@ -136,12 +191,27 @@ export default function LoanDesk({ lender = false, onConsents }) {
                         <button disabled={busy} className="cc-btn danger" onClick={() => change("withdraw")}>Withdraw application</button>}
                     {lender && selected.status === "SUBMITTED" &&
                         <button disabled={busy} className="cc-btn primary" onClick={() => change("review")}>Start review <FiArrowRight /></button>}
-                    {lender && selected.status === "UNDER_REVIEW" && (declining ? <>
-                        <button className="cc-btn" disabled={busy} onClick={() => setDeclining(false)}>Cancel</button>
-                        <button disabled={busy || !note.trim()} className="cc-btn danger" onClick={() => change("decline")}>Confirm decline</button></> : <>
-                        <button className="cc-btn danger" onClick={() => setDeclining(true)}>Decline</button>
-                        <button className="cc-btn primary" onClick={() => navigate("/fiu/requests/new?application=" + ref)}>Request financial data <FiArrowRight /></button></>)}
-                    {selected.requestId && <button className="cc-btn primary" onClick={() => lender ?
+                    {action ? <>
+                        <button className="cc-btn" disabled={busy} onClick={() => open(ref)}>Cancel</button>
+                        <button disabled={busy || !note.trim()} className={"cc-btn " + (action === "decline" ? "danger" : "positive")}
+                            onClick={() => change(action)}>{buttons[action]}</button>
+                    </> : <>
+                        {selected.status !== "DRAFT" && <button className="cc-btn" disabled={busy} onClick={() => refresh()}><FiRefreshCw /> Refresh</button>}
+                        {lender && (["UNDER_REVIEW","REPORT_REVIEWED","NEEDS_INFO"].includes(selected.status) ||
+                            (selected.status === "CONSENT_REQUESTED" && blocked.includes(selected.delivery))) &&
+                            <button disabled={busy} className="cc-btn danger" onClick={() => setAction("decline")}>Decline</button>}
+                        {lender && selected.status === "UNDER_REVIEW" &&
+                            <button disabled={busy} className="cc-btn primary" onClick={() => navigate("/fiu/requests/new?application=" + ref)}>Request financial data <FiArrowRight /></button>}
+                        {!lender && selected.status === "NEEDS_INFO" &&
+                            <button disabled={busy} className="cc-btn primary" onClick={() => setAction("reply")}>Reply to lender</button>}
+                        {lender && selected.delivery === "DATA_RECEIVED" && ["CONSENT_REQUESTED","REPORT_REVIEWED"].includes(selected.status) &&
+                            <button disabled={busy} className="cc-btn primary" onClick={() => navigate("/fiu/requests/" + encodeURIComponent(selected.requestId) + "/data")}>Review report</button>}
+                        {lender && selected.status === "REPORT_REVIEWED" && selected.delivery === "DATA_RECEIVED" && <>
+                            <button disabled={busy} className="cc-btn" onClick={() => setAction("ask")}>Ask for information</button>
+                            <button disabled={busy} className="cc-btn positive" onClick={() => setAction("approve")}><FiCheck /> Approve loan</button>
+                        </>}
+                    </>}
+                    {!action && selected.requestId && <button className="cc-btn" onClick={() => lender ?
                         navigate("/fiu/requests/" + encodeURIComponent(selected.requestId)) : onConsents(selected.requestId)}>
                         View consent request <FiArrowRight /></button>}
                 </footer>
@@ -163,7 +233,7 @@ export default function LoanDesk({ lender = false, onConsents }) {
                             <span><strong>{lender ? row.applicant.name : row.terms.fiuId}</strong><small>{row.reference}</small></span>
                             <span>{row.terms.loanType}<small>{date(row.submittedAt || row.updatedAt)}</small></span>
                             <strong>{money.format(row.terms.amount)}</strong>
-                            <span className="loan-status" data-state={row.status}>{stages[row.status]}</span><FiArrowRight />
+                            <span className="loan-status" data-state={row.status}>{statusLabel(row)}</span><FiArrowRight />
                         </button>) : <div className="loan-empty"><FiFileText /><strong>{rows.length ? "No matching applications" : "No applications yet"}</strong>
                             <p>{rows.length ? "Try another search or status." : lender ? "Applications submitted to your institution will appear here." : "Start a draft and review it before sending it to a lender."}</p></div>}
                 </section>

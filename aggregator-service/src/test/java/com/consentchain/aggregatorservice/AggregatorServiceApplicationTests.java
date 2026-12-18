@@ -234,4 +234,50 @@ class AggregatorServiceApplicationTests {
         consent.setExpiresAt(LocalDateTime.now().plusHours(1));
         consent.setStatus(ConsentStatus.REVOKED);
         assertThrows(conflict, () -> loans.transition(ref,"approve",ready,"Revoked",fiu));
-        if ("approve".equals(outc
+        if ("approve".equals(outcome)) consent.setStatus(ConsentStatus.ACTIVE);
+        var decision = loans.transition(ref,outcome,ready,"Decision explanation",fiu);
+        var visible = loans.queue(customer).applications().get(0);
+        assertEquals("approve".equals(outcome) ? "APPROVED" : "DECLINED", visible.status());
+        assertEquals("Decision explanation", visible.decisionNote());
+        assertEquals("Salaried",visible.history().get(5).note());
+        assertEquals(7,visible.history().size());
+        assertThrows(conflict, () -> loans.transition(ref,"decline",decision.terms().revision(),"Overwrite",fiu));
+    }
+
+    @Test
+    @Transactional
+    void applicationDraftIsPrivateAndEditableUntilSubmission() {
+        User u = new User();
+        u.setName("Draft owner");
+        u.setUsername("draft-demo");
+        u.setEmail("draft@example.invalid");
+        u.setPassword("unused-test-value");
+        u.setRole(Role.USER);
+        u.setPanNumber("ABCDE4567Z");
+        users.save(u);
+        var customer = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(u.getId(),"draft-demo","USER",null);
+        var other = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(-1L,"other","USER",null);
+        var lender = new com.consentchain.aggregatorservice.security.AuthenticatedPrincipal(80L,"fiu","FIU","BAJAJ");
+        var form = new com.consentchain.aggregatorservice.application.LoanApplicationService.Form(
+                "BAJAJ","Home",java.math.BigDecimal.TEN,12,java.math.BigDecimal.ONE,"Salaried","First home",null);
+        var draft = loans.save(null,form,customer);
+        var ref = draft.reference();
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> loans.delete(ref,other));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> loans.transition(ref,"review",0,null,lender));
+        var updated = loans.save(ref,draft.terms(),customer);
+        assertTrue(updated.terms().revision() > draft.terms().revision());
+        loans.delete(ref,customer);
+        assertTrue(loans.queue(customer).applications().isEmpty());
+        var next = loans.save(null,form,customer);
+        var submitted = loans.transition(next.reference(),"submit",next.terms().revision(),null,customer);
+        assertEquals("WITHDRAWN", loans.transition(next.reference(),"withdraw",submitted.terms().revision(),null,customer).status());
+    }
+
+    private boolean active() {
+        return consents.existsByConsentIdAndStatusAndExpiresAtAfter("C-REVOKE", ConsentStatus.ACTIVE, LocalDateTime.now());
+    }
+
+    private long confirmations() {
+        return logs.findAll().stream().filter(log -> log.getDescription().equals("FIP confirmed revocation of consent C-REVOKE")).count();
+    }
+}
