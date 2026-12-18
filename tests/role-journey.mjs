@@ -100,6 +100,11 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     assert.equal((await request(item,"GET",provider)).status,"CONSENT_APPROVED");
     assert.ok(!(await request(consent,"GET",provider)).user);
     await request(execute,"POST",other,undefined,[403]);
+    await request(execute,"POST",owner,undefined,[400]);
+    await request(item+"/bank-review","POST",lender,{decision:"VERIFIED"},[403]);
+    await request(item+"/bank-review","POST",provider,{decision:"HOLD"});
+    await request(execute,"POST",owner,undefined,[400]);
+    await request(item+"/bank-review","POST",provider,{decision:"VERIFIED",previous:"HOLD"});
     console.log("PASS request idempotency, owner approval and FIP visibility");
     await request(execute,"POST",owner);
     await request(execute,"POST",owner);

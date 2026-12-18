@@ -33,6 +33,17 @@ public class AaDataRequest {
     @Column(name = "approved_account_id")
     private Long approvedAccountId;
 
+    @Column(length = 16) private String bankReview;
+    private LocalDateTime bankReviewedAt;
+    private Long bankReviewerId;
+    public String getBankReview() { return bankReview; }
+    public LocalDateTime getBankReviewedAt() { return bankReviewedAt; }
+    public void review(String result, Long reviewer) {
+        bankReview = result;
+        bankReviewedAt = LocalDateTime.now();
+        bankReviewerId = reviewer;
+    }
+
     public Long getApprovedAccountId() { return approvedAccountId; }
     public void setApprovedAccountId(Long id) { approvedAccountId = id; }
 

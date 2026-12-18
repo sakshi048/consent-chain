@@ -10,7 +10,7 @@ import "./FipDashboard.css";
 const panel = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 function Status({ value }) {
-    const labels = { CONSENT_APPROVED: "Approved · awaiting delivery", DATA_REQUESTED: "In fulfillment", DATA_RECEIVED: "Data delivered", FULFILLMENT_FAILED: "Delivery failed", PENDING_CONSENT: "Waiting for consent", REJECTED: "Rejected", ACTIVE: "Active", REVOKED: "Revoked", EXPIRED: "Expired" };
+    const labels = { CONSENT_APPROVED: "Consent approved", DATA_REQUESTED: "In fulfillment", DATA_RECEIVED: "Data delivered", FULFILLMENT_FAILED: "Delivery failed", PENDING_CONSENT: "Waiting for consent", REJECTED: "Rejected", ACTIVE: "Active", REVOKED: "Revoked", EXPIRED: "Expired" };
     const text = labels[value] || String(value || "UNKNOWN").replaceAll("_", " ");
     const cls = ["DATA_RECEIVED", "ACTIVE", "CONSENT_APPROVED"].includes(value)
         ? "bg-emerald-100 text-emerald-800"
@@ -31,7 +31,33 @@ function shortHash(value) {
     return hash.length > 24 ? `${hash.slice(0, 12)}…${hash.slice(-8)}` : hash;
 }
 
-function RequestDetails({ selected, consent, auditEvents, onBack }) {
+function BankReview({ request, onReviewed }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    async function review(decision) {
+        setBusy(true);
+        setError("");
+        try {
+            const result = await api("aa", "/aa/data-requests/" + encodeURIComponent(request.requestId) + "/bank-review",
+                { method: "POST", body: { decision, previous: request.bankReview || null } });
+            onReviewed(result);
+        } catch (e) { setError(e.message); }
+        finally { setBusy(false); }
+    }
+    return <section className="rounded-xl border border-slate-200 bg-white p-5 my-4">
+        <h3 className="font-semibold">Account verification · {request.bankReview || "Pending"}</h3>
+        {request.bankReviewedAt && <p>{date(request.bankReviewedAt,true)}</p>}
+        {request.status === "CONSENT_APPROVED" && request.bankReview !== "VERIFIED" &&
+            <><p className="text-sm my-3">Review the purpose, dates and scopes. Verification checks the active consent and account link. Only the customer can release records.</p>
+            <div className="flex gap-2 flex-wrap">
+                {!request.bankReview && <button disabled={busy} className="cc-btn danger" onClick={() => review("HOLD")}>Place on hold</button>}
+                <button disabled={busy} className="cc-btn positive" onClick={() => review("VERIFIED")}>Verify account</button>
+            </div></>}
+        {error && <p role="alert">{error}</p>}
+    </section>;
+}
+
+function RequestDetails({ selected, consent, auditEvents, onBack, onReviewed }) {
     if (!selected) return <section className={`${panel} fip-detail-card`}><p className="fip-empty-state">Loading request details…</p></section>;
     const scopes = Array.isArray(consent?.dataScopes) ? consent.dataScopes.join(", ") : Array.isArray(selected.dataScopes) ? selected.dataScopes.join(", ") : selected.dataScopes || "—";
     return <div className="fip-request-detail-page">
@@ -54,6 +80,7 @@ function RequestDetails({ selected, consent, auditEvents, onBack }) {
                 <div><dt>Consent expires</dt><dd>{date(consent?.expiresAt)}</dd></div>
             </dl>
                 {selected.consentId && <ConsentTimeline key={selected.consentId} consentId={selected.consentId} />}
+            {(selected.bankReview || selected.status === "CONSENT_APPROVED") && <BankReview key={selected.requestId} request={selected} onReviewed={onReviewed} />}
             {selected.consentId && <details className="fip-audit-accordion"><summary>Blockchain audit <span>{auditEvents.length}</span></summary>{auditEvents.length ? <div className="fip-audit-events">{auditEvents.map((event, index) => <article key={`${event.eventType}-${index}`}><div><strong>{event.eventType}</strong><Status value={event.status} /></div><p>{date(event.recordedAt, true)}</p><p title={event.transactionHash || "Transaction hash unavailable"}>Transaction: {shortHash(event.transactionHash)}</p><p className="fip-audit-verified">{event.verifiedOnChain === true ? "Verified" : "Not verified"}</p>{event.message && <p>{event.message}</p>}</article>)}</div> : <p className="fip-empty-state">No blockchain audit events are available yet.</p>}</details>}
             </section>
         </div>
@@ -157,7 +184,7 @@ export default function FipDashboard() {
                     <span className="fip-request-mark"><FiActivity /></span><span className="fip-recent-main"><strong>{request.requestId}</strong><small>{request.purpose || "Data request"} <i>·</i> {request.consentId || "Consent record pending"}</small></span><Status value={request.status} /><FiArrowRight className="fip-row-arrow" />
                 </button>)}</div>}
                 {recentRequests.length > 0 && <div className="fip-note"><span>Consent decisions stay with the AA user.</span><span>FIP reviews authorized requests and delivery status.</span></div>}
-            </section> : isDetailView ? <RequestDetails selected={selected?.requestId === requestId ? selected : null} consent={consent} auditEvents={auditEvents} onBack={() => navigate("/fip/requests")} /> : <section className={`${panel} fip-queue-panel overflow-hidden`}>
+            </section> : isDetailView ? <RequestDetails onReviewed={row => { setSelected(row); setRequests(prev => prev.map(r => r.requestId === row.requestId ? row : r)); }} selected={selected?.requestId === requestId ? selected : null} consent={consent} auditEvents={auditEvents} onBack={() => navigate("/fip/requests")} /> : <section className={`${panel} fip-queue-panel overflow-hidden`}>
                 <div className="fip-section-heading"><div><p className="fip-eyebrow">REVIEW & TRACE</p><h2>Request queue</h2><p>Authorized requests routed to this FIP.</p></div><div className="fip-queue-tools"><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter requests by status"><option value="ALL">All statuses</option><option value="CONSENT_APPROVED">Approved</option><option value="DATA_REQUESTED">In fulfillment</option><option value="DATA_RECEIVED">Data delivered</option><option value="FULFILLMENT_FAILED">Delivery failed</option><option value="REVOKED">Revoked</option></select><input value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Search requests" aria-label="Search requests" /></div></div>
                 {loading ? <p className="fip-empty-state">Loading requests…</p> : visibleRequests.length === 0 ? <p className="fip-empty-state">{requests.length ? "No requests match these filters." : "No consent requests have reached this institution yet."}</p> : <div className="fip-table-wrap"><table className="fip-request-table text-left text-sm"><colgroup><col className="request-col" /><col className="purpose-col" /><col className="consent-col" /><col className="requested-col" /><col className="status-col" /><col className="action-col" /></colgroup><thead><tr><th>Request</th><th>Purpose</th><th>Consent ID</th><th>Requested</th><th>Request status</th><th>Details</th></tr></thead><tbody>{visibleRequests.map((request) => <tr key={request.requestId} className="fip-table-row"><td className="fip-request-id">{request.requestId}</td><td className="fip-purpose-cell">{request.purpose || "—"}</td><td className="fip-consent-cell">{request.consentId || "—"}</td><td className="fip-date-cell">{date(request.createdAt)}</td><td><Status value={request.status} /></td><td><button type="button" className="fip-row-detail-button" onClick={() => openRequest(request)}>View details <FiArrowRight /></button></td></tr>)}</tbody></table></div>}
             </section>}

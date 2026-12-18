@@ -115,6 +115,9 @@ public class DataRequestExecutionService {
         // DATA REQUESTED
         // -----------------------------------------------------
 
+        if (request.getApprovedAccountId() != null && !"VERIFIED".equals(request.getBankReview())) {
+            throw new IllegalStateException("The bank must verify the linked account before delivery.");
+        }
         audit.record(request.getConsentId(), null, AuditAction.DELIVERY_REQUESTED,
                 "Delivery requested for " + requestId);
         request.setStatus(DataRequestStatus.DATA_REQUESTED);

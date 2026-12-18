@@ -19,7 +19,7 @@ public record InstitutionDataRequestResponse(
         LocalDateTime createdAt,
         int fulfillmentAttempts,
         LocalDateTime lastAttemptAt,
-        String lastError,
+        String lastError, String bankReview, LocalDateTime bankReviewedAt,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Long approvedAccountId) {
 
     public static InstitutionDataRequestResponse from(AaDataRequest request) {
@@ -30,6 +30,6 @@ public record InstitutionDataRequestResponse(
         return new InstitutionDataRequestResponse(request.getRequestId(), request.getFiuId(), request.getPurpose(),
                 request.getDataScopes(), request.getFromDate(), request.getToDate(), request.getConsentId(), request.getFipId(),
                 request.getStatus(), request.getCreatedAt(), request.getFulfillmentAttempts(),
-                request.getLastAttemptAt(), request.getLastError(), owner ? request.getApprovedAccountId() : null);
+                request.getLastAttemptAt(), request.getLastError(), request.getBankReview(), request.getBankReviewedAt(), owner ? request.getApprovedAccountId() : null);
     }
 }
