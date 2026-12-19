@@ -51,9 +51,38 @@ class DataRequestExecutionSecurityTest {
     void rejectsAccountIdNotOwnedByRequestUser() {
         AaDataRequest request = request(DataRequestStatus.CONSENT_APPROVED);
         when(requests.findByRequestIdForUpdate("REQ-1")).thenReturn(Optional.of(request));
+        request.setApprovedAccountId(99L);
         when(accounts.findByIdAndUserId(99L, 7L)).thenReturn(Optional.empty());
         assertThrows(RuntimeException.class, () -> service.executeDataRequest("REQ-1", 99L));
         verifyNoInteractions(fip, fiu);
+    }
+
+    @Test
+    void rejectsMissingSelectionEvenForVerifiedRequests() {
+        var r = request(DataRequestStatus.CONSENT_APPROVED);
+        r.setApprovedAccountId(null);
+        when(requests.findByRequestIdForUpdate("REQ-1")).thenReturn(Optional.of(r));
+        assertThrows(IllegalArgumentException.class, () -> service.executeDataRequest("REQ-1", 10L));
+        verifyNoInteractions(accounts, fip, fiu);
+    }
+
+    @Test
+    void discardsDataWhenConsentEndsDuringFetch() {
+        var r = request(DataRequestStatus.CONSENT_APPROVED);
+        var account = new LinkedBankAccount();
+        account.setAccountNumber("12345678");
+        account.setBankName("HDFC");
+        account.setStatus("LINKED");
+        when(requests.findByRequestIdForUpdate("REQ-1")).thenReturn(Optional.of(r));
+        when(accounts.findByIdAndUserId(10L, 7L)).thenReturn(Optional.of(account));
+        when(consents.existsByConsentIdAndStatusAndExpiresAtAfter(eq("C-1"), eq(ConsentStatus.ACTIVE), any()))
+                .thenReturn(true, false);
+        when(fip.fetchAccountData("12345678", "C-1", "HDFC")).thenReturn("private-data");
+        assertEquals(false, service.executeDataRequest("REQ-1", 10L).get("success"));
+        assertEquals("Consent ended before delivery", r.getLastError());
+        verify(fiu).sendDataRequestResult(eq("REQ-1"), eq("C-1"), eq("BAJAJ"),
+                eq("FULFILLMENT_FAILED"), eq(java.util.Map.of("message", r.getLastError())));
+        verifyNoMoreInteractions(fiu);
     }
 
     @Test
@@ -106,6 +135,8 @@ class DataRequestExecutionSecurityTest {
         AaDataRequest request = new AaDataRequest();
         request.setRequestId("REQ-1");
         request.setUserId(7L);
+        request.setApprovedAccountId(10L);
+        request.review("VERIFIED", 11L);
         request.setFiuId("BAJAJ");
         request.setFipId("HDFC");
         request.setPurpose("Demo");

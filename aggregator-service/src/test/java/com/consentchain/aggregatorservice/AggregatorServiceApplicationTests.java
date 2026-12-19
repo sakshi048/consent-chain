@@ -29,6 +29,36 @@ class AggregatorServiceApplicationTests {
     void contextLoads() {
     }
 
+    @Autowired jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    @Transactional
+    void aStaleApprovalCannotReactivateExpiredConsent() {
+        User owner = new User();
+        owner.setName("Test owner");
+        owner.setUsername("expiry-race");
+        owner.setEmail("expiry-race@example.invalid");
+        owner.setPassword("unused-test-value");
+        owner.setRole(Role.USER);
+        users.save(owner);
+        Consent pending = new Consent();
+        pending.setConsentId("C-STALE");
+        pending.setRequestId("REQ-STALE");
+        pending.setUser(owner);
+        pending.setStatus(ConsentStatus.PENDING);
+        pending.setExpiresAt(LocalDateTime.now().minusSeconds(1));
+        consents.saveAndFlush(pending);
+        entityManager.clear();
+
+        expiry.expireDue();
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(ConsentStatus.EXPIRED, consents.findByConsentId("C-STALE").orElseThrow().getStatus());
+        pending.setStatus(ConsentStatus.ACTIVE);
+        assertThrows(org.springframework.orm.ObjectOptimisticLockingFailureException.class,
+                () -> consents.saveAndFlush(pending));
+    }
+
     @MockBean FipClientService bank;
     @Autowired UserRepository users;
     @Autowired ConsentRepository consents;

@@ -38,6 +38,7 @@ class FipDataPolicyTest {
         consent.setDataScope("ACCOUNT,TRANSACTIONS");
         consent.setCustomerPan("ABCDE1234F");
         consent.setFipId("HDFC");
+        consent.setApprovedAccountId(8L);
         consent.setFromDate(LocalDate.of(2026, 1, 1));
         consent.setToDate(LocalDate.of(2026, 1, 31));
         account = new Account();
@@ -50,6 +51,18 @@ class FipDataPolicyTest {
         Customer customer = new Customer();
         customer.setPanNumber("ABCDE1234F");
         when(customers.findById(12L)).thenReturn(Optional.of(customer));
+    }
+
+    @Test
+    void blocksUnboundAndSameBankSiblingAccountsAcrossScopes() {
+        consent.setDataScope("ACCOUNT,TRANSACTIONS,LOANS");
+        for (Long approved : new Long[]{null, 9L}) {
+            consent.setApprovedAccountId(approved);
+            assertThrows(IllegalArgumentException.class, () -> service.fetchAccountData("AC0008", "C-1"));
+            assertThrows(IllegalArgumentException.class, () -> service.fetchTransactions("AC0008", "C-1", null, null));
+            assertThrows(IllegalArgumentException.class, () -> service.fetchLoanHistory("AC0008", "C-1"));
+        }
+        verifyNoInteractions(transactions, loans);
     }
 
     @Test

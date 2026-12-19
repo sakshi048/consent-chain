@@ -19,7 +19,7 @@ class FipConsentServiceTest {
         ConsentArtefactRepository repository = mock(ConsentArtefactRepository.class);
         when(repository.findByConsentId("C-1")).thenReturn(Optional.of(consent));
 
-        ConsentArtefact result = new FipConsentService(repository).revokeConsent("C-1");
+        ConsentArtefact result = new FipConsentService(mock(), mock(), repository).revokeConsent("C-1");
 
         assertSame(consent, result);
         verify(repository, never()).save(any());
