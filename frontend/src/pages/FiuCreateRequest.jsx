@@ -5,6 +5,7 @@ import { FiArrowLeft, FiCalendar, FiCheck, FiFileText, FiUser } from "react-icon
 import { api } from "../api";
 import PortalShell from "../components/layout/PortalShell";
 import "./FiuCreateRequest.css";
+import "./LendingWorkspace.css";
 
 const scopes = ["ACCOUNT", "TRANSACTIONS", "LOANS"];
 const asLocalDateInput = (value) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
@@ -26,7 +27,7 @@ export default function FiuCreateRequest() {
     ]}>
         {reference ? <RequestForm key={reference} reference={reference} /> :
             <main className="role-dashboard fiu-create-page mx-auto max-w-6xl px-5 py-8">
-                <header className="fiu-create-heading"><p className="fiu-create-eyebrow">LENDING</p>
+                <header className="fiu-create-heading">
                     <h1>Loan applications</h1><p>Review a submitted application before requesting financial records.</p></header>
                 <LoanDesk lender />
             </main>}
@@ -67,7 +68,7 @@ function RequestForm({ reference }) {
 
     return <main className="role-dashboard fiu-create-page mx-auto max-w-6xl px-5 py-8">
             <button type="button" className="fiu-create-back" onClick={() => navigate("/fiu/applications")}><FiArrowLeft /> Back to applications</button>
-            <header className="fiu-create-heading"><p className="fiu-create-eyebrow">NEW DATA REQUEST</p><h1>Create a request</h1><p>The applicant chooses which account to share. Submission sends a consent request.</p></header>
+            <header className="fiu-create-heading"><h1>Request financial data</h1><p>The applicant chooses which account to share. Submission sends a consent request.</p></header>
             {error && <div role="alert" className="cc-access-warning">{error}</div>}
             {!application ? !error && <p role="status">Checking the application…</p> : <div className="fiu-compose">
                 <form className="fiu-create-card" onSubmit={submit}>
@@ -98,7 +99,7 @@ function RequestForm({ reference }) {
                     <dt>Requested period</dt><dd>{form.fromDate || "Start"} to {form.toDate || "End"}</dd>
                 </dl>
                 <h3>What happens next?</h3>
-                <p>The customer reviews your request and selects one eligible account. You receive records only after they confirm delivery.</p>
+                <p>The customer reviews your request and selects one eligible account. After bank verification, the customer confirms delivery.</p>
             </aside>
             </div>}
         </main>;

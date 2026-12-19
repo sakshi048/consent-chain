@@ -1,0 +1,65 @@
+.portal-shell .portal-workspace { isolation:isolate; }
+.review-art {
+  position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden;
+  color:var(--art-color,#99532c); opacity:.09; contain:strict;
+}
+.review-art svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.25; }
+.review-art[data-art="Waves"] svg { width:120%; margin-left:-10%; }
+.review-art :is(.art-pulse,circle) { stroke-linecap:round; stroke-width:4; }
+.review-art .art-pulse { stroke-dasharray:3 97; }
+.review-art[data-art="Data Streams"] .art-pulse { stroke-dasharray:.15 2 .15 2 .15 95.55; stroke-width:7; }
+.review-art circle { fill:currentColor; }
+.review-art .art-field { position:absolute; inset:0; }
+.review-art[data-art="Mesh Grid"] .art-field {
+  background:radial-gradient(circle,currentColor 2px,transparent 2.6px) -28px -28px /56px 56px,
+    linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0 /56px 56px,
+    linear-gradient(currentColor 1px,transparent 1px) 0 0 /56px 56px;
+  mask-image:linear-gradient(110deg,#000c, #0007 47%,#000d);
+}
+.review-art[data-art="Mesh Grid"] .art-field::before {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(circle,currentColor 1px,transparent 7px) -84px -84px /168px 168px;
+  opacity:.6;
+}
+.review-art[data-art="Mesh Grid"] .art-field::after {
+  content:""; position:absolute; inset:-50%;
+  background:radial-gradient(ellipse closest-side,currentColor,transparent);
+  width:55%; height:80%;
+}
+.review-art[data-art="Aurora Gradient"] .art-field {
+  inset:-20%;
+  background:radial-gradient(ellipse at 20% 35%,#2563eb,transparent 46%),
+    radial-gradient(ellipse at 82% 35%,#0d9488,transparent 48%),
+    radial-gradient(ellipse at 55% 85%,#8256ed,transparent 48%);
+}
+.review-art[data-art="Security Radar"] .art-field {
+  inset:auto -20vmax -26vmax auto; width:85vmax; height:85vmax;
+  border-radius:50%; mask-image:radial-gradient(closest-side,#000 60%,transparent);
+  background:conic-gradient(transparent 75%,currentColor),repeating-radial-gradient(circle,transparent 0 74px,currentColor 75px,transparent 76px);
+}
+.review-art[data-art="Security Radar"] .art-field::after {
+  content:""; position:absolute; inset:0; border:3px solid; border-radius:50%;
+}
+@keyframes cc-flow { to { stroke-dashoffset:-100; } }
+@keyframes cc-sweep { to { transform:translate(175%,155%); } }
+@keyframes cc-ping { from { transform:scale(.12); } to { transform:scale(1); opacity:0; } }
+@keyframes cc-spin { to { transform:rotate(1turn); } }
+@keyframes cc-float { from { transform:translate(-3%,-4%); } to { transform:translate(4%,5%); } }
+@keyframes cc-glow { 50% { opacity:.25; } }
+@media(prefers-reduced-motion:no-preference) {
+  .review-art .art-pulse { animation:cc-flow 24s linear infinite; }
+  .review-art[data-art="Mesh Grid"] .art-field::after { animation:cc-sweep 18s ease-in-out infinite alternate; }
+  .review-art[data-art="Security Radar"] .art-field { animation:cc-spin 36s linear infinite; }
+  .review-art[data-art="Security Radar"] .art-field::after { animation:cc-ping 12s ease-out infinite; }
+  .review-art[data-art="Aurora Gradient"] .art-field,.review-art[data-art="Waves"] svg,.review-art .node-field {
+    animation:cc-float 19s ease-in-out infinite alternate;
+  }
+  .review-art .node-field circle,.review-art[data-art="Mesh Grid"] .art-field::before { animation:cc-glow 7s ease-in-out infinite; }
+  .review-art[data-paused=true] *, .review-art[data-paused=true] *::before, .review-art[data-paused=true] *::after { animation-play-state:paused !important; }
+}
+@media(min-width:681px) {
+  .portal-shell .portal-sidebar { z-index:1; }
+}
+@media print {
+  .review-art { display:none; }
+}

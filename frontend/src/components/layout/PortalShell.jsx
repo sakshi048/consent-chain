@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   FiActivity, FiBriefcase, FiFileText, FiGrid,
   FiLayers, FiLink2, FiLogOut, FiRefreshCw, FiShield, FiUser, FiUsers,
-  FiMenu, FiX,
+  FiMenu, FiX, FiPause, FiPlay,
 } from "react-icons/fi";
 import { clearSession, getSession } from "../../session";
 import ConsentChainLogo from "../ConsentChainLogo";
@@ -14,6 +14,8 @@ import { BankLogo } from "../BankBrand";
 import { hasBankBrand } from "../bankBrandUtils";
 import "./portal.css";
 import "./workspace.css";
+import PortalArt from "./PortalArt";
+import "./identity.css";
 
 const iconMap = {
   dashboard: FiGrid,
@@ -31,6 +33,18 @@ const roleNames = { USER: "Account Aggregator", FIU: "Financial Information User
 
 export default function PortalShell({ role, active = "dashboard", pageTitle, navItems, onNavSelect, children, showSidebarNote = true, showRefreshButton = true, compactNav = false }) {
   const navigate = useNavigate();
+  const motionKey = role === "ADMIN" ? "admin-grid-paused" : role === "FIU" ? "fiu-streams-paused" : "aa-streams-paused";
+  const motionName = role === "ADMIN" ? "background grid" : "data streams";
+  const [streamsPaused, setStreamsPaused] = useState(() => {
+    if (role === "FIP") return false;
+    try { return localStorage.getItem(motionKey) === "true"; }
+    catch { return false; }
+  });
+  function toggleStreams() {
+    setStreamsPaused(!streamsPaused);
+    try { localStorage.setItem(motionKey, String(!streamsPaused)); }
+    catch { /* In private mode the setting can stay local to the current page. */ }
+  }
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuButton = useRef(null);
   const sidebar = useRef(null);
@@ -86,13 +100,19 @@ export default function PortalShell({ role, active = "dashboard", pageTitle, nav
         </div>
       </aside>}
       <section className="portal-workspace">
+        {role !== "FIP" && <PortalArt paused={streamsPaused} styleName={{ USER: "Data Streams", ADMIN: "Mesh Grid", FIU: "Data Streams" }[role]} />}
         <header className="portal-topbar">
           <div className="portal-topbar-leading">{compactNav && <Link className="portal-topbar-brand" to={`/${role.toLowerCase()}/dashboard`} aria-label="ConsentChain home"><ConsentChainLogo dark size="compact" /></Link>}{!compactNav && <button ref={menuButton} aria-controls="workspace-nav" aria-expanded={mobileNavOpen} className="portal-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <FiX /> : <FiMenu />}</button>}<div className="portal-breadcrumb"><span>ConsentChain</span><b>/</b><strong>{pageTitle || roleNames[role] || role}</strong></div></div>
           <div className="portal-topbar-actions">
+            {role !== "FIP" && <button type="button" className="portal-icon-button customer-motion"
+              onClick={toggleStreams} aria-label={(streamsPaused ? "Play " : "Pause ") + motionName}
+              title={(streamsPaused ? "Play " : "Pause ") + motionName}>
+              {streamsPaused ? <FiPlay /> : <FiPause />}
+            </button>}
             {session && <Inbox key={session.role + session.username} session={session} />}
             {showRefreshButton && <button className="portal-icon-button" type="button" aria-label="Refresh current page" onClick={() => window.location.reload()}><FiRefreshCw /></button>}
             {institutionRole && compactNav
-              ? <div className="portal-institution-profile">{recognizedInstitution && <BankLogo name={institutionLabel} className="portal-bank-logo" />}<button className="portal-direct-signout" aria-label="Sign out" type="button" onClick={signOut}><FiLogOut /><span>Sign out</span></button></div>
+              ? <div className="portal-institution-profile">{recognizedInstitution ? <BankLogo name={institutionLabel} className="portal-bank-logo" /> : <strong className="portal-institution-name" title={institutionLabel}>{institutionLabel}</strong>}<button className="portal-direct-signout" aria-label="Sign out" type="button" onClick={signOut}><FiLogOut /><span>Sign out</span></button></div>
               : institutionRole
               ? recognizedInstitution
                 ? <BankLogo name={institutionLabel} className="portal-bank-logo" />

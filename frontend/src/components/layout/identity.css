@@ -1,0 +1,39 @@
+.portal-shell-fip {
+  --cc-warm:#f0f5fa; --cc-ink:#101c30; --cc-line:#dce8f5; --paper:#f7faff;
+  --cc-accent:#1d4ed8; --cc-copper:#2563eb; --cc-copper-dark:#194bbd; --cc-focus:#2563eb;
+  --rail-ink:#101c30; --rail-accent:#a5d4ff; --art-color:#2563eb; --tint:#dce8f5;
+  --card-shadow:0 1px 3px #101c3008,0 6px 22px #101c3006;
+}
+.portal-shell-fiu {
+  --cc-warm:#f0f7f6; --cc-ink:#102e35; --cc-line:#d5ebe7; --paper:#f6fbfa;
+  --cc-accent:#086453; --cc-copper:#087f71; --cc-copper-dark:#105249; --cc-focus:#087f71;
+  --rail-ink:#102e35; --rail-accent:#82e3c8; --art-color:#087f71; --tint:#d5ebe7;
+}
+.portal-shell-admin {
+  --cc-warm:#f5f4f1; --cc-ink:#292b30; --cc-line:#e8e3dc;
+  --cc-accent:#81522d; --cc-copper:#956439; --rail-ink:#22252b; --rail-accent:#e4b889;
+  --art-color:#926138; --tint:#f3e8dc;
+}
+.portal-shell:is(.portal-shell-fip,.portal-shell-fiu,.portal-shell-admin) {
+  --action-primary:var(--cc-copper);
+  --action:var(--cc-accent);
+  --ink:var(--cc-ink);
+}
+.portal-shell-compact-nav :is(.portal-topbar,.portal-top-nav),.portal-shell-admin .portal-sidebar { background:var(--rail-ink); }
+.portal-shell-compact-nav .portal-top-nav-item.is-active,.portal-shell-admin .portal-nav-item.is-active svg { color:var(--rail-accent); }
+.portal-shell-compact-nav .portal-top-nav-item.is-active::after { background:var(--rail-accent); }
+.portal-shell-compact-nav .portal-page-content h1 { color:var(--cc-ink); }
+.portal-shell-compact-nav :is(.record-copy:hover,.fiu-request-mark,.fip-request-mark,.fiu-row-detail-button:hover) { background:var(--tint); }
+.portal-shell-compact-nav :is(button,a,input,select):focus-visible { outline-color:var(--cc-focus); }
+.portal-shell-compact-nav .portal-topbar button:focus-visible { outline-color:var(--rail-accent); }
+.portal-shell:is(.portal-shell-compact-nav,.portal-shell-admin) .portal-page-content :is(.fiu-stat-card:first-child,.fip-stat-card:first-child,.admin-metric-card:first-child) > span:first-child { color:var(--rail-accent); }
+.portal-shell-fiu .portal-page-content .fiu-stat-card:first-child,.portal-shell-admin .portal-page-content .admin-metric-card:first-child {
+  background:repeating-radial-gradient(ellipse 60% 105% at 110% 140%,transparent 0 7px,#ffffff27 8px,transparent 9px 12px) bottom right/45% 65% no-repeat,var(--rail-ink);
+}
+.portal-shell-fiu .portal-page-content :is(.fiu-row-detail-button,.fiu-link-button,.fiu-recent-main strong,.fiu-row-arrow,.fiu-refresh-button) { color:var(--cc-accent); border-color:var(--cc-line); }
+.portal-shell-fiu .portal-page-content .fiu-section-heading { background:var(--paper); }
+.portal-shell-fiu .portal-page-content :is(.fiu-new-request-button,.fiu-submit-button,.cc-btn.primary) { --btn-hover:#105249; }
+.portal-shell-fiu .cc-overview [data-kind=BANK_REVIEW] { --segment:#087f71; }
+.portal-shell-fip .portal-page-content :is(.fip-refresh-button,.cc-history button,.fip-audit-accordion summary,.fip-audit-accordion summary span) { color:var(--cc-accent); border-color:var(--cc-line); }
+.portal-shell-fip .portal-page-content :is(.fip-refresh-button:hover,.fip-audit-accordion summary span) { background:var(--tint); }
+.portal-shell-fip .portal-page-content :is(.fip-detail-card,.bank-preview,.bank-inbox,.verification-panel,.fip-queue-panel) { box-shadow:0 0 0 1px #101c3008,var(--card-shadow); }

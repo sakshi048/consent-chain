@@ -1,0 +1,111 @@
+/* The lender workspace shares the portal grid and type scale. */
+.portal-shell-fiu {
+  --rail-ink:#082d37;
+  --rail-accent:#8af1d1;
+  --cc-warm:#eff6f6;
+  --cc-line:#dae8e9;
+  --cc-subtle:#536d74;
+  --cc-accent:#086855;
+  --paper:#f4faf9;
+  --card-shadow:0 1px 2px #09323809,0 5px 18px #09323806;
+}
+.portal-shell-fiu :is(.fiu-dashboard,.fiu-create-page) {
+  --fiu-copper:var(--cc-accent);
+  --fiu-graphite:var(--rail-ink);
+  --fiu-line:var(--cc-line);
+  --fiu-muted:var(--cc-subtle);
+}
+.portal-shell-fiu .portal-page-content :is(.fiu-page-heading,.fiu-create-heading) {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:16px;
+  padding:clamp(18px,2.1vw,28px);
+  background:linear-gradient(105deg,#0a3440 15%,#104958 70%,#075957);
+  margin-bottom:18px;
+}
+.portal-shell-fiu .portal-page-content :is(.fiu-page-heading,.fiu-create-heading)::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 0 0 35%;
+  background:repeating-radial-gradient(ellipse 76% 175% at 86% 166%,transparent 0 11px,#83f3d548 12px,transparent 13px 17px);
+  mask-image:linear-gradient(90deg,transparent,#000);
+}
+.portal-shell-fiu .portal-page-content h1 { color:white; font:600 clamp(25px,2.5vw,33px)/1.18 var(--cc-body); }
+.portal-shell-fiu .portal-page-content h1 + p { color:#d1e9eb; margin-top:6px; }
+.portal-shell-fiu .portal-page-content .fiu-page-heading { align-items:center; }
+.portal-shell-fiu .portal-page-content .fiu-page-heading .fiu-refresh-button {
+  background:#0732399c; color:white; border-color:#ffffff55;
+}
+.portal-shell-fiu .portal-page-content .fiu-page-heading .fiu-new-request-button {
+  background:#a3f3da; color:#063931; border-color:transparent;
+}
+.portal-shell-fiu .portal-page-content .fiu-page-heading button:hover { background:white; color:var(--rail-ink); }
+.portal-shell-fiu .portal-page-content .fiu-page-heading button:focus-visible { outline-color:white; }
+.portal-shell-fiu .portal-topbar .customer-motion { color:#d0f0ed; }
+.portal-shell-fiu .portal-page-content .fiu-stat-card { text-align:left; transition:transform .18s,box-shadow .18s; }
+.portal-shell-fiu .portal-page-content .fiu-stat-card:hover { transform:translateY(-2px); box-shadow:0 5px 18px #0c484917; }
+.portal-shell-fiu .portal-page-content .fiu-stat-card:not(:first-child) .fiu-stat-icon {
+  width:32px; height:32px; border-radius:10px; background:#e4f4f1; color:#07745e;
+}
+.portal-shell-fiu .portal-page-content .fiu-stat-card:nth-child(2) .fiu-stat-icon { color:#995409; background:#fff2d8; }
+.portal-shell-fiu .portal-page-content .fiu-stat-card:nth-child(3) .fiu-stat-icon { color:#275ea0; background:#e8f3ff; }
+.portal-shell-fiu .portal-page-content .fiu-recent-main strong { color:var(--rail-ink); font-size:14px; }
+.portal-shell-fiu .portal-page-content .fiu-recent-main small { color:var(--cc-subtle); }
+.portal-shell-fiu .portal-page-content :is(.fiu-request-mark,.fiu-create-section-title>span,.fiu-scope-option.is-selected,.fiu-row-detail-button:hover,.loan-identity,.fiu-data-cta,.report-mode) {
+  background:#e6f6f1; color:var(--cc-accent); border-color:#beded5;
+}
+.portal-shell-fiu .portal-page-content :is(.fiu-detail-card>header,.loan-list h2,.fiu-full-data-header,.fiu-section-heading) {
+  background:var(--paper); border-color:var(--cc-line);
+}
+.portal-shell-fiu .portal-page-content :is(.fiu-create-back,.fiu-back-link,.loan-back,.loan-list h2 small,.fiu-audit-accordion summary) { color:var(--cc-accent); }
+.portal-shell-fiu .portal-page-content :is(.loan-list h2 small,.loan-row:hover,.fiu-table-row:hover,.fiu-link-button:hover) { background:var(--paper); }
+.portal-shell-fiu .portal-page-content :is(.fiu-create-section,.fiu-section-heading,.fiu-detail-fields>div,.loan-row,.loan-facts>div,input,select,textarea) {
+  border-color:var(--cc-line); accent-color:var(--cc-accent);
+}
+.portal-shell-fiu .portal-page-content :is(input,select,textarea):focus-visible { box-shadow:0 0 0 3px #17867420; }
+.portal-shell-fiu .portal-page-content .fiu-preview { background:linear-gradient(150deg,#092f3b,#105653); }
+.portal-shell-fiu .portal-page-content .fiu-preview :is(h2,h3) { color:white; }
+.portal-shell-fiu .fiu-preview dt { color:var(--rail-accent); }
+.portal-shell-fiu .portal-page-content :is(.fiu-request-table,.cc-report table) th {
+  background:#123f4b; color:white; font-size:11px; letter-spacing:.04em; font-weight:600;
+}
+.portal-shell-fiu .portal-page-content .fiu-queue-panel .fiu-section-heading { justify-content:flex-start; gap:12px; }
+.portal-shell-fiu .fiu-queue-panel .fiu-section-heading>div { margin-right:auto; }
+.portal-shell-fiu .portal-page-content .fiu-queue-panel :is(input,select) { min-height:40px; background:white; }
+.portal-shell-fiu .portal-page-content :is(.fiu-detail-card,.fiu-compose>*,.fiu-detail-fields>div,.loan-toolbar>*,.loan-row>span,.fiu-detail-hero>div) { min-width:0; overflow-wrap:anywhere; }
+.portal-shell-fiu .portal-page-content .fiu-detail-hero { padding:18px 22px; border-inline-start:4px solid #079578; }
+.portal-shell-fiu .portal-page-content .fiu-detail-hero h2 { font-size:20px; }
+.portal-shell-fiu .portal-page-content .fiu-status { line-height:1.4; }
+.portal-shell-fiu .cc-report .report-mode { padding:8px 12px; border-radius:8px; }
+.portal-shell-fiu .cc-report .report-totals { background:var(--rail-ink); }
+.portal-shell-fiu .cc-report .report-totals dt { color:var(--rail-accent); }
+.portal-shell-fiu .fiu-create-fields.two-col { align-items:start; }
+@media(max-width:1080px) {
+  .portal-shell-fiu .portal-page-content .fiu-request-table { min-width:0; display:block; width:100%; }
+  .portal-shell-fiu .fiu-request-table :is(colgroup,thead) { display:none; }
+  .portal-shell-fiu .fiu-request-table tbody { display:block; }
+  .portal-shell-fiu .fiu-request-table .fiu-table-row {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 16px; padding:18px; align-items:start;
+  }
+  .portal-shell-fiu .portal-page-content .fiu-request-table td[data-label] {
+    display:grid; gap:4px; min-width:0; width:auto; text-align:left; padding:0; justify-items:start;
+  }
+  .portal-shell-fiu .fiu-request-table td[data-label]::before { content:attr(data-label); color:var(--cc-subtle); font-size:12px; }
+  .portal-shell-fiu .fiu-request-table td:last-child { align-self:end; }
+  .portal-shell-fiu .fiu-request-table td:last-child::before { display:none; }
+}
+@media(max-width:760px) {
+  .portal-shell-fiu .portal-page-content .fiu-recent-main small { white-space:normal; line-height:1.5; }
+  .portal-shell-fiu .portal-page-content .fiu-page-heading { align-items:stretch; gap:14px; }
+  .portal-shell-fiu .portal-page-content .fiu-page-heading button { font-size:12px; padding-inline:10px; }
+  .portal-shell-fiu .fiu-request-table .fiu-table-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .portal-shell-fiu .fiu-request-table .request-id-cell { grid-column:1/-1; }
+  .portal-shell-fiu .fiu-request-table .purpose-cell { grid-column:1/-1; }
+  .portal-shell-fiu .portal-page-content .fiu-request-table .record-id { max-width:100%; }
+  .portal-shell-fiu .portal-page-content .fiu-stat-card:not(:first-child) .fiu-stat-icon { display:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .portal-shell-fiu .customer-motion { display:none; }
+}
