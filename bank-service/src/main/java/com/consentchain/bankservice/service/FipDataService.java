@@ -106,6 +106,9 @@ public class FipDataService {
                 .orElseThrow(() ->
                         new RuntimeException(
                                 "Account not found"));
+        if (consent.getApprovedAccountId() == null || !consent.getApprovedAccountId().equals(account.getId())) {
+            throw new IllegalArgumentException("Account was not selected for this consent");
+        }
         String accountPan = customerRepository.findById(account.getCustomerId())
                 .map(customer -> customer.getPanNumber())
                 .orElse(null);

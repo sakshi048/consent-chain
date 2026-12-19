@@ -21,6 +21,8 @@ public class ConsentArtefact {
 
     private String dataScope;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long approvedAccountId;
     private String customerPan;
     private String fipId;
     private LocalDate fromDate;

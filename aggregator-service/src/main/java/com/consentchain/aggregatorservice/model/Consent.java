@@ -14,6 +14,11 @@ public class Consent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // A late registration acknowledgement must never overwrite a newer terminal decision.
+    @Version
+    @Column(name = "decision_version", nullable = false, columnDefinition = "bigint default 0")
+    private long decisionVersion;
+
     @Column(name = "consent_id", unique = true, nullable = false)
     private String consentId;
 

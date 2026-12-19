@@ -97,7 +97,7 @@ public class DataRequestExecutionService {
                     "A linked bank account must be selected");
         }
 
-        if (request.getApprovedAccountId() != null && !request.getApprovedAccountId().equals(linkedAccountId)) {
+        if (!linkedAccountId.equals(request.getApprovedAccountId())) {
             throw new IllegalArgumentException("Use the account selected when you approved this request");
         }
 
@@ -115,7 +115,7 @@ public class DataRequestExecutionService {
         // DATA REQUESTED
         // -----------------------------------------------------
 
-        if (request.getApprovedAccountId() != null && !"VERIFIED".equals(request.getBankReview())) {
+        if (!"VERIFIED".equals(request.getBankReview())) {
             throw new IllegalStateException("The bank must verify the linked account before delivery.");
         }
         audit.record(request.getConsentId(), null, AuditAction.DELIVERY_REQUESTED,
@@ -161,6 +161,11 @@ public class DataRequestExecutionService {
             }
             if (hasScope(scopes, "LOANS")) {
                 response.put("loans", fipDataService.fetchLoans(accountNumber, consentId, fipId));
+            }
+            // A partner fetch may outlast the grant.
+            if (!consents.existsByConsentIdAndStatusAndExpiresAtAfter(
+                    consentId, ConsentStatus.ACTIVE, LocalDateTime.now())) {
+                throw new IllegalStateException("Consent ended before delivery");
             }
             response.put("status", DataRequestStatus.DATA_RECEIVED);
             fiuClientService.sendDataRequestResult(requestId, consentId, request.getFiuId(), "DATA_RECEIVED", response);

@@ -5,6 +5,8 @@ import com.consentchain.bankservice.model.ConsentArtefact;
 import com.consentchain.bankservice.model.ConsentStatus;
 import com.consentchain.bankservice.repository.ConsentArtefactRepository;
 import org.springframework.stereotype.Service;
+import com.consentchain.bankservice.repository.AccountRepository;
+import com.consentchain.bankservice.repository.CustomerRepository;
 
 import java.time.LocalDateTime;
 
@@ -13,9 +15,14 @@ public class FipConsentService {
 
     private final ConsentArtefactRepository consentArtefactRepository;
 
-    public FipConsentService(
+    private final AccountRepository accounts;
+    private final CustomerRepository customers;
+
+    public FipConsentService(AccountRepository accounts, CustomerRepository customers,
             ConsentArtefactRepository consentArtefactRepository) {
 
+        this.accounts = accounts;
+        this.customers = customers;
         this.consentArtefactRepository =
                 consentArtefactRepository;
     }
@@ -60,10 +67,21 @@ public class FipConsentService {
             throw new RuntimeException("Customer identity and valid data period are required");
         }
 
+        if (request.getAccountNumber() == null || request.getAccountNumber().isBlank()) {
+            throw new IllegalArgumentException("An approved account is required");
+        }
+        var account = accounts.findByAccountNumber(request.getAccountNumber())
+                .filter(a -> a.getId() != null && request.getFipId() != null
+                        && request.getFipId().equalsIgnoreCase(a.getBankName()))
+                .filter(a -> customers.findById(a.getCustomerId())
+                        .map(c -> request.getCustomerPan().trim().equalsIgnoreCase(c.getPanNumber())).orElse(false))
+                .orElseThrow(() -> new IllegalArgumentException("Account does not match consent"));
+
         var existing = consentArtefactRepository.findByConsentId(request.getConsentId());
         if (existing.isPresent()) {
             ConsentArtefact saved = existing.get();
-            boolean same = java.util.Objects.equals(saved.getPurpose(), request.getPurpose())
+            boolean same = account.getId().equals(saved.getApprovedAccountId())
+                    && java.util.Objects.equals(saved.getPurpose(), request.getPurpose())
                     && saved.getDataScope() != null && saved.getDataScope().equalsIgnoreCase(request.getDataScope())
                     && java.util.Objects.equals(saved.getValidTill(), request.getValidTill())
                     && saved.getCustomerPan() != null && saved.getCustomerPan().equalsIgnoreCase(request.getCustomerPan())
@@ -92,6 +110,7 @@ public class FipConsentService {
 
         consent.setDataScope(
                 request.getDataScope());
+        consent.setApprovedAccountId(account.getId());
         consent.setCustomerPan(request.getCustomerPan().trim().toUpperCase(java.util.Locale.ROOT));
         consent.setFipId(request.getFipId());
         consent.setFromDate(request.getFromDate());

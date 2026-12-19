@@ -44,7 +44,7 @@ public class FipClientService {
             String customerPan,
             LocalDate fromDate,
             LocalDate toDate,
-            String fipId) {
+            String fipId, String accountNumber) {
 
         String url =
                 endpoints.fip(fipId) +
@@ -68,6 +68,7 @@ public class FipClientService {
         body.put("fromDate", fromDate);
         body.put("toDate", toDate);
         body.put("fipId", fipId);
+        body.put("accountNumber", accountNumber);
 
 
         HttpHeaders headers =

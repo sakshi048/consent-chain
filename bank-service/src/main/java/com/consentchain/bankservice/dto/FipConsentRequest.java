@@ -16,6 +16,8 @@ public class FipConsentRequest {
 
     private LocalDateTime validTill;
 
+    @lombok.ToString.Exclude
+    private String accountNumber;
     private String customerPan;
     private String fipId;
     private LocalDate fromDate;

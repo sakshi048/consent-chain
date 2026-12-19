@@ -22,6 +22,7 @@ public class PartnerSyncService {
     private final AaDataRequestRepository requests;
     private final ConsentRepository consents;
     private final UserRepository users;
+    private final LinkedBankAccountRepository accounts;
     private final FiuClientService fiuClient;
     private final FipClientService fipClient;
     private final AuditService audit;
@@ -34,7 +35,8 @@ public class PartnerSyncService {
     public PartnerSyncService(PartnerSyncOperationRepository operations, AaDataRequestRepository requests,
                               ConsentRepository consents, UserRepository users, FiuClientService fiuClient,
                               FipClientService fipClient, AuditService audit, BlockchainAuditService blockchainAudit,
-                              PlatformTransactionManager transactionManager) {
+                              PlatformTransactionManager transactionManager, LinkedBankAccountRepository accounts) {
+        this.accounts = accounts;
         this.operations = operations;
         this.requests = requests;
         this.consents = consents;
@@ -144,8 +146,17 @@ public class PartnerSyncService {
             return false;
         }
         String scope = String.join(",", consent.getDataScopes());
+        String account = requests.findByConsentId(consentId)
+                .filter(r -> consent.getUser().getId().equals(r.getUserId()) && r.getApprovedAccountId() != null)
+                .flatMap(r -> accounts.findByIdAndUserId(r.getApprovedAccountId(), r.getUserId()))
+                .filter(a -> "LINKED".equalsIgnoreCase(a.getStatus()) && consent.getFipId() != null
+                        && consent.getFipId().equalsIgnoreCase(a.getBankName()))
+                .map(LinkedBankAccount::getAccountNumber)
+                .orElseThrow(() -> new PartnerCallFailure(new IllegalStateException("Approved account unavailable")));
         callPartner(() -> fipClient.registerConsentAtFip(consentId, consent.getPurpose(), scope, consent.getExpiresAt(),
-                consent.getUser().getPanNumber(), consent.getFromDate(), consent.getToDate(), consent.getFipId()));
+                consent.getUser().getPanNumber(), consent.getFromDate(), consent.getToDate(), consent.getFipId(), account));
+        // Registration may have crossed the deadline while waiting for a remote response.
+        if (!consent.getExpiresAt().isAfter(LocalDateTime.now())) return false;
         consent.setStatus(ConsentStatus.ACTIVE);
         consents.save(consent);
         requests.findByConsentId(consentId).ifPresent(request -> {
