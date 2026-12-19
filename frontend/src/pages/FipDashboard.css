@@ -26,7 +26,7 @@
 .fip-stat-card::before { position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--fip-accent); content: ""; }
 .fip-stat-card.awaiting { --fip-accent: #a66b48; --fip-soft: #f5ece5; }
 .fip-stat-card.working { --fip-accent: #315e84; --fip-soft: #eaf1f7; }
-.fip-stat-card.complete { --fip-accent: #287a50; --fip-soft: #e9f5ed; }
+.fip-stat-card.complete { --fip-accent: #345788; --fip-soft: #e8eef9; }
 .fip-stat-card.exception { --fip-accent: #b84040; --fip-soft: #faecea; }
 .fip-stat-icon { display: grid; width: 43px; height: 43px; flex: none; place-items: center; border-radius: 12px; background: var(--fip-soft); color: var(--fip-accent); }
 .fip-stat-icon svg { width: 20px; height: 20px; }
@@ -116,7 +116,7 @@
 .fip-audit-events article { padding:11px; border-radius:7px; background:#f8f9fa; }
 .fip-audit-events article>div { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; }
 .fip-audit-events article>p { margin:5px 0 0; color:#69717a; font-size:11px; line-height:1.45; }
-.fip-audit-events article .fip-audit-verified { color:#287a50; font-weight:700; }
+.fip-audit-events article .fip-audit-verified { color:#345788; font-weight:700; }
 .fip-permissions-note { margin:18px 0 0; color:#69717a; font-size:12px; line-height:1.5; }
 
 @media (max-width: 1050px) {
@@ -149,4 +149,151 @@
   .fip-detail-fields { grid-template-columns:1fr; }
   .fip-detail-fields>div:nth-last-child(-n+2) { border-bottom:1px solid #f0ece7; }
   .fip-detail-fields>div:last-child { border-bottom:0; }
+}
+
+/* Bank review desk */
+.bank-desk { display:grid; grid-template-columns:1.15fr 1fr; gap:20px; align-items:start; }
+.bank-desk > * { min-width:0; background:white; border-radius:16px; box-shadow:var(--card-shadow); }
+.bank-inbox:only-child { grid-column:1/-1; }
+.bank-inbox header, .bank-inbox header button, .bank-preview > button { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.bank-inbox header { padding:20px; }
+.bank-inbox h2 { font-size:18px; }
+.bank-inbox header button { color:#1d4ed8; font-weight:600; font-size:13px; }
+.bank-item { display:grid; width:100%; text-align:left; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; padding:18px; gap:14px; border-top:1px solid #dce8f5; }
+.bank-item:last-child { border-radius:0 0 16px 16px; }
+.bank-item:hover { background:#f0f5fa; }
+.bank-item[aria-pressed=true] { background:#eff6ff; box-shadow:inset 4px 0 #2563eb; }
+.bank-item small { display:block; color:#515f75; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bank-item small[title] { max-width:26ch; }
+.bank-item strong { overflow-wrap:anywhere; font-size:15px; }
+.bank-monogram { display:grid; place-items:center; background:#101c30; color:white; width:40px; height:40px; font-weight:600; border-radius:12px; }
+.bank-stage { background:#fff0d4; color:#82400e; padding:5px 10px; border-radius:8px; font:600 12px var(--cc-body); }
+.bank-preview { padding-bottom:18px; }
+.bank-preview header { background:linear-gradient(115deg,#101c30,#1e4070); color:#fffaf2; border-radius:16px 16px 0 0; padding:20px 24px; }
+.bank-preview header > span:first-child { font-weight:600; color:#bddaff; font-size:12px; letter-spacing:.08em; }
+.portal-shell .portal-page-content .bank-preview h2 { color:white; font-size:22px; margin:4px 0 10px; overflow-wrap:anywhere; }
+.bank-preview dl { margin:8px 22px 14px; }
+.bank-preview dl > div { display:grid; grid-template-columns:36% minmax(0,1fr); align-items:center; padding:9px 0; font-size:13px; }
+.bank-preview dl > div + div { border-top:1px solid #efede9; }
+.bank-preview dt { color:#62656a; }
+.bank-preview dd { font-weight:550; overflow-wrap:anywhere; }
+.bank-preview > button { margin:auto; width:calc(100% - 40px); padding:12px 16px; background:#2563eb; color:white; border-radius:10px; font-weight:600; }
+.bank-preview > button:hover { background:#194bbd; }
+.portal-shell .portal-page-content .fip-stat-card.working { background:#dce8f5; color:#24456d; }
+.portal-shell .portal-page-content .fip-stat-card.complete { background:#e1f3f3; color:#116568; }
+.portal-shell .portal-page-content .fip-stat-card.exception { background:#ffe5df; color:#822716; }
+.portal-shell .portal-page-content .fip-stat-card:not(:first-child) > span:first-child { color:inherit; }
+@media(max-width:960px) {
+  .bank-desk { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .bank-inbox { max-height:310px; overflow:auto; }
+}
+@media(max-width:540px) {
+  .bank-item { grid-template-columns:32px minmax(0,1fr); padding:13px; }
+  .bank-monogram { width:32px; height:32px; }
+  .bank-item > span:last-child { grid-column:2; justify-self:start; }
+  .bank-preview dl { margin-inline:14px; }
+  .bank-preview dl > div { grid-template-columns:40% minmax(0,1fr); }
+  .bank-inbox header { padding:14px; flex-wrap:wrap; }
+}
+
+.bank-desk.single { display:block; }
+.bank-desk.single .bank-inbox { border-radius:16px 16px 0 0; border-bottom:1px solid #eee; }
+.bank-desk.single .bank-preview { border-radius:0 0 16px 16px; }
+.bank-desk.single .bank-preview header { border-radius:0; }
+@media(min-width:800px) {
+  .bank-desk.single .bank-preview { display:grid; grid-template-columns:34% minmax(0,1fr); padding:0; overflow:hidden; }
+  .bank-desk.single .bank-preview header { padding:32px 32px 108px; grid-area:1/1/3/2; }
+  .bank-desk.single .bank-preview dl { grid-area:1/2/3/3; margin:14px 28px; }
+  .bank-desk.single .bank-preview > button { grid-area:2/1; align-self:end; margin:0 0 28px 8%; width:84%; background:#2563eb; color:#ffffff; }
+  .bank-desk.single .bank-preview > button:hover { background:#194bbd; }
+}
+
+/* Bank request review */
+@media(prefers-reduced-motion:no-preference) {
+  .review-art + .fip-page-heading .motion-switch { display:grid; }
+}
+.review-art + .fip-page-heading .fip-page-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.review-art + .fip-page-heading .motion-switch { flex:0 0 38px; padding:0; place-items:center; width:38px; height:38px; background:#ffffffb8; border:1px solid #dce8f5; border-radius:50%; color:#1e40af; }
+.review-art + .fip-page-heading .motion-switch:hover { background:#fff; }
+@media(prefers-reduced-motion:reduce) { .motion-switch { display:none; } }
+.review-column { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.fip-detail-grid .fip-detail-card > header.review-title {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;
+  padding:22px; background:linear-gradient(110deg,#101c30,#1e4070); color:white;
+}
+.review-title > div { min-width:0; overflow-wrap:anywhere; }
+.review-title > div span { color:#bddaff; font-size:13px; }
+.portal-shell .portal-page-content .review-title h2 { color:white; font-size:21px; margin-top:3px; }
+.fip-detail-grid .fip-detail-card > header h3,.verification-panel h3 { font-size:17px; font-weight:620; letter-spacing:-.02em; }
+.fip-detail-grid .fip-detail-fields dt { color:#60646a; font-size:12px; }
+.fip-detail-grid .fip-detail-fields dd { font-size:14px; font-weight:550; }
+.fip-detail-grid .cc-history { border:0; border-top:1px solid #eeeae4; border-radius:0; padding:16px 20px; margin:0; box-shadow:none; }
+.fip-detail-grid .cc-history ol { max-height:295px; overflow:auto; padding-left:10px; }
+.fip-detail-grid .cc-history li { padding-bottom:12px; }
+.verification-panel { background:white; padding:20px; border-radius:14px; box-shadow:var(--card-shadow); border-left:4px solid #2563eb; }
+.verification-panel p { color:#535c69; }
+.verification-panel p[role=alert] { color:#982935; }
+@media(min-width:961px) {
+  .fip-request-detail-page .fip-detail-grid { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:20px; }
+}
+@media(max-width:960px) {
+  .fip-request-detail-page .fip-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .review-art + .fip-page-heading .fip-page-actions .fip-refresh-button { width:auto; flex:1 0 auto; padding-inline:10px; }
+}
+
+/* Institutional colors stay local to the bank portal. */
+.portal-shell-fip .fip-status.fip-approved { background:#e1edff; color:#244877; }
+.portal-shell-fip .portal-page-content .fip-stat-card:first-child {
+  background-color:#101c30;
+  background-image:repeating-radial-gradient(ellipse 60% 105% at 110% 140%,transparent 0 7px,#78bbff55 8px,transparent 9px 12px);
+}
+.portal-shell-fip .portal-page-content .fip-queue-panel .fip-request-table th {
+  background:#101c30;
+  color:#fff3df;
+}
+.portal-shell-fip .portal-page-content .fip-request-table tbody tr:hover { background:#fcf6ec; }
+.portal-shell-fip .fip-queue-panel .fip-section-heading { background:white; }
+.portal-shell-fip .fip-page-heading h1 { color:#101c30; }
+.portal-shell-fip .verification-panel button.primary { --btn-bg:#2563eb; --btn-hover:#194bbd; }
+
+/* Consent lifecycle */
+.fip-page-actions .art-choice { padding:0 9px; background:#ffffff; border:1px solid #dce8f5; color:#234a83; font-size:13px; }
+.bank-lanes { display:flex; flex-wrap:wrap; gap:6px; padding:12px 18px; background:#f0f5fa; }
+.bank-lanes button { padding:8px 12px; border-radius:9px; font-size:13px; font-weight:550; color:#444957; }
+.bank-lanes button:hover { background:#dce8f5; }
+.bank-lanes button[aria-pressed=true] { color:white; background:#101c30; }
+.bank-lanes span { margin-left:6px; font-variant-numeric:tabular-nums; }
+.cycle-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,1.35fr) 165px; align-items:center; gap:24px; padding:20px 24px; border-top:1px solid #dce8f5; }
+.cycle-row:hover { background:#f5f9ff; }
+.cycle-summary small { color:#616977; font-size:12px; }
+.cycle-summary h3 { font-size:16px; font-weight:630; overflow-wrap:anywhere; }
+.cycle-row .record-id { font-size:12px; }
+.cycle-center,.cycle-summary { min-width:0; }
+.cycle-consent { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:center; font-size:12px; color:#616977; max-width:270px; margin:6px auto 0; }
+.cycle-action { display:grid; justify-items:end; gap:10px; }
+.cycle-action button { display:flex; gap:8px; align-items:center; background:#2563eb; padding:9px 14px; color:white; border-radius:9px; font-size:13px; font-weight:600; }
+.cycle-action button:hover { background:#194bbd; }
+.bank-cycle { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding:0; }
+.bank-cycle li { text-align:center; position:relative; font-size:12px; color:#626979; }
+.bank-cycle li:not(:last-child)::before { content:""; position:absolute; top:13px; left:50%; width:100%; height:1px; background:#dddfe3; }
+.bank-cycle li.done::before { background:#879ab6; }
+.bank-cycle li span { display:grid; place-items:center; width:27px; height:27px; margin:0 auto 6px; border:1px solid #dddfe3; background:white; border-radius:50%; position:relative; z-index:1; }
+.bank-cycle .done span { background:#101c30; color:white; border-color:#101c30; }
+.bank-cycle li[aria-current] { color:#1d4ed8; font-weight:650; }
+.bank-cycle li[aria-current] span { background:#dce8f5; border-color:#2563eb; }
+.bank-preview dl > div.cycle-wrap { display:block; }
+.fip-detail-card > .bank-cycle,.fip-detail-card > .cycle-stop { padding:16px 12px; border-bottom:1px solid #efebe5; }
+.cycle-stop { text-align:center; }
+@media(max-width:960px) {
+  .cycle-row { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:16px; }
+  .cycle-center { grid-area:2/1/3/-1; }
+  .bank-lanes { padding:10px; gap:4px; }
+  .bank-lanes button { font-size:12px; padding:7px; }
+  .fip-page-actions .art-choice { width:auto; flex:0 1 auto; }
+}
+@media(max-width:550px) {
+  .cycle-row { grid-template-columns:minmax(0,1fr); }
+  .cycle-action { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+  .bank-cycle li { font-size:11px; }
+  .portal-page-content .review-art + .fip-page-heading .fip-page-actions .art-choice { font-size:13px; max-width:156px; }
 }

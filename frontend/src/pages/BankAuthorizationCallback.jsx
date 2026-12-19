@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { FiAlertCircle, FiCheckCircle, FiClock } from "react-icons/fi";
 import PortalShell from "../components/layout/PortalShell";
+import "./CustomerWorkspace.css";
 
 export default function BankAuthorizationCallback() {
     const [params] = useSearchParams();
@@ -29,11 +30,11 @@ export default function BankAuthorizationCallback() {
             .catch((failure) => setError(failure.message));
     }, [code, state]);
 
-    return <PortalShell role="USER" active="accounts" navItems={[
+    return <PortalShell role="USER" pageTitle="Bank linking" active="accounts" navItems={[
         { key: "dashboard", label: "Dashboard", iconName: "dashboard", href: "/aa/dashboard" },
         { key: "accounts", label: "Linked accounts", iconName: "accounts", href: "/aa/dashboard#accounts" },
     ]}>
-        <main className="mx-auto max-w-2xl py-12">
+        <main className="customer-connection mx-auto max-w-2xl py-12">
             <section className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-sm">
                 <div className={`mb-5 grid h-12 w-12 place-items-center rounded-full ${error ? "bg-red-50 text-red-700" : complete ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                     {error ? <FiAlertCircle size={24} /> : complete ? <FiCheckCircle size={24} /> : <FiClock size={24} />}

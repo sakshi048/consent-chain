@@ -254,3 +254,20 @@
 
 .request-summary strong[title] { max-width:23ch; }
 .recent-consent { display:inline-block; max-width:19ch; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+
+/* Keep long institution names, reference IDs and financial values inside their panels. */
+.portal-institution-name { color:white; max-width:12ch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.portal-shell .portal-page-content :is(.record-id,.record-label,.record-full) { min-width:0; max-width:100%; }
+.portal-shell .portal-page-content .record-full { overflow-wrap:anywhere; user-select:all; }
+.portal-shell .portal-page-content :is(.report-scroll,.ops-scroll,.fiu-table-wrap,.fip-table-wrap) { overscroll-behavior-inline:contain; }
+.portal-shell .portal-page-content :is(td,dd,.loan-facts,.report-totals) { font-variant-numeric:tabular-nums; }
+.portal-shell .portal-page-content :is(input,textarea,select) { max-width:100%; }
+.portal-shell .portal-page-content :is(button,a):focus-visible { outline:2px solid var(--cc-focus,var(--cc-accent)); outline-offset:2px; }
+@media(max-width:680px) {
+  .portal-institution-name { max-width:7ch; font-size:12px; }
+  .portal-shell .portal-page-content :is(.record-copy,.record-label) { min-height:34px; }
+  .portal-shell .portal-page-content :is(.loan-facts dd,.loan-row strong,.sanction-letter,.report-totals dd) { overflow-wrap:anywhere; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .portal-shell .portal-page-content :is(button,a):hover { transform:none; }
+}

@@ -2,7 +2,7 @@ import StatusOverview from "../components/StatusOverview";
 import LoanDesk from "../components/LoanDesk";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FiActivity, FiAlertCircle, FiArrowRight, FiCheckCircle, FiClock, FiEye, FiFileText, FiLayers, FiLink2, FiShield, FiX, FiXCircle } from "react-icons/fi";
+import { FiActivity, FiAlertCircle, FiArrowRight, FiCheckCircle, FiClock, FiEye, FiFileText, FiLayers, FiLink2, FiShield, FiUser, FiX, FiXCircle } from "react-icons/fi";
 import { api } from "../api";
 import { getSession, setSession } from "../session";
 import PortalShell from "../components/layout/PortalShell";
@@ -37,7 +37,7 @@ function Status({ value }) {
 
 function ConsentTable({ rows, selectedId, onSelect, emptyMessage }) {
     if (!rows.length) return <div className="p-8 text-center text-sm text-slate-500"><FiFileText className="mx-auto mb-3 h-6 w-6 text-slate-400" />{emptyMessage}</div>;
-    return <div className="overflow-x-auto">
+    return <div className="customer-consent-table overflow-x-auto">
         <table className="aa-consents-table w-full table-fixed border-collapse text-left text-sm">
             <colgroup><col style={{ width: "20%" }} /><col style={{ width: "11%" }} /><col style={{ width: "27%" }} /><col style={{ width: "14%" }} /><col style={{ width: "13%" }} /><col style={{ width: "15%" }} /></colgroup>
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -282,7 +282,7 @@ export default function AaDashboard() {
         : null;
     const title = { applications: "Loan applications", dashboard: `Welcome, ${profile?.name || session?.name || session?.username || "there"}`, consents: "My Consents", requests: "Consent Requests", audit: "Audit Activity", accounts: "Linked Bank Accounts", profile: "Profile" }[activeView];
 
-    return <PortalShell role="USER" active={activeView} navItems={navItems} onNavSelect={(item) => {
+    return <PortalShell role="USER" pageTitle={navItems.find(item => item.key === activeView)?.label} active={activeView} navItems={navItems} onNavSelect={(item) => {
         setActiveView(item.key);
         setError("");
         setNotice("");
@@ -294,10 +294,10 @@ export default function AaDashboard() {
             setAuditEvents([]);
         }
     }} showSecureBadge={false} showSidebarNote={false} showRefreshButton={false}>
-        <main className="aa-dashboard-main">
+        <main className="aa-dashboard-main" data-view={activeView}>
             {activeView === "dashboard" ? <header className="customer-welcome">
                 <div>
-                    <p className="customer-kicker"><FiShield aria-hidden="true" /> Personal workspace</p>
+                    <p className="customer-kicker"><FiShield aria-hidden="true" /> Consent workspace</p>
                     <h1>{title}</h1>
                     <p>{loading || loadError ? "Manage access to your financial records." : consentCounts.pending
                         ? `${consentCounts.pending} ${consentCounts.pending === 1 ? "request needs" : "requests need"} your decision.`
@@ -306,7 +306,12 @@ export default function AaDashboard() {
                 <button type="button" onClick={() => setActiveView(consentCounts.pending ? "requests" : "accounts")}>
                     {consentCounts.pending ? "Review requests" : "Manage accounts"} <FiArrowRight />
                 </button>
-            </header> : <div className="aa-page-heading"><div><p className="aa-overline">ACCOUNT AGGREGATOR</p><h1>{title}</h1><p className="aa-subtitle">{activeView === "applications" ? "Apply for a loan and follow the lender’s review." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review consent history, data sharing and blockchain proofs." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>}
+            </header> : <div className="aa-page-heading">
+                <div className="customer-section-icon" aria-hidden="true">
+                    {{ applications: <FiFileText />, requests: <FiClock />, consents: <FiShield />,
+                        accounts: <FiLink2 />, audit: <FiActivity />, profile: <FiUser /> }[activeView]}
+                </div>
+                <div><h1>{title}</h1><p className="aa-subtitle">{activeView === "applications" ? "Apply for a loan and follow the lender’s review." : activeView === "accounts" ? "Manage the bank accounts you have securely linked." : activeView === "audit" ? "Review consent history, data sharing and blockchain proofs." : activeView === "profile" ? "Your signed-in account information." : "Review data-sharing permissions requested for your financial information."}</p></div></div>}
             {loadError && <div role="alert" className="aa-alert">{loadError} <button type="button" onClick={refresh}>Retry</button></div>}
             {error && <div role="alert" className="aa-alert"><FiAlertCircle />{error}</div>}
             {notice && <div role="status" className="aa-notice"><FiCheckCircle />{notice}</div>}
@@ -363,7 +368,7 @@ export default function AaDashboard() {
 
             {activeView === "accounts" && <section className="aa-account-page">
                 <article className={`${panel} aa-connect-card`}><div className="aa-connect-icon"><FiLink2 /></div><div><p className="aa-overline">SECURE BANK AUTHORIZATION</p><h2>Link a bank account</h2><p className="aa-muted-copy">Your bank credentials are entered on the bank-hosted page. ConsentChain receives only the account you choose.</p><button className={primaryButton} onClick={startBankAuthorization} disabled={working}>{working ? "Opening bank page…" : "Connect to your bank"}<FiArrowRight /></button></div></article>
-                <section className={`${panel} aa-linked-list`}><header className="aa-panel-heading"><div><h2>Linked Accounts</h2><p>Only masked account numbers are shown.</p></div><span className="aa-record-count">{accounts.length} accounts</span></header>
+                <section className={`${panel} aa-linked-list`}><header className="aa-panel-heading"><div><h2>Linked Accounts</h2><p>Only masked account numbers are shown.</p></div><span className="aa-record-count">{accounts.length} {accounts.length === 1 ? "account" : "accounts"}</span></header>
                     {loadErrors.accounts ? null : loading ? <p className="aa-empty-message">Loading linked accounts…</p> : accounts.length === 0 ? <div className="aa-empty-message"><FiLink2 /><strong>No bank accounts linked yet</strong><span>Connect a bank to choose an account for future data requests.</span></div> : <div className="aa-account-grid">{accounts.map((account) => <article className="aa-account-card" key={account.id}><BankLogo name={account.bankName} className="aa-bank-logo" />{!hasBankBrand(account.bankName) && <div className="aa-bank-avatar"><FiLink2 /></div>}<div className="aa-account-main"><strong>{account.bankName || "Bank account"}</strong><p>Account ending {account.accountNumberLastFour || "••••"}</p><small>{account.ifsc ? `IFSC ${account.ifsc}` : "IFSC not provided"}{account.linkedAt ? ` · linked ${date(account.linkedAt)}` : ""}</small></div><Status value={account.status} /></article>)}</div>}
                 </section>
             </section>}

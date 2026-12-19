@@ -1,3 +1,4 @@
+import RecordId from "../components/RecordId";
 import StatusOverview from "../components/StatusOverview";
 import ProofCheck from "../components/ProofCheck";
 import RiskPanel from "../components/RiskPanel";
@@ -6,7 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import PortalShell from "../components/layout/PortalShell";
 import { BankLogo } from "../components/BankBrand";
-import { FiCheckCircle, FiLayers, FiLink, FiUsers, FiRefreshCw, FiActivity, FiShieldOff, FiAlertTriangle, FiServer } from "react-icons/fi";
+import { resolveBankBrand } from "../components/bankBrandUtils";
+import { FiCheckCircle, FiLayers, FiLink, FiUsers, FiRefreshCw, FiActivity, FiShieldOff, FiAlertTriangle, FiServer, FiSearch, FiArrowUpRight, FiRepeat, FiShield, FiDatabase, FiClock, FiX } from "react-icons/fi";
 import "./AdminDashboard.css";
 import "./OperationsWorkspace.css";
 
@@ -23,12 +25,12 @@ const DATASETS = [
 
 const emptyData = () => ({ users: [], accounts: [], consents: [], auditLogs: [], blockchainAudit: [], workflows: [], partnerOperations: [], integrations: [] });
 const display = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
-const statusBadge = (value) => {
+const statusBadge = (value, label = value) => {
   const state = String(value || "UNKNOWN").toUpperCase();
   const tone = /^(ACTIVE|APPROVED|LINKED|HEALTHY|SUCCEEDED|DELIVERED|SUBMITTED|DATA_RECEIVED|CONSENT_APPROVED)$/.test(state) ? "is-success"
     : /PENDING|QUEUED|RETRY|IN_PROGRESS|WAITING/.test(state) ? "is-warning"
       : /FAILED|REJECTED|REVOKED|EXPIRED|ERROR|UNHEALTHY/.test(state) ? "is-danger" : "is-neutral";
-  return <span className={`admin-value-badge ${tone}`}>{display(value)}</span>;
+  return <span className={`admin-value-badge ${tone}`}>{display(label).replaceAll("_", " ")}</span>;
 };
 const date = (value) => {
   if (!value) return "—";
@@ -36,7 +38,9 @@ const date = (value) => {
   const parsed = /^\d{4}-\d{2}-\d{2}$/.test(text)
     ? new Date(Number(text.slice(0, 4)), Number(text.slice(5, 7)) - 1, Number(text.slice(8, 10)))
     : new Date(value);
-  return parsed.toLocaleString();
+  if (Number.isNaN(parsed.getTime())) return text;
+  const day = parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return text.length === 10 ? day : day + " · " + parsed.toLocaleTimeString("en-GB");
 };
 const mask = (value) => value ? `••••${String(value).slice(-4)}` : "—";
 
@@ -65,7 +69,7 @@ const sectionCopy = {
 };
 
 const workflowColumns = [
-  { label: "Request", render: (row) => display(row.requestId) },
+  { label: "Request", render: (row) => <RecordId value={row.requestId} /> },
   { label: "FIU / FIP", render: (row) => `${display(row.fiuId)} / ${display(row.fipId)}` },
   { label: "Status", render: (row) => statusBadge(row.status) },
   { label: "Attempts", render: (row) => display(row.fulfillmentAttempts) },
@@ -73,10 +77,54 @@ const workflowColumns = [
   { label: "Exception", render: (row) => display(row.lastError) },
 ];
 
+// Only index information visible in this view. Account search uses the masked suffix.
+const searchBy = {
+  users: ["Role", "ID, name or username", r => [r.id, userName(r), r.username], r => r.role],
+  accounts: ["Status", "Owner, bank or last four", r => [userName(r.user), r.bankName, mask(r.accountNumberLastFour)]],
+  consents: ["Status", "ID, user, FIU or purpose", r => [r.consentId, r.requestId, userName(r.user), r.fiuId, r.purpose]],
+  workflows: ["Status", "Request, FIU or FIP", r => [r.requestId, r.fiuId, r.fipId]],
+  partnerOperations: ["State", "Operation, reference or institution", r => [r.operationType, r.referenceId, r.institutionId]],
+  integrations: ["Status", "Service or institution", r => [r.type, r.institutionId, r.detail]],
+  auditLogs: ["Action", "User, action or description", r => [r.username || r.userId, r.action, r.description], r => r.action],
+  blockchainAudit: ["Status", "Consent, event or transaction", r => [r.consentId, r.eventType, r.transactionHash]],
+};
+
+function RecordPanel({ section, dataset, loading }) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [label, hint, fields, group = row => row.status] = searchBy[section];
+  const options = [...new Set(dataset.rows.map(group).filter(Boolean))].sort();
+  const needle = query.trim().toLowerCase().replaceAll("_", " ");
+  const rows = dataset.rows.filter(row => (!filter || group(row) === filter) &&
+    (!needle || fields(row).join(" ").toLowerCase().replaceAll("_", " ").includes(needle)));
+  const filtered = Boolean(query || filter);
+  return <section className="admin-panel admin-dataset-panel">
+    <header>
+      <div><h2>{dataset.title}</h2>
+        <p role="status">{loading ? "Loading records…" : filtered ? `${rows.length} of ${dataset.rows.length} records` :
+          `${rows.length} ${rows.length === 1 ? "record" : "records"}`}</p>
+      </div>
+      <div className="ops-controls">
+        <label><FiSearch aria-hidden="true" /><input type="search" placeholder={hint} aria-label={`Search by ${hint}`}
+          value={query} onChange={e => setQuery(e.target.value)} /></label>
+        <select aria-label={`Filter by ${label}`} value={filter} onChange={e => setFilter(e.target.value)}>
+          <option value="">All {label === "Status" ? "statuses" : label.toLowerCase() + "s"}</option>
+          {filter && !options.includes(filter) && <option value={filter}>{filter.replaceAll("_"," ")}</option>}
+          {options.map(option => <option key={option} value={option}>{option.replaceAll("_"," ")}</option>)}
+        </select>
+        {filtered && <button type="button" title="Clear filters" aria-label="Clear filters"
+          onClick={() => { setQuery(""); setFilter(""); }}><FiX /></button>}
+      </div>
+    </header>
+    <Table columns={dataset.columns} rows={rows} emptyMessage={loading ? "Loading records…" :
+      filtered ? "No matching records. Clear the filters to see all records." : "No records available."} />
+  </section>;
+}
+
 function Table({ columns, rows, emptyMessage }) {
-  if (!rows.length) return <p className="p-6 text-sm text-slate-500">{emptyMessage}</p>;
+  if (!rows.length) return <p className="ops-empty"><FiDatabase aria-hidden="true" />{emptyMessage}</p>;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto ops-scroll">
       <table className="w-full min-w-[900px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase text-slate-500">
           <tr>{columns.map((column) => <th className="px-4 py-3 font-semibold" key={column.label}>{column.label}</th>)}</tr>
@@ -146,7 +194,7 @@ export default function AdminDatabaseDashboard() {
       title: "Registered users",
       columns: [
         { label: "ID", render: (row) => display(row.id) },
-        { label: "Name", render: userName },
+        { label: "Name", render: row => <span className="ops-person"><b aria-hidden="true">{userName(row).slice(0,1).toUpperCase()}</b>{userName(row)}</span> },
         { label: "Username", render: (row) => display(row.username) },
         { label: "Role", render: (row) => <span className={`admin-value-badge ${String(row.role).toUpperCase() === "ADMIN" ? "is-copper" : "is-success"}`}>{display(row.role)}</span> },
         { label: "Created", render: (row) => date(row.createdAt) },
@@ -157,7 +205,10 @@ export default function AdminDatabaseDashboard() {
       title: "Linked bank accounts",
       columns: [
         { label: "Owner", render: (row) => userName(row.user) },
-        { label: "Bank", render: (row) => <span className="admin-bank-cell"><BankLogo name={row.bankName} className="admin-bank-logo" />{display(row.bankName)}</span> },
+        { label: "Bank", render: (row) => <span className="admin-bank-cell">
+          <BankLogo name={row.bankName} className="admin-bank-logo" />
+          {resolveBankBrand(row.bankName)?.id !== "ICICI" && display(row.bankName)}
+        </span> },
         { label: "Account", render: (row) => mask(row.accountNumberLastFour) },
         { label: "Status", render: (row) => statusBadge(row.status) },
         { label: "Linked", render: (row) => date(row.linkedAt) },
@@ -167,8 +218,8 @@ export default function AdminDatabaseDashboard() {
     consents: {
       title: "Consent records",
       columns: [
-        { label: "Consent ID", render: (row) => display(row.consentId) },
-        { label: "Request ID", render: (row) => display(row.requestId) },
+        { label: "Consent ID", render: (row) => <RecordId value={row.consentId} /> },
+        { label: "Request ID", render: (row) => <RecordId value={row.requestId} /> },
         { label: "User", render: (row) => userName(row.user) },
         { label: "FIU ID", render: (row) => display(row.fiuId) },
         { label: "Purpose", render: (row) => display(row.purpose) },
@@ -183,7 +234,7 @@ export default function AdminDatabaseDashboard() {
       columns: [
         { label: "Time", render: (row) => date(row.timestamp) },
         { label: "User", render: (row) => display(row.username || row.userId) },
-        { label: "Action", render: (row) => display(row.action) },
+        { label: "Action", render: (row) => <span className="ops-event">{display(row.action).replaceAll("_", " ")}</span> },
         { label: "Description", render: (row) => display(row.description) },
       ],
       rows: data.auditLogs,
@@ -191,12 +242,14 @@ export default function AdminDatabaseDashboard() {
     blockchainAudit: {
       title: "Blockchain audit outbox events",
       columns: [
-        { label: "Recorded", render: (row) => date(row.recordedAt) },
-        { label: "Consent ID", render: (row) => display(row.consentId) },
-        { label: "Event", render: (row) => display(row.eventType) },
+        { label: "Event", render: row => <div className="ops-event-info">
+          <strong>{display(row.eventType).replaceAll("_", " ")}</strong>
+          <small>{date(row.recordedAt)}</small>
+        </div> },
+        { label: "Consent ID", render: (row) => <RecordId value={row.consentId} /> },
         { label: "Integrity", render: row => <ProofCheck key={row.consentId + row.eventType} consentId={row.consentId} eventType={row.eventType} /> },
-        { label: "Submission status", render: (row) => display(row.status) },
-        { label: "Transaction hash", render: (row) => row.transactionHash ? <code className="block max-w-64 truncate text-xs" title={row.transactionHash}>{row.transactionHash}</code> : "—" },
+        { label: "Submission", render: (row) => statusBadge(row.status) },
+        { label: "Transaction hash", render: (row) => <RecordId value={row.transactionHash} /> },
         { label: "Attempts", render: (row) => display(row.attempts) },
         { label: "Last error", render: (row) => display(row.lastError) },
       ],
@@ -205,11 +258,11 @@ export default function AdminDatabaseDashboard() {
     workflows: {
       title: "Data requests and delivery history",
       columns: [
-        { label: "Request", render: (row) => display(row.requestId) },
+        { label: "Request", render: (row) => <RecordId value={row.requestId} /> },
         { label: "FIU", render: (row) => display(row.fiuId) },
         { label: "FIP", render: (row) => display(row.fipId) },
         { label: "Data period", render: (row) => `${date(row.fromDate)} – ${date(row.toDate)}` },
-        { label: "Status", render: (row) => ({ PENDING_CONSENT: "WAITING FOR AA CONSENT", CONSENT_APPROVED: "APPROVED · AWAITING AA ACCOUNT SELECTION", DATA_REQUESTED: "FULFILLMENT IN PROGRESS", DATA_RECEIVED: "DATA DELIVERED", FULFILLMENT_FAILED: "DELIVERY FAILED", REJECTED: "REJECTED" }[row.status] || display(row.status)) },
+        { label: "Status", render: (row) => statusBadge(row.status, { PENDING_CONSENT: "WAITING FOR AA CONSENT", CONSENT_APPROVED: "CONSENT APPROVED", DATA_REQUESTED: "FULFILLMENT IN PROGRESS", DATA_RECEIVED: "DATA DELIVERED", FULFILLMENT_FAILED: "DELIVERY FAILED", REJECTED: "REJECTED" }[row.status] || display(row.status)) },
         { label: "Timeline", render: row => <HistoryCell consentId={row.consentId} /> },
         { label: "Attempts", render: (row) => display(row.fulfillmentAttempts) },
         { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
@@ -220,13 +273,15 @@ export default function AdminDatabaseDashboard() {
     partnerOperations: {
       title: "Partner synchronization and remediation",
       columns: [
-        { label: "Operation", render: (row) => display(row.operationType) },
-        { label: "Reference", render: (row) => display(row.referenceId) },
+        { label: "Operation", render: (row) => display(row.operationType).replaceAll("_", " ") },
+        { label: "Reference", render: (row) => <RecordId value={row.referenceId} /> },
         { label: "Institution", render: (row) => display(row.institutionId) },
         { label: "State", render: (row) => statusBadge(row.status) },
         { label: "Attempts", render: (row) => display(row.attempts) },
-        { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
-        { label: "Next attempt", render: (row) => date(row.nextAttemptAt) },
+        { label: "Retry schedule", render: row => <div className="ops-times">
+          <span>Last · {date(row.lastAttemptAt)}</span>
+          <span>Next · {date(row.nextAttemptAt)}</span>
+        </div> },
         { label: "Error", render: (row) => display(row.lastError) },
         { label: "Action", render: (row) => <button type="button" disabled={row.status !== "FAILED" || retryingId === row.id} onClick={() => retryPartnerOperation(row.id)} className="admin-retry-button disabled:cursor-not-allowed disabled:opacity-50">{retryingId === row.id ? "Queueing…" : "Retry"}</button> },
       ],
@@ -253,20 +308,20 @@ export default function AdminDatabaseDashboard() {
   );
 
   return (
-    <PortalShell role="ADMIN" active={active} showRefreshButton={false} onNavSelect={(item) => setActive(item.key)} navItems={[
+    <PortalShell role="ADMIN" active={active} pageTitle={pageTitle} showRefreshButton={false} onNavSelect={(item) => setActive(item.key)} navItems={[
       { key: "overview", label: "Dashboard", iconName: "dashboard" },
       { key: "users", label: "Users & roles", iconName: "users" },
       { key: "accounts", label: "Linked accounts", iconName: "accounts" },
       { key: "consents", label: "Consents", iconName: "consents" },
       { key: "workflows", label: "Request activity", iconName: "operations" },
-      { key: "partnerOperations", label: "Partner sync retries", iconName: "operations" },
+      { key: "partnerOperations", label: "Partner sync retries", icon: FiRepeat },
       { key: "integrations", label: "Integration health", iconName: "integrations" },
-      { key: "auditLogs", label: "Audit logs", iconName: "audit" },
-      { key: "blockchainAudit", label: "Blockchain audit", iconName: "audit" },
+      { key: "auditLogs", label: "Audit logs", icon: FiClock },
+      { key: "blockchainAudit", label: "Blockchain audit", icon: FiShield },
     ]}>
-      <div className="admin-workspace" data-overview={active === "overview"}>
+      <div className="admin-workspace" data-overview={active === "overview"} data-section={active}>
         {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Could not load all admin data: {error}</div>}
-        <header className="admin-page-heading"><div><p className="admin-kicker">Platform operations</p><h1>{pageTitle}</h1><p>{pageDescription}</p></div><button onClick={refresh} disabled={loading}><FiRefreshCw aria-hidden="true" />{loading ? "Loading…" : "Refresh data"}</button></header>
+        <header className="admin-page-heading"><div><p className="admin-kicker"> <FiShield aria-hidden="true" /> {active === "overview" ? "Platform operations" : ["accounts","users","consents"].includes(active) ? "Access management" : ["auditLogs","blockchainAudit"].includes(active) ? "Audit & integrity" : "Service operations"}</p><h1>{pageTitle}</h1><p>{pageDescription}</p></div><button onClick={refresh} disabled={loading}><FiRefreshCw aria-hidden="true" />{loading ? "Loading…" : "Refresh data"}</button></header>
 
         {active === "overview" ? (
           <>
@@ -283,24 +338,22 @@ export default function AdminDatabaseDashboard() {
               ].map(([label, value, Icon, section], index) => (
                 <button type="button" key={label} className={`admin-metric-card tone-${index}`}
                     onClick={() => setActive(section)} title={`Open ${sectionCopy[section][0]}`} aria-label={`${label}, ${loading ? "loading" : value}. Open ${sectionCopy[section][0]}`}>
-                  <span className="admin-metric-icon"><Icon aria-hidden="true" /></span>
+                  <span className="admin-metric-icon"><Icon aria-hidden="true" /><FiArrowUpRight aria-hidden="true" /></span>
                   <div><p>{label}</p><strong>{loading ? "…" : value}</strong></div>
                 </button>
               ))}
             </section>
             <div className="operations-watch">
               <RiskPanel data={data} open={setActive} />
-              <article className="admin-panel admin-integration-panel"><header><div><h2>Integration health</h2><p>Live status returned by the aggregator service.</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.type)}</strong><small>{display(item.institutionId)}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>
+              <article className="admin-panel admin-integration-panel"><header><div><h2>Integration health</h2><p>{data.integrations.length ?
+                `${data.integrations.filter(r => String(r.status).toUpperCase() === "HEALTHY").length} of ${data.integrations.length} services healthy` : "Partner services and blockchain outbox"}</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.institutionId || item.type)}</strong><small>{item.institutionId ? display(item.type) : "Platform service"}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>
             </div>
             {exceptions.length > 0 && <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage="No workflow exceptions need attention." /></article>}
             <StatusOverview title="Consent status" rows={data.consents} />
             {recentAuditPanel}
           </>
         ) : (
-          <section className="admin-panel admin-dataset-panel">
-            <header><div><h2>{current.title}</h2><p>{current.rows.length} {current.rows.length === 1 ? "record" : "records"} in this view.</p></div></header>
-            <Table columns={current.columns} rows={current.rows} emptyMessage={loading ? "Loading database records…" : "No records in the database."} />
-          </section>
+          <RecordPanel key={active} section={active} dataset={current} loading={loading} />
         )}
       </div>
     </PortalShell>
@@ -311,7 +364,7 @@ function currentForLogs() {
   return [
     { label: "Time", render: (row) => date(row.timestamp) },
     { label: "User", render: (row) => display(row.username || row.userId) },
-    { label: "Action", render: (row) => display(row.action) },
+    { label: "Action", render: (row) => <span className="ops-event">{display(row.action).replaceAll("_", " ")}</span> },
     { label: "Description", render: (row) => display(row.description) },
   ];
 }
