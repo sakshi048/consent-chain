@@ -7,9 +7,10 @@ import { setTimeout as delay } from "node:timers/promises";
 
 export async function runJourney({ aa, bank, internal, password, pan, bankUser, admin, live = false, after }) {
     for (const url of [aa, bank]) assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
-    const observations = { startedAt: new Date().toISOString(), proofs: [], checks: [] };
+    const offline = process.env.TEST_FINAL === "true";
+    const observations = { ledger: live, startedAt: new Date().toISOString(), proofs: [], checks: [] };
     const save = () => {
-        if (live) writeFileSync("tests/results/journey.json", JSON.stringify(observations, null, 2) + "\n");
+        if (live || offline) writeFileSync(offline ? "tests/validation/journey.json" : "tests/results/journey.json", JSON.stringify(observations, null, 2) + "\n");
     };
     const id = randomUUID().slice(0, 8);
     const user = "owner" + id;
@@ -79,7 +80,7 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     assert.ok(!/customerPan|panNumber|bankCustomerId|"accountNumber"/.test(JSON.stringify(accounts)));
     console.log("PASS bank-hosted linking, replay prevention and admin masking");
     const base=aa+"/aa/data-requests";
-    const create=async suffix=>{
+    const create=async (suffix, terms)=>{
         const queue=aa+"/aa/applications";
         const draft=await request(queue,"POST",owner,{fiuId:"BAJAJ",loanType:"Personal",amount:45000,
             tenureMonths:12,monthlyIncome:30000,employment:"Salaried",purpose:"Fictional loan "+suffix});
@@ -87,7 +88,7 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
         await request(application+"/submit","POST",other,{revision:draft.terms.revision},[403]);
         const submitted=await request(application+"/submit","POST",owner,{revision:draft.terms.revision});
         await request(application+"/review","POST",lender,{revision:submitted.terms.revision});
-        const body={purpose:"Fictional underwriting",dataScopes:["ACCOUNT"],fromDate:"2025-01-01",toDate:"2025-01-31"};
+        const body=terms ?? {purpose:"Fictional underwriting",dataScopes:["ACCOUNT"],fromDate:"2025-01-01",toDate:"2025-01-31"};
         await request(base,"POST",lender,{...body,customerPan:pan},[409]);
         const row=await request(application+"/request","POST",lender,body);
         assert.equal(row.status,"PENDING_CONSENT");
@@ -126,6 +127,9 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     await request(execute,"POST",owner,undefined,[400]);
     await request(item+"/bank-review","POST",lender,{decision:"VERIFIED"},[403]);
     await request(item+"/bank-review","POST",provider,{decision:"HOLD"});
+    for (const scope of ["account", "transactions", "loans"]) {
+        await request(aa+"/aa/data/"+scope+"?accountNumber=demo&consentId="+row.consentId,"POST",owner,undefined,[403]);
+    }
     await request(execute,"POST",owner,undefined,[400]);
     await request(item+"/bank-review","POST",provider,{decision:"VERIFIED",previous:"HOLD"});
     console.log("PASS request idempotency, owner approval and FIP visibility");
@@ -199,9 +203,38 @@ export async function runJourney({ aa, bank, internal, password, pan, bankUser, 
     const visible = await request(aa+"/aa/admin/audit-logs","GET",operator);
     assert.ok(visible.some(r => r.action === "REPORT_ACCESS_DENIED"));
     for (let n=0;n<4;n++) await request(item+"/result","GET",lender,undefined,[403]);
+    const preview = offline ? {RUN_STARTED:observations.startedAt} : {};
+    if (offline) {
+        const scoped = await create("D", {purpose:"Income verification", dataScopes:["TRANSACTIONS"],
+            fromDate:"2026-06-01", toDate:"2026-12-14"});
+        const grantUrl = aa+"/aa/consents/"+scoped.consentId;
+        const delivery = base+"/"+scoped.requestId;
+        await request(grantUrl+"/approve?accountId="+linked.id,"PUT",owner);
+        await until(()=>request(grantUrl,"GET",owner), x=>x.status==="ACTIVE","transaction consent");
+        await request(delivery+"/bank-review","POST",provider,{decision:"VERIFIED"});
+        await request(delivery+"/execute?accountId="+linked.id,"POST",owner);
+        const parse = v => typeof v === "string" ? JSON.parse(v) : v;
+        const report = parse((await request(delivery+"/result","GET",lender)).responseData);
+        assert.ok(!report.account && !report.loans && !report.accountNumber);
+        const tx = parse(report.transactions).transactions;
+        assert.equal(tx.length, 21);
+        assert.equal(new Set(tx.map(t=>t.accountId)).size,1);
+        const months = Array.from({length:7}, (_,i)=>tx.filter(t=>t.txnDate.startsWith("2026-"+String(i+6).padStart(2,"0"))).length);
+        assert.deepEqual(months, [3,3,3,3,3,3,3]);
+        observations.monthlyTransactions = months;
+        preview.REQUEST = scoped.requestId;
+        preview.BLOCKED = row.requestId;
+        const app = await request(queueUrl,"POST",owner,{fiuId:"BAJAJ",loanType:"Personal",amount:55000,
+            tenureMonths:12,monthlyIncome:35000,employment:"Salaried",purpose:"Fictional preview"});
+        const url = queueUrl + "/" + app.reference;
+        const submitted = await request(url+"/submit","POST",owner,{revision:app.terms.revision});
+        await request(url+"/review","POST",lender,{revision:submitted.terms.revision});
+        preview.APPLICATION = app.reference;
+        console.log("PASS transaction-only report for one selected account across seven months");
+    }
     observations.finishedAt = new Date().toISOString();
     save();
-    if (after) await after({ owner, lender, provider, operator, user, id, aa, bank, admin, password });
+    if (after) await after({ preview, owner, lender, provider, operator, user, id, aa, bank, admin, password });
     return {user,id};
 }
 

@@ -1,7 +1,7 @@
 // Windows UI smoke checks for disposable.py. Never point this at the development database.
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtempSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
@@ -41,6 +41,8 @@ const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe
     ["--headless=new","--disable-gpu","--no-first-run","--user-data-dir="+dir,"--remote-debugging-port=0","about:blank"],
     {stdio:"ignore",windowsHide:true});
 const results = [];
+const extended = process.env.TEST_FINAL === "true";
+if (extended) mkdirSync("../target/portal-checks", { recursive:true });
 try {
     const portFile = join(dir,"DevToolsActivePort");
     for(let i=0;i<300 && !existsSync(portFile);i++) await wait(200);
@@ -63,7 +65,7 @@ try {
     });
     const run=async expression=>(await call("Runtime.evaluate",{expression,returnByValue:true}))?.result?.value;
     async function until(expression,label) {
-        for(let n=0;n<300;n++) {
+        for(let n=0;n<100;n++) {
             if(await run(expression)) return;
             await wait(250);
         }
@@ -92,13 +94,62 @@ try {
         await run("document.querySelector('.auth-submit').click()");
         await until("location.pathname==="+JSON.stringify(home)+" && !!document.querySelector('h1')",role);
         const shellMs=+(performance.now()-start).toFixed(1);
-        await until("!!document.querySelector('.cc-overview')",role+" status chart");
+        const overview = role === "FIP" ? ".bank-preview" : ".cc-overview";
+        await until("!!document.querySelector("+JSON.stringify(overview)+")",role+" overview");
         assert.equal(await run("JSON.parse(sessionStorage.getItem('cc-session')).role"),role);
+        const views = [];
+        async function check(name, selector, route) {
+            if (route) await call("Page.navigate",{url:origin+route});
+            await until("!!document.querySelector("+JSON.stringify(selector)+")",role+" "+name);
+            await wait(450);
+            const overflow=await run("document.documentElement.scrollWidth-document.documentElement.clientWidth");
+            views.push({name,overflow});
+            const shot=await call("Page.captureScreenshot",{format:"png",clip:{x:0,y:0,width,height:900,scale:0.75}});
+            writeFileSync("../target/portal-checks/"+role+"-"+name+"-"+width+".png",Buffer.from(shot.data,"base64"));
+            console.log(role, name, width, overflow);
+            assert.equal(overflow,0,role+" "+name+" page overflow");
+        }
+        if (extended) await check("overview",overview);
         await run("document.querySelector('button[aria-label^=Notifications]').click()");
         await until("!!document.querySelector('aside[aria-label=Notifications] a')",role+" inbox");
         const overflow=await run("document.documentElement.scrollWidth-document.documentElement.clientWidth");
-        results.push({role,width,shellMs,overflow});
-        writeFileSync("../tests/results/browser.json",JSON.stringify(results,null,2)+"\n");
+        if (extended) {
+            await run("document.querySelector('button[aria-label^=Notifications]').click()");
+            const id = encodeURIComponent(process.env.REQUEST);
+            if (role === "FIU") {
+                await run("document.querySelector('.customer-motion').click()");
+                await run("document.querySelector('.fiu-stat-card:last-child').click()");
+                await until("document.querySelectorAll('.fiu-table-row').length===2", "delivered filter");
+                await check("queue",".fiu-table-row");
+                await check("applications",".loan-row","/fiu/applications");
+                assert.equal(await run("document.querySelector('.review-art').dataset.paused"),"true");
+                await run("document.querySelector('.customer-motion').click()");
+                await run("document.querySelector('.loan-row').click()");
+                await check("application",".loan-facts");
+                await check("compose",".fiu-preview","/fiu/requests/new?application="+encodeURIComponent(process.env.APPLICATION));
+                await check("detail",".fiu-data-cta","/fiu/requests/"+id);
+                await run("document.querySelector('[aria-label=\"Refresh request\"]').click()");
+                await wait(250);
+                await check("refreshed",".fiu-data-cta");
+                await check("report",".report-ledger tbody tr","/fiu/requests/"+id+"/data");
+                await check("revoked",".report-alert","/fiu/requests/"+encodeURIComponent(process.env.BLOCKED)+"/data");
+                assert.equal(await run("document.querySelectorAll('.cc-report').length"),0);
+            } else if (role === "FIP") {
+                await check("queue",".bank-lanes","/fip/requests");
+                await check("detail",".fip-request-detail-page","/fip/requests/"+id);
+            } else {
+                const names=role === "ADMIN"
+                    ? ["users","accounts","consents","workflows","partnerOperations","integrations","auditLogs","blockchainAudit"]
+                    : ["applications","requests","consents","accounts","audit","profile"];
+                for (const [index, name] of names.entries()) {
+                    const attr = role === "ADMIN" ? "section" : "view";
+                    await run("document.querySelectorAll('.portal-nav .portal-nav-item')["+(index+1)+"].click()");
+                    await check(name,"[data-"+attr+"="+name+"]");
+                }
+            }
+        }
+        results.push({journeyStartedAt:process.env.RUN_STARTED,role,width,shellMs,overflow,views});
+        writeFileSync(process.env.TEST_FINAL === "true" ? "../tests/validation/browser.json" : "../tests/results/browser.json",JSON.stringify(results,null,2)+"\n");
         console.log("Portal",role,width,overflow);
         assert.equal(overflow,0);
         await run("sessionStorage.clear()");

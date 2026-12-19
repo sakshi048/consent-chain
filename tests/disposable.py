@@ -2,7 +2,10 @@
 import json, tempfile, os, sys, secrets, socket, subprocess, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-if sys.argv[1:] != ["--disposable"]:
+from demo_fixture import build_demo
+
+offline = sys.argv[1:] == ["--disposable", "--offline"]
+if not offline and sys.argv[1:] != ["--disposable"]:
     sys.exit("Run from the repository root with --disposable after both Maven test suites")
 work=Path(tempfile.mkdtemp(prefix="cc-research-",dir=Path("aggregator-service/target").resolve()))
 print("Test log folder",work,flush=True)
@@ -19,12 +22,14 @@ env=dict(runtime, TEST_ADMIN="operator",TEST_PAN="ABCDE7788G",TEST_BANK_USER="de
     AA_ADMIN_BOOTSTRAP_USERNAME="operator",AA_ADMIN_BOOTSTRAP_PASSWORD=pw,AA_ADMIN_BOOTSTRAP_EMAIL="operator@example.invalid",
     INSTITUTION_AUTH_TOKEN_SECRET=secrets.token_hex(40),AA_AUTH_TOKEN_SECRET=secrets.token_hex(40),
     BANK_SERVICE_AUTH_TOKEN=secrets.token_hex(40),BANK_AA_API_KEY=key,FIP_AA_API_KEY=key,
-    FIP_BASE_URL=bank,FIU_BASE_URL=bank,FIP_CONNECTORS="",FIU_CONNECTORS="",BLOCKCHAIN_ENABLED="true",TEST_BESU="true",BLOCKCHAIN_RPC_URL="http://127.0.0.1:8545",
-    BLOCKCHAIN_CONTRACT_ADDRESS=json.loads(Path("tests/results/qbft.json").read_text())["address"],
-    BLOCKCHAIN_PRIVATE_KEY=os.environ["DEPLOYER_PRIVATE_KEY"],BLOCKCHAIN_AUDIT_HMAC_SECRET=secrets.token_hex(40),
+    FIP_BASE_URL=bank,FIU_BASE_URL=bank,FIP_CONNECTORS="",FIU_CONNECTORS="",BLOCKCHAIN_ENABLED=str(not offline).lower(),TEST_BESU=str(not offline).lower(),TEST_FINAL=str(offline).lower(),BLOCKCHAIN_RPC_URL="http://127.0.0.1:8545",
+    BLOCKCHAIN_CONTRACT_ADDRESS="" if offline else json.loads(Path("tests/results/qbft.json").read_text())["address"],
+    BLOCKCHAIN_PRIVATE_KEY="" if offline else os.environ["DEPLOYER_PRIVATE_KEY"],BLOCKCHAIN_AUDIT_HMAC_SECRET=secrets.token_hex(40),
     BLOCKCHAIN_CHAIN_ID="1337",BLOCKCHAIN_POLL_DELAY_MS="1200",
     BANK_AUTH_REDIRECT_URI="http://localhost:5174/aa/bank-callback",FRONTEND_BASE_URL="http://localhost:5174",
     SPRING_DATASOURCE_USERNAME="sa",SPRING_DATASOURCE_PASSWORD="",PARTNER_READ_TIMEOUT_MS="60000")
+if offline:
+    Path("tests/validation").mkdir(exist_ok=True)
 procs=[]
 def start(role,port,main):
     with socket.socket() as s:s.bind(('127.0.0.1',port))
@@ -39,7 +44,7 @@ def start(role,port,main):
             '--spring.datasource.url=jdbc:h2:mem:'+role+';DB_CLOSE_DELAY=-1','--spring.jpa.hibernate.ddl-auto=create-drop',
             '--spring.jpa.show-sql=false','--spring.jpa.database-platform=org.hibernate.dialect.H2Dialect']
     if role=="bank":
-        (work/'demo.sql').write_text("INSERT INTO customers(id,pan_number,name,mobile_number,netbanking_username,netbanking_password) VALUES(1,'ABCDE7788G','Demo Test','9000000000','demouser','"+pw+"');\nINSERT INTO accounts(customer_id,bank_name,account_number,ifsc,balance) VALUES(1,'HDFC','1112223344','HDFC0001234',1000);")
+        (work/'demo.sql').write_text(build_demo(pw) if offline else "INSERT INTO customers(id,pan_number,name,mobile_number,netbanking_username,netbanking_password) VALUES(1,'ABCDE7788G','Demo Test','9000000000','demouser','"+pw+"');\nINSERT INTO accounts(customer_id,bank_name,account_number,ifsc,balance) VALUES(1,'HDFC','1112223344','HDFC0001234',1000);")
         jargs+=['--spring.sql.init.mode=always','--spring.sql.init.data-locations=file:./demo.sql','--spring.jpa.defer-datasource-initialization=true']
     local = env.copy()
     local.pop("DEPLOYER_PRIVATE_KEY",None)

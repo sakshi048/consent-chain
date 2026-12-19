@@ -2,9 +2,9 @@ import { writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-export async function measure({ owner, lender, provider, operator, user, id, aa, bank, admin, password }) {
-    const run = { startedAt: new Date().toISOString(), runtime: process.version, database: "H2", samples: [] };
-    const save = () => writeFileSync("tests/results/http.json", JSON.stringify(run, null, 2) + "\n");
+export async function measure({ preview, owner, lender, provider, operator, user, id, aa, bank, admin, password }) {
+    const run = { journeyStartedAt:preview?.RUN_STARTED, startedAt: new Date().toISOString(), runtime: process.version, database: "H2", samples: [] };
+    const save = () => writeFileSync(process.env.TEST_FINAL === "true" ? "tests/validation/http.json" : "tests/results/http.json", JSON.stringify(run, null, 2) + "\n");
     const login = (url, body, role) => async () => {
         const response = await fetch(url + "/auth/login", { method: "POST", signal: AbortSignal.timeout(60000),
             headers: { "Content-Type":"application/json" }, body: JSON.stringify({...body, password}) });
@@ -51,7 +51,9 @@ export async function measure({ owner, lender, provider, operator, user, id, aa,
     }
     if (process.env.TEST_UI === "true") {
         const result = spawnSync(process.execPath,["../tests/check-portals.mjs"], {
-            cwd:"frontend", stdio:"inherit", env:{...process.env, DEMO_CUSTOMER:user, DEMO_SUFFIX:id}
+            cwd:"frontend", stdio:"inherit", env:{...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+                !key.startsWith("BANK_") && !key.startsWith("AA_") && !key.startsWith("FIP_") && !key.startsWith("FIU_"))),
+                ...preview, DEMO_CUSTOMER:user, DEMO_SUFFIX:id}
         });
         assert.equal(result.status,0,"Portal checks failed");
     }
