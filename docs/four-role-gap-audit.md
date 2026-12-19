@@ -1,5 +1,30 @@
 # ConsentChain | Four-role workflow audit
 
+## Validation update, 19 December 2026
+
+The 16 December inventory below is a historical backlog. Its original line numbers and proposed policies describe that snapshot. The current workflow and test setup are in [the architecture guide](architecture-and-demo.md). This review covers the demonstrated paths and known gaps. It is not a certification or an exhaustive security assessment.
+
+| Role | Demonstrated workflow | Evidence | Remaining risk |
+|---|---|---|---|
+| Customer | Link through the hosted callback, select an account, approve, reject, confirm delivery and revoke. Track the loan and schedule. | The journey rejects code replay, another user's submission and cross-user account release. | Only the first fixture customer completes the entire loan. Identity recovery and real bank KYC are outside the simulation. |
+| Lender | Start from a submitted application, preview terms, filter requests, reopen a report and issue a loan offer. | Real browser checks cover the composer, details, refresh, transaction ledger and revoked-report alert. The API denies five lender reads after revocation. | Revocation cannot undo a prior disclosure. Withdrawal and corrections of pending invitations need product rules. |
+| Bank | Review only routed requests, hold, verify and enforce the selected account, consent state, expiry, scope and date range. | The bank policy tests reject another account at the same institution, missing binding, wrong PAN, wrong bank, revoked and expired grants. The API blocks release while held. | Partner calls still rely on the simulated trust boundary. An independent single-use snapshot protocol is open. |
+| Admin | Inspect linked accounts, consent state, audit entries and partner operations. | The journey checks masking, lender denial on admin routes, report alerts and denial of access to the loan schedule. The browser visits all nine admin views. | Separation of duties for operational retries and retention controls need further review. |
+
+### Critical findings revisited
+
+- B01. The three direct AA data reads now return 403. Only request-bound execution can fetch data through the AA. The offline journey exercises all three while the bank has a hold in place.
+- B02. The bank resolves a local account ID during registration and validates it for each scope. Old grants without a binding fail closed on new delivery.
+- B03 and X02. Completed AA requests prevent duplicate delivery. The lender's stored result is immutable. A partner timeout between remote receipt and local commit still needs reconciliation by a durable delivery ID. Independent consumption across retries and multiple bank scopes remains open.
+- X01. Optimistic consent versioning rejects a stale save after expiry. The worker rechecks the deadline after registration. The delivery service checks the grant again after collecting the scopes. This does not prove every interleaving against MySQL and a remote partner.
+- F13 through F15. Bank and lender details load by route ID, cancel superseded reads and signal lookup errors. Dashboard summaries still count historical deliveries after a grant ends.
+
+The [validation report](../tests/validation/RESULTS.md) records the measured samples. Test names include `FipDataPolicyTest`, `DataRequestExecutionSecurityTest`, `ReportAccessTest` and `AggregatorServiceApplicationTests`. The browser checks measure document overflow at two widths. They do not replace keyboard, screen-reader or device testing.
+
+---
+
+## Historical review
+
 16 December 2026 · Base 9ee6d1e plus the current uncommitted routing changes. This is an audit of the academic simulation. It does not certify regulatory compliance.
 
 ## Decision for a lender

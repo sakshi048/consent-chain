@@ -1,5 +1,20 @@
 # Four-role API integration test
 
+## Automated disposable run
+
+Use the [Windows setup and architecture guide](../docs/architecture-and-demo.md#reproducible-local-check) for the full H2 and Edge journey. After both Maven test suites and the frontend build, run these commands from the repository root.
+
+```powershell
+$env:TEST_UI = "true"
+python -B tests/disposable.py --disposable --offline
+if ($LASTEXITCODE) { throw "Disposable journey failed" }
+python -B tests/validate_final.py
+```
+
+The offline mode disables Besu and generates three bank customers, four accounts and 84 transactions. The browser checks include a transaction report, revoked report and the four dashboards. Files under `tests/validation/` are overwritten on each full run. The validator requires matching journey timestamps and uses the archived Besu files only to check earlier evidence. Do not combine the two runs into one latency sample.
+
+## Manually provisioned fixture
+
 Use Node 22 with two **disposable** Spring Boot services on loopback and separate empty databases. The test creates users, institution logins, links and requests. It never resets a database. Use a fresh fixture on every run.
 
 1. Start the services with the same institution signing secret, internal service token and matching AA/FIP keys. Use the default HDFC provider and BAJAJ lender. Disable blockchain for this scenario.

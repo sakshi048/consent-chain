@@ -11,6 +11,15 @@ The project demonstrates how customers can control access to their financial inf
 
 ---
 
+## Start here
+
+- [Architecture, sequence diagram and reproducible demo](docs/architecture-and-demo.md)
+- [Four-role audit and open issues](docs/four-role-gap-audit.md)
+- [Measured HTTP and browser results](tests/validation/RESULTS.md)
+- [Earlier Besu experiment](tests/results/RESULTS.md)
+
+Start with the disposable H2 workflow for a repeatable demonstration. It generates synthetic identities and exercises the application, consent, delivery, revocation and loan lifecycle. The interactive MySQL setup is separate.
+
 ## 📌 Overview
 
 Traditional financial data sharing often requires customers to download bank statements, upload documents, and repeatedly provide financial information to different institutions.
@@ -174,7 +183,7 @@ ConsentChain consists of four major application modules.
 | Bank Service | 8081 | Simulates financial accounts, transactions, consent mirroring, and bank-side authorization. |
 | Aggregator Service | 8082 | Manages users, linked accounts, consents, data requests, and audit event processing. |
 | Blockchain RPC | 8545 | Provides access to the configured local Besu network. |
-| Frontend | 5174 | Provides administrative, bank, and lender dashboards. |
+| Frontend | 5174 | Provides customer, administrative, bank and lender dashboards. |
 
 ### Request Flow
 
@@ -374,22 +383,17 @@ Designed to display:
 - Consent activity trends.
 - Blockchain audit records.
 
+#### Customer portal — `/aa/dashboard`
+
+Link accounts, submit loan applications, review consent terms and select one account. Confirm release after bank verification. Track offers, repayment schedules and revocations.
+
 #### FIP Dashboard — `/fip/dashboard`
 
-Provides a bank-oriented view of:
-
-- Linked accounts.
-- Registered consent records.
-- Financial data release activity.
+Inspect requests routed to the signed-in bank, hold or verify the selected account and follow the delivery history.
 
 #### FIU Dashboard — `/fiu/dashboard`
 
-Provides a lender-oriented view of:
-
-- Financial data requests.
-- Request execution.
-- Returned statements and financial information.
-- Credit assessment information.
+Review incoming applications, request financial information and read authorized reports. Record loan decisions, pricing, EMI and sanction terms. Delivery history remains visible after revocation while report reads are blocked.
 
 #### Authentication — `/login` and `/signup`
 
@@ -401,103 +405,15 @@ The actual availability of individual statistics, actions, and role restrictions
 
 ## 🔄 End-to-End Workflow
 
-The following example illustrates how the components work together.
+1. The customer links a bank account through bank-hosted authorization, then creates and submits a loan application. The system generates its reference.
+2. The lender opens the application queue and begins review. A request specifies purpose, scopes and a historical date range. A retry on the same application resolves to the same request.
+3. The customer rejects the invitation or approves one eligible linked account. The AA sends a registration operation to the bank. The bank verifies owner, bank and account and stores a local account binding.
+4. The bank reviewer can hold or verify the request. Only the owner can confirm release after verification. The AA checks consent again after fetching the authorized scopes.
+5. The FIU reads the delivered report while permission is active. A decision can request more information or produce an offer. The customer can track the sanction and simulated disbursement.
+6. Revocation blocks further report access and queues bank synchronization. A denied read creates an audit entry. Expiry is checked at access time as well as by a scheduled worker.
+7. With blockchain enabled, a separate outbox worker submits lifecycle commitments. A successful API response alone does not establish a confirmed ledger transaction.
 
-### Step 1: Customer Onboarding
-
-The customer registers on ConsentChain.
-
-The system maintains a customer profile and supports discovering and linking eligible demo bank accounts.
-
-For example, the customer may have accounts represented by two simulated banks.
-
-### Step 2: Lender Requests Financial Information
-
-A lending analyst initiates a data request.
-
-Example:
-
-```json
-{
-  "purpose": "Loan assessment",
-  "dataScopes": [
-    "ACCOUNT",
-    "TRANSACTIONS"
-  ],
-  "fromDate": "2026-01-01",
-  "toDate": "2026-06-30"
-}
-```
-
-This is an illustrative payload. The actual API may use different field names or a different structure.
-
-The request identifies the intended purpose, data scope, and requested period.
-
-### Step 3: Customer Reviews Consent
-
-The customer reviews the proposed data-sharing request.
-
-The customer can approve or reject it.
-
-If approved, the aggregator creates or activates the applicable consent record according to its implemented workflow.
-
-### Step 4: Bank Registers Consent
-
-The aggregator sends the approved consent information to the bank.
-
-The bank maintains a local consent record that it can use to validate subsequent data requests.
-
-### Step 5: Audit Event Is Submitted
-
-The aggregator records an audit event in its outbox.
-
-The background worker processes the event and submits the appropriate record to the Besu smart contract when blockchain integration is enabled.
-
-The on-chain record contains audit metadata and cryptographic commitments, not the intended raw financial information.
-
-### Step 6: Financial Data Is Requested
-
-The FIU requests execution of the data request.
-
-The aggregator coordinates with the bank and supplies the relevant consent reference.
-
-The bank checks its local consent record before returning data.
-
-If the request is authorized, the bank returns the permitted financial information to the aggregator, which routes it to the FIU.
-
-### Step 7: Customer Revokes Consent
-
-The customer revokes the consent through the supported workflow.
-
-The aggregator updates the consent state and communicates the revocation to the bank.
-
-The system records a revocation audit event when blockchain submission is enabled.
-
-### Step 8: Further Access Is Denied
-
-A later request using the revoked consent should fail the bank's consent validation.
-
-The system should reject the request rather than returning financial information under the revoked permission.
-
-```text
-FIU Requests Data
-       |
-       v
-Aggregator Receives Request
-       |
-       v
-Bank Checks Local Consent
-       |
-       +---- Consent ACTIVE and valid? ----+
-       |                                   |
-      Yes                                  No
-       |                                   |
-       v                                   v
-Return Permitted Data               Deny the Request
-                                    (e.g. HTTP 403)
-```
-
-This workflow demonstrates why revocation must affect the bank's authorization decision and not merely change a status displayed on the frontend.
+[See the service diagram, role sequence and upgrade notes](docs/architecture-and-demo.md).
 
 ---
 
@@ -798,140 +714,37 @@ The blockchain is optional for the basic application demonstration if the releva
 
 ## ⚙️ Installation and Setup
 
-The commands below assume the repository is located at:
+Use the [disposable validation guide](docs/architecture-and-demo.md) to run all four roles without installing MySQL or starting a ledger. To run the interactive application on Windows, open PowerShell in the repository root. Set up an isolated local MySQL instance using the [local setup guide](run-scripts/RUN_ORDER.md) and configure a private `.env` from `.env.example`. Preserve existing credentials. The database reset script permanently replaces demo data and is unnecessary for an existing database.
 
-```text
-D:\major project\consent-chain
-```
-
-Replace this path with your actual project directory if it differs.
-
-### Step 1: Clone the Repository
+Review [schema changes and legacy grant handling](docs/architecture-and-demo.md#upgrade-considerations) before starting updated services. With the databases configured, use the following commands.
 
 ```powershell
-git clone <your-repository-url>
-cd "consent-chain"
+npm.cmd --prefix frontend ci
+.\run-scripts\start-local.ps1
 ```
 
-If you have already cloned the repository, open PowerShell in its root directory instead.
+For a new installation only, run `.\run-scripts\seed-users.ps1` after the services are ready. See [demo identities](run-scripts/TEST_ACCOUNTS.md). Start the loan in the customer portal. The FIU needs a submitted application before it can request data.
 
-### Step 2: Configure MySQL
-
-Start MySQL on localhost. For a clean local demo, run this from the repository root:
-
-```powershell
-.\run-scripts\setup-db.ps1 -MysqlPassword '<your-local-mysql-password>'
-```
-
-Type `RESET LOCAL DEMO` only when prompted. This permanently replaces current local demo records in both databases. Then copy `.env.example` to `.env` and set its MySQL password to the same local password.
-
-### Step 3: Start the Bank Service
-
-Open a new PowerShell terminal:
-
-```powershell
-cd "D:\major project\consent-chain\bank-service"
-
-$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/bank_service_db"
-$env:SPRING_DATASOURCE_USERNAME = "root"
-$env:SPRING_DATASOURCE_PASSWORD = "your-mysql-password"
-
-$env:BANK_AA_API_KEY = "your-local-development-secret"
-
-.\mvnw.cmd spring-boot:run
-```
-
-Set the database password and API key to the same values in your local `.env` file. The `.env.example` admin bootstrap defaults are demo-only.
-
-If your project does not include the Maven Wrapper, use an installed Maven version supported by the project.
-
-**Health check**
-
-Open:
-
-```text
-http://localhost:8081/bank/health-check
-```
-
-The endpoint should return the health response defined by the bank service.
-
-### Step 4: Start the Aggregator Service
-
-Open a second PowerShell terminal:
-
-```powershell
-cd "D:\major project\consent-chain\aggregator-service"
-
-$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/aggregator_service_db"
-$env:SPRING_DATASOURCE_USERNAME = "root"
-$env:SPRING_DATASOURCE_PASSWORD = "your-mysql-password"
-
-$env:FIP_BASE_URL = "http://localhost:8081"
-$env:FIP_AA_API_KEY = "your-local-development-secret"
-
-$env:BLOCKCHAIN_ENABLED = "false"
-
-.\mvnw.cmd spring-boot:run
-```
-
-The bank and aggregator API-key configuration must match wherever the implementation expects the same shared secret.
-
-### Step 5: Seed Known Local Logins
-
-After both backend services respond, run:
-
-```powershell
-.\run-scripts\seed-users.ps1
-```
-
-The local demo logins and matching bank authorization credentials are listed in [`run-scripts/TEST_ACCOUNTS.md`](run-scripts/TEST_ACCOUNTS.md). The aggregator database starts with no sample consent or request; create a new request from the FIU portal to test the current workflow.
-
-Blockchain integration is disabled in this example so that the core services can be tested independently of Besu.
-
-Confirm that the aggregator starts successfully and connects to its database.
-
-### Step 5: Start the Frontend
-
-Open a third PowerShell terminal:
-
-```powershell
-cd "D:\major project\consent-chain\frontend"
-
-npm install
-npm run dev
-```
-
-Open the frontend address reported by Vite. The documented development port is `5174`.
-
-If Vite selects a different port, inspect `vite.config.js` and the terminal output.
-
-### Step 6: Open the Dashboards
-
-Assuming the frontend runs on port `5174`:
-
-| Portal | URL |
+| Local portal | URL |
 |---|---|
-| Main application | `http://localhost:5174` |
-| Admin Dashboard | `http://localhost:5174/admin` |
-| FIP Dashboard | `http://localhost:5174/fip/dashboard` |
-| FIU Dashboard | `http://localhost:5174/fiu/dashboard` |
-| Login | `http://localhost:5174/login` |
-| Signup | `http://localhost:5174/signup` |
-
-Some routes may require authentication or a particular user role.
+| Sign in | http://localhost:5174/login |
+| Customer | http://localhost:5174/aa/dashboard |
+| Lender | http://localhost:5174/fiu/applications |
+| Bank | http://localhost:5174/fip/dashboard |
+| Administration | http://localhost:5174/admin |
 
 ---
 
 ## ⛓️ Optional: Start the Besu Blockchain
 
-This step is needed only when demonstrating blockchain audit submissions.
+For a live ledger demonstration, follow the [Besu setup guide](docs/blockchain-setup.md). Start each PowerShell terminal at the repository root.
 
 ### Step 1: Start the Network
 
 Open PowerShell:
 
 ```powershell
-cd "D:\major project\consent-chain\blockchain\besu"
+Set-Location .\blockchain\besu
 
 .\start-besu.ps1
 ```
@@ -949,7 +762,7 @@ http://localhost:8545
 Open another PowerShell terminal:
 
 ```powershell
-cd "D:\major project\consent-chain\blockchain"
+Set-Location .\blockchain
 
 $env:BLOCKCHAIN_RPC_URL = "http://localhost:8545"
 $env:BLOCKCHAIN_CHAIN_ID = "1337"
@@ -1000,70 +813,16 @@ A successful application-level request does not necessarily mean a blockchain tr
 
 ## 🧪 Testing and Demonstration
 
-The following scenarios are suitable for validating the main project workflows.
+Follow [the Windows reproduction steps](docs/architecture-and-demo.md#reproducible-local-check). Run both Maven test suites before the launcher so it can resolve the compiled classes and H2 driver. Build the frontend before running Edge. Use `python -B tests/validate_final.py` to check saved evidence without starting services.
 
-### Test 1: Successful Consent Approval
+| Evidence | What it covers |
+|---|---|
+| [API journey](tests/validation/journey.json) | Application ownership, consent, bank hold and release, report scope, decisions, simulated disbursement, revocation and audit |
+| [Browser checks](tests/validation/browser.json) | Four roles, desktop and narrow layouts, login, notification panel and role-specific views |
+| [Local benchmark](tests/validation/RESULTS.md) | Login and authenticated read samples, median and p95 by concurrency |
+| [Archived ledger results](tests/results/RESULTS.md) | Separate four-validator experiment with original and modified comparisons |
 
-1. Create or select a demo customer.
-2. Submit a financial data request.
-3. Approve the corresponding consent.
-4. Verify that the consent becomes active.
-5. Check that the bank receives and stores the consent record.
-
-**Expected result:** The system records an approved consent that can be evaluated for subsequent requests.
-
-### Test 2: Authorized Data Fetch
-
-1. Select an active, unexpired consent.
-2. Submit a data request within the permitted scope.
-3. Execute the request.
-4. Inspect the returned statement or financial data.
-
-**Expected result:** The bank returns only data allowed by the applicable authorization rules.
-
-### Test 3: Revoked Consent
-
-1. Approve a consent.
-2. Revoke it through the supported workflow.
-3. Confirm that the bank's local consent record is updated.
-4. Attempt another data fetch using the revoked consent.
-
-**Expected result:** The bank denies the request rather than releasing financial data.
-
-### Test 4: Expired Consent
-
-1. Use a consent whose validity period has elapsed.
-2. Attempt to fetch data with that consent.
-
-**Expected result:** The bank denies access if the implementation enforces expiry as required.
-
-### Test 5: Blockchain Audit
-
-1. Enable blockchain integration.
-2. Approve or revoke a consent.
-3. Inspect the corresponding outbox event.
-4. Verify the blockchain transaction and stored commitment.
-
-**Expected result:** The corresponding event is recorded on-chain when submission succeeds.
-
-### Test 6: Audit Verification
-
-1. Retrieve an existing consent's audit record.
-2. Recompute the expected commitment through the application's verification flow.
-3. Compare it with the stored on-chain value.
-
-**Expected result:** The verification process reports whether the compared commitment matches the on-chain record.
-
-### Test 7: Failure Recovery
-
-1. Temporarily make the blockchain endpoint unavailable in a local test environment.
-2. Trigger an audit event.
-3. Inspect the outbox status and retry behavior.
-4. Restore the blockchain and observe whether the event is submitted.
-
-**Expected result:** The worker handles submission failures according to its configured retry and recovery logic.
-
-These are suggested validation scenarios. Their results must be confirmed by running the application and checking the implemented APIs, logs, and database records.
+See [the gap audit](docs/four-role-gap-audit.md) for limitations. Legacy direct-request PowerShell examples predate the application queue.
 
 ---
 
@@ -1160,7 +919,7 @@ Define retention and deletion policies for off-chain records, including financia
 
 ### 8. Automated Testing
 
-Expand unit, integration, security, and end-to-end tests covering consent transitions, invalid requests, expiry, revocation, authorization failures, and blockchain recovery.
+Extend the current H2 tests with concurrent MySQL sessions, delayed partner acknowledgements and validator recovery scenarios.
 
 ---
 
