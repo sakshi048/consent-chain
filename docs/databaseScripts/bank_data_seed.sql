@@ -1,70 +1,96 @@
--- Canonical local demo seed: 3 fictional people, 4 accounts, 39 transactions,
--- and 3 loan rows. Transaction dates roll with the current month so a fresh
--- six-month request always returns recent data instead of an expired sample.
+-- Local synthetic demo only. Load into empty bank tables.
+-- Six statement periods, each starting on the 19th. The final period includes 19 Dec.
+-- Opening balances by account ID in INR: 26500, 8200, 36000, 18700.
+-- Use setup-db.ps1 to bind the three local bcrypt hashes before importing.
 USE bank_service_db;
 
 INSERT INTO customers (id, pan_number, name, mobile_number, netbanking_username, netbanking_password) VALUES
-(1, 'ABCPL1234D', 'Ramlal Patil', '9876543210', 'ramlal.patil', 'REDACTED'),
-(2, 'BXYPS5678E', 'Anita Sharma', '9876543211', 'anita.sharma', 'REDACTED'),
-(3, 'CQRTV9012F', 'Vikram Deshmukh', '9876543212', 'vikram.deshmukh', 'REDACTED');
+(1, 'ABCPL1234D', 'Ramlal Patil', '9876543210', 'ramlal.patil', @cc_ramlal_hash),
+(2, 'BXYPS5678E', 'Anita Sharma', '9876543211', 'anita.sharma', @cc_anita_hash),
+(3, 'CQRTV9012F', 'Vikram Deshmukh', '9876543212', 'vikram.deshmukh', @cc_vikram_hash);
 
 INSERT INTO accounts (id, customer_id, bank_name, account_number, ifsc, balance) VALUES
-(1, 1, 'HDFC', 'AC1000234567', 'HDFC0001234', 42500.00),
-(2, 1, 'SBI',  'AC2000998877', 'SBIN0004567', 15800.00),
-(3, 2, 'HDFC', 'AC1000234568', 'HDFC0001234', 76200.00),
-(4, 3, 'ICICI','AC3000556644', 'ICIC0007890', 15300.00);
+(1, 1, 'HDFC', 'AC1000234567', 'HDFC0001234', 180300.00),
+(2, 1, 'SBI', 'AC2000998877', 'SBIN0004567', 27350.00),
+(3, 2, 'HDFC', 'AC1000234568', 'HDFC0001234', 268300.00),
+(4, 3, 'ICICI', 'AC3000556644', 'ICIC0007890', 17300.00);
 
-SET @current_month_start = CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE);
-
--- Ramlal Patil: farm credits, household spending, and tractor-loan instalments (15 rows).
 INSERT INTO transactions (account_id, txn_date, description, amount, type) VALUES
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 4 DAY), CURDATE()), 'Crop sale credit - Mandi', 18000, 'CREDIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 9 DAY), CURDATE()), 'EMI - Existing tractor loan', -4500, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 19 DAY), CURDATE()), 'Fertilizer purchase', -3200, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 4 MONTH), INTERVAL 3 DAY), CURDATE()), 'EMI - Existing tractor loan', -4500, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 4 MONTH), INTERVAL 17 DAY), CURDATE()), 'Crop sale credit - Mandi', 21000, 'CREDIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 2 DAY), CURDATE()), 'EMI - Existing tractor loan', -4500, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 12 DAY), CURDATE()), 'Crop sale credit - Mandi', 19500, 'CREDIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 22 DAY), CURDATE()), 'Household expense', -2600, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 2 MONTH), INTERVAL 1 DAY), CURDATE()), 'EMI - Existing tractor loan', -4500, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 2 MONTH), INTERVAL 14 DAY), CURDATE()), 'Seeds purchase', -1800, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 1 MONTH), INTERVAL 1 DAY), CURDATE()), 'EMI - Existing tractor loan', -4500, 'DEBIT'),
-(1, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 1 MONTH), INTERVAL 16 DAY), CURDATE()), 'Crop sale credit - Mandi', 25000, 'CREDIT'),
-(1, LEAST(DATE_ADD(@current_month_start, INTERVAL 1 DAY), CURDATE()), 'EMI - Existing tractor loan', -4500, 'DEBIT'),
-(1, LEAST(DATE_ADD(@current_month_start, INTERVAL 8 DAY), CURDATE()), 'Crop sale credit - Mandi', 23000, 'CREDIT'),
-(1, LEAST(DATE_ADD(@current_month_start, INTERVAL 11 DAY), CURDATE()), 'Household expense', -3500, 'DEBIT');
+(1, '2026-06-19', 'Mandi settlement', 38000.00, 'CREDIT'),
+(1, '2026-06-27', 'Seeds and farm supplies', -9300.00, 'DEBIT'),
+(1, '2026-07-12', 'Tractor EMI', -8250.00, 'DEBIT'),
+(1, '2026-07-19', 'Mandi settlement', 43000.00, 'CREDIT'),
+(1, '2026-07-27', 'Seeds and farm supplies', -10100.00, 'DEBIT'),
+(1, '2026-08-11', 'Tractor EMI', -8250.00, 'DEBIT'),
+(1, '2026-08-19', 'Mandi settlement', 42000.00, 'CREDIT'),
+(1, '2026-08-27', 'Seeds and farm supplies', -8500.00, 'DEBIT'),
+(1, '2026-09-11', 'Tractor EMI', -8250.00, 'DEBIT'),
+(1, '2026-09-19', 'Mandi settlement', 48000.00, 'CREDIT'),
+(1, '2026-09-27', 'Seeds and farm supplies', -11300.00, 'DEBIT'),
+(1, '2026-10-12', 'Tractor EMI', -8250.00, 'DEBIT'),
+(1, '2026-10-19', 'Mandi settlement', 44000.00, 'CREDIT'),
+(1, '2026-10-27', 'Seeds and farm supplies', -11900.00, 'DEBIT'),
+(1, '2026-11-11', 'Tractor EMI', -8250.00, 'DEBIT'),
+(1, '2026-11-19', 'Mandi settlement', 49000.00, 'CREDIT'),
+(1, '2026-11-27', 'Seeds and farm supplies', -9600.00, 'DEBIT'),
+(1, '2026-12-19', 'Tractor EMI - final instalment', -8250.00, 'DEBIT'),
+(2, '2026-06-19', 'Dairy cooperative payout', 12500.00, 'CREDIT'),
+(2, '2026-06-27', 'Cattle feed', -4450.00, 'DEBIT'),
+(2, '2026-07-12', 'Household groceries', -5250.00, 'DEBIT'),
+(2, '2026-07-19', 'Dairy cooperative payout', 13300.00, 'CREDIT'),
+(2, '2026-07-27', 'Cattle feed', -4800.00, 'DEBIT'),
+(2, '2026-08-11', 'Household groceries', -5550.00, 'DEBIT'),
+(2, '2026-08-19', 'Dairy cooperative payout', 10400.00, 'CREDIT'),
+(2, '2026-08-27', 'Cattle feed', -3900.00, 'DEBIT'),
+(2, '2026-09-11', 'Household groceries', -4900.00, 'DEBIT'),
+(2, '2026-09-19', 'Dairy cooperative payout', 14300.00, 'CREDIT'),
+(2, '2026-09-27', 'Cattle feed', -4600.00, 'DEBIT'),
+(2, '2026-10-12', 'Household groceries', -5100.00, 'DEBIT'),
+(2, '2026-10-19', 'Dairy cooperative payout', 13400.00, 'CREDIT'),
+(2, '2026-10-27', 'Cattle feed', -4850.00, 'DEBIT'),
+(2, '2026-11-11', 'Household groceries', -5200.00, 'DEBIT'),
+(2, '2026-11-19', 'Dairy cooperative payout', 14100.00, 'CREDIT'),
+(2, '2026-11-27', 'Cattle feed', -4950.00, 'DEBIT'),
+(2, '2026-12-19', 'Household groceries', -5300.00, 'DEBIT'),
+(3, '2026-06-19', 'Salary credit', 85000.00, 'CREDIT'),
+(3, '2026-06-27', 'Apartment rent', -23500.00, 'DEBIT'),
+(3, '2026-07-12', 'Household and commute', -21800.00, 'DEBIT'),
+(3, '2026-07-19', 'Salary credit', 85000.00, 'CREDIT'),
+(3, '2026-07-27', 'Apartment rent', -23500.00, 'DEBIT'),
+(3, '2026-08-11', 'Household and commute', -24500.00, 'DEBIT'),
+(3, '2026-08-19', 'Salary credit', 85000.00, 'CREDIT'),
+(3, '2026-08-27', 'Apartment rent', -23500.00, 'DEBIT'),
+(3, '2026-09-11', 'Household and commute', -20200.00, 'DEBIT'),
+(3, '2026-09-19', 'Salary credit', 85000.00, 'CREDIT'),
+(3, '2026-09-27', 'Apartment rent', -23500.00, 'DEBIT'),
+(3, '2026-10-12', 'Household and commute', -22800.00, 'DEBIT'),
+(3, '2026-10-19', 'Salary credit', 85000.00, 'CREDIT'),
+(3, '2026-10-27', 'Apartment rent', -23500.00, 'DEBIT'),
+(3, '2026-11-11', 'Household and commute', -25500.00, 'DEBIT'),
+(3, '2026-11-19', 'Salary credit', 85000.00, 'CREDIT'),
+(3, '2026-11-27', 'Apartment rent', -23500.00, 'DEBIT'),
+(3, '2026-12-19', 'Household and commute', -21900.00, 'DEBIT'),
+(4, '2026-06-19', 'Grocery delivery settlements', 152000.00, 'CREDIT'),
+(4, '2026-06-27', 'Wholesale grocery inventory', -116000.00, 'DEBIT'),
+(4, '2026-07-12', 'Fleet and shipping costs', -31500.00, 'DEBIT'),
+(4, '2026-07-19', 'Grocery delivery settlements', 151000.00, 'CREDIT'),
+(4, '2026-07-27', 'Wholesale grocery inventory', -117000.00, 'DEBIT'),
+(4, '2026-08-11', 'Fleet and shipping costs', -31300.00, 'DEBIT'),
+(4, '2026-08-19', 'Grocery delivery settlements', 148000.00, 'CREDIT'),
+(4, '2026-08-27', 'Wholesale grocery inventory', -115000.00, 'DEBIT'),
+(4, '2026-09-11', 'Fleet and shipping costs', -31900.00, 'DEBIT'),
+(4, '2026-09-19', 'Grocery delivery settlements', 143000.00, 'CREDIT'),
+(4, '2026-09-27', 'Wholesale grocery inventory', -115500.00, 'DEBIT'),
+(4, '2026-10-12', 'Fleet and shipping costs', -29500.00, 'DEBIT'),
+(4, '2026-10-19', 'Grocery delivery settlements', 140000.00, 'CREDIT'),
+(4, '2026-10-27', 'Wholesale grocery inventory', -114000.00, 'DEBIT'),
+(4, '2026-11-11', 'Fleet and shipping costs', -31000.00, 'DEBIT'),
+(4, '2026-11-19', 'Grocery delivery settlements', 142000.00, 'CREDIT'),
+(4, '2026-11-27', 'Wholesale grocery inventory', -116000.00, 'DEBIT'),
+(4, '2026-12-19', 'Fleet and shipping costs', -28700.00, 'DEBIT');
 
--- Anita Sharma: regular salary, rent, utilities, and daily spending (15 rows).
-INSERT INTO transactions (account_id, txn_date, description, amount, type) VALUES
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 1 DAY), CURDATE()), 'Salary credit', 35000, 'CREDIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 5 DAY), CURDATE()), 'Rent payment', -12000, 'DEBIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 12 DAY), CURDATE()), 'Electricity bill', -1850, 'DEBIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 4 MONTH), INTERVAL 1 DAY), CURDATE()), 'Salary credit', 35000, 'CREDIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 4 MONTH), INTERVAL 5 DAY), CURDATE()), 'Rent payment', -12000, 'DEBIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 1 DAY), CURDATE()), 'Salary credit', 35000, 'CREDIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 5 DAY), CURDATE()), 'Rent payment', -12000, 'DEBIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 18 DAY), CURDATE()), 'Grocery - UPI', -4200, 'DEBIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 2 MONTH), INTERVAL 1 DAY), CURDATE()), 'Salary credit', 35000, 'CREDIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 2 MONTH), INTERVAL 5 DAY), CURDATE()), 'Rent payment', -12000, 'DEBIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 1 MONTH), INTERVAL 1 DAY), CURDATE()), 'Salary credit', 35000, 'CREDIT'),
-(3, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 1 MONTH), INTERVAL 5 DAY), CURDATE()), 'Rent payment', -12000, 'DEBIT'),
-(3, LEAST(DATE_ADD(@current_month_start, INTERVAL 1 DAY), CURDATE()), 'Salary credit', 35000, 'CREDIT'),
-(3, LEAST(DATE_ADD(@current_month_start, INTERVAL 5 DAY), CURDATE()), 'Rent payment', -12000, 'DEBIT'),
-(3, LEAST(DATE_ADD(@current_month_start, INTERVAL 10 DAY), CURDATE()), 'Mobile recharge', -799, 'DEBIT');
-
--- Vikram Deshmukh: irregular freelance credits and card repayments (9 rows).
-INSERT INTO transactions (account_id, txn_date, description, amount, type) VALUES
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 10 DAY), CURDATE()), 'Freelance income', 12000, 'CREDIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 5 MONTH), INTERVAL 15 DAY), CURDATE()), 'Credit card bill', -8000, 'DEBIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 4 MONTH), INTERVAL 10 DAY), CURDATE()), 'Freelance income', 9500, 'CREDIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 4 MONTH), INTERVAL 15 DAY), CURDATE()), 'Credit card bill', -7000, 'DEBIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 10 DAY), CURDATE()), 'Freelance income', 14000, 'CREDIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 3 MONTH), INTERVAL 15 DAY), CURDATE()), 'Credit card bill', -9000, 'DEBIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 2 MONTH), INTERVAL 10 DAY), CURDATE()), 'Freelance income', 6000, 'CREDIT'),
-(4, LEAST(DATE_ADD(DATE_SUB(@current_month_start, INTERVAL 1 MONTH), INTERVAL 10 DAY), CURDATE()), 'Credit card bill - partial', -4000, 'DEBIT'),
-(4, LEAST(DATE_ADD(@current_month_start, INTERVAL 10 DAY), CURDATE()), 'Freelance income', 5500, 'CREDIT');
-
+-- These are bank history records, independent of new ConsentChain applications.
+-- Anita has no prior loans. Ramlal's last instalment appears on his HDFC statement.
 INSERT INTO loan_history (account_id, loan_type, amount, status) VALUES
-(1, 'Tractor Loan', 250000, 'ONGOING'),
-(3, 'Personal Loan', 80000, 'CLOSED'),
-(4, 'Personal Loan', 100000, 'DEFAULTED');
+(1, 'Tractor loan', 250000.00, 'CLOSED'),
+(4, 'Delivery vehicle loan', 180000.00, 'DEFAULTED');

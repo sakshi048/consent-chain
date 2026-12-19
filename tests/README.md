@@ -1,5 +1,9 @@
 # Four-role API integration test
 
+## Portfolio screenshots
+
+Build both services with Maven tests and build the frontend first. From the repository root, run `python -B tests/disposable.py --disposable --portfolio` on Windows with Edge installed. This mode loads only the synthetic INSERT statements from the six-month bank seed into isolated H2. It does not read local MySQL credentials. It creates the applications, checks all three scopes, generates a sample offer and tests revocation. Rebuild the captures under `target/portfolio-screens/` on or after 19 December 2026. The public screenshots contain fictional records. Never run these tests against real accounts.
+
 ## Automated disposable run
 
 Use the [Windows setup and architecture guide](../docs/architecture-and-demo.md#reproducible-local-check) for the full H2 and Edge journey. After both Maven test suites and the frontend build, run these commands from the repository root.

@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 
-assert.ok(process.env.DEMO_SUFFIX && process.env.TEST_PASSWORD);
+const portfolio = process.env.TEST_PORTFOLIO === "true";
+assert.ok((portfolio || process.env.DEMO_SUFFIX) && process.env.TEST_PASSWORD);
 const server = createServer(async (req,res) => {
     const path = new URL(req.url, "http://127.0.0.1").pathname;
     try {
@@ -41,7 +42,7 @@ const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe
     ["--headless=new","--disable-gpu","--no-first-run","--user-data-dir="+dir,"--remote-debugging-port=0","about:blank"],
     {stdio:"ignore",windowsHide:true});
 const results = [];
-const extended = process.env.TEST_FINAL === "true";
+const extended = !portfolio && process.env.TEST_FINAL === "true";
 if (extended) mkdirSync("../target/portal-checks", { recursive:true });
 try {
     const portFile = join(dir,"DevToolsActivePort");
@@ -73,13 +74,13 @@ try {
     }
     await call("Page.enable");
     const suffix=process.env.DEMO_SUFFIX;
-    const cases=[
+    const cases=portfolio ? JSON.parse(process.env.PORTFOLIO_CASES) : [
         ["USER",1,null,process.env.DEMO_CUSTOMER,"/aa/dashboard"],
         ["FIU",0,"BAJAJ","FIU"+suffix,"/fiu/dashboard"],
         ["FIP",0,"HDFC","FIP"+suffix,"/fip/dashboard"],
         ["ADMIN",2,null,process.env.TEST_ADMIN,"/admin"]
     ];
-    for (const width of [1366,390]) for(const [role,tab,bank,user,home] of cases) {
+    for (const width of (portfolio ? [1440] : [1366,390])) for(const [role,tab,bank,user,home,shots] of cases) {
         await call("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
         await call("Page.navigate",{url:origin+"/login"});
         await until("!!document.querySelector('.auth-submit')","sign-in form");
@@ -108,6 +109,27 @@ try {
             writeFileSync("../target/portal-checks/"+role+"-"+name+"-"+width+".png",Buffer.from(shot.data,"base64"));
             console.log(role, name, width, overflow);
             assert.equal(overflow,0,role+" "+name+" page overflow");
+        }
+        if (portfolio) {
+            mkdirSync("../target/portfolio-screens", {recursive:true});
+            for (const [name, path, selector, height = 940] of shots) {
+                assert.match(name, /^[a-z-]+$/);
+                assert.match(path, /^\/(aa|fiu|fip|admin)\b/);
+                await call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+                if (path !== home) await call("Page.navigate",{url:origin+path});
+                await until("!!document.querySelector("+JSON.stringify(selector)+")",name);
+                await wait(850);
+                assert.equal(await run("document.documentElement.scrollWidth-document.documentElement.clientWidth"),0);
+                const fullHeight = await run("Math.max(innerHeight, document.documentElement.scrollHeight)");
+                assert.ok(fullHeight > 0 && fullHeight < 5000);
+                const shot=await call("Page.captureScreenshot",{format:"png",captureBeyondViewport:true,
+                    clip:{x:0,y:0,width,height:fullHeight,scale:1}});
+
+                writeFileSync("../target/portfolio-screens/"+name+".png", Buffer.from(shot.data,"base64"));
+                console.log("Screenshot",name);
+            }
+            await run("sessionStorage.clear()");
+            continue;
         }
         if (extended) await check("overview",overview);
         await run("document.querySelector('button[aria-label^=Notifications]').click()");

@@ -51,12 +51,12 @@ Set-Location .\blockchain
 npm install
 ```
 
-For a local demo only, Hardhat's well-known development key is funded in the local genesis. Do not reuse this publicly known key on any real network. Deploy using it:
+For a local demo only, Hardhat's well-known development key is funded in the local genesis. Do not reuse this publicly known key on any real network. Supply the funded local account’s key privately through the environment in the deployment and aggregator terminals. Keep it out of shell history, screenshots and project files.
 
 ```powershell
 $env:BLOCKCHAIN_RPC_URL = 'http://localhost:8545'
 $env:BLOCKCHAIN_CHAIN_ID = '1337'
-$env:DEPLOYER_PRIVATE_KEY = 'REDACTED'
+if (-not $env:DEPLOYER_PRIVATE_KEY) { throw "Set the local deployer key in the process environment." }
 npm run deploy:besu
 ```
 
@@ -77,8 +77,9 @@ $env:BLOCKCHAIN_ENABLED = 'true'
 $env:BLOCKCHAIN_RPC_URL = 'http://localhost:8545'
 $env:BLOCKCHAIN_CHAIN_ID = '1337'
 $env:BLOCKCHAIN_CONTRACT_ADDRESS = '<address printed by deploy:besu>'
-$env:BLOCKCHAIN_PRIVATE_KEY = 'REDACTED'
-$env:BLOCKCHAIN_AUDIT_HMAC_SECRET = 'replace-with-a-random-secret-of-at-least-32-characters'
+if (-not $env:DEPLOYER_PRIVATE_KEY) { throw "Set the local deployer key in the process environment." }
+$env:BLOCKCHAIN_PRIVATE_KEY = $env:DEPLOYER_PRIVATE_KEY
+if ($env:BLOCKCHAIN_AUDIT_HMAC_SECRET.Length -lt 32) { throw "Configure a private random audit secret of at least 32 characters." }
 ```
 
 In the FIP + FIU terminal, start the existing bank service:

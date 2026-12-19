@@ -48,22 +48,38 @@ function Start-LoggedProcess([string]$Name, [string]$WorkingDirectory, [string]$
     Write-Host "Started $Name (PID $($proc.Id)); logs: $stdout"
 }
 
+$aggregatorWrapper = Join-Path $RepoRoot "aggregator-service\mvnw.cmd"
+if (-not (Test-Path -LiteralPath $aggregatorWrapper)) { throw "Missing Maven wrapper: $aggregatorWrapper" }
+if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw "Node.js/npm is required. Install Node.js, then reopen PowerShell." }
+if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot "frontend\node_modules"))) {
+    throw "Frontend packages are not installed. Run 'npm install' in '$RepoRoot\frontend' first."
+}
+
 $env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/bank_service_db"
-Start-LoggedProcess "bank" (Join-Path $RepoRoot "bank-service") 'mvn.cmd spring-boot:run'
+Start-LoggedProcess "bank" (Join-Path $RepoRoot "bank-service") '..\aggregator-service\mvnw.cmd -f pom.xml spring-boot:run'
 $deadline = (Get-Date).AddSeconds(90)
 while (-not (Test-Port 8081) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-if (-not (Test-Port 8081)) { throw "bank-service did not open 8081. Inspect $TempLogs\bank.err.log" }
+if (-not (Test-Port 8081)) {
+    $details = (Get-Content -LiteralPath (Join-Path $TempLogs "bank.err.log") -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
+    throw "bank-service did not open 8081. Recent error log:`n$details"
+}
 
 $env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/aggregator_service_db"
-Start-LoggedProcess "aggregator" (Join-Path $RepoRoot "aggregator-service") 'mvn.cmd spring-boot:run'
+Start-LoggedProcess "aggregator" (Join-Path $RepoRoot "aggregator-service") '.\mvnw.cmd spring-boot:run'
 $deadline = (Get-Date).AddSeconds(120)
 while (-not (Test-Port 8082) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-if (-not (Test-Port 8082)) { throw "aggregator-service did not open 8082. Inspect $TempLogs\aggregator.err.log" }
+if (-not (Test-Port 8082)) {
+    $details = (Get-Content -LiteralPath (Join-Path $TempLogs "aggregator.err.log") -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
+    throw "aggregator-service did not open 8082. Recent error log:`n$details"
+}
 
 Start-LoggedProcess "frontend" (Join-Path $RepoRoot "frontend") 'npm.cmd run dev'
 $deadline = (Get-Date).AddSeconds(60)
 while (-not (Test-Port 5174) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-if (-not (Test-Port 5174)) { throw "frontend did not open 5174. Inspect $TempLogs\frontend.err.log" }
+if (-not (Test-Port 5174)) {
+    $details = (Get-Content -LiteralPath (Join-Path $TempLogs "frontend.err.log") -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
+    throw "frontend did not open 5174. Recent error log:`n$details"
+}
 
 Write-Host "ConsentChain local services are listening: MySQL 3306, bank 8081, aggregator 8082, frontend 5174."
 if ($env:BLOCKCHAIN_ENABLED -eq "true" -and -not (Test-Port 8545)) {

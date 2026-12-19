@@ -1,49 +1,25 @@
-# ConsentChain local demo logins
+# Local demo accounts
 
-These fictional demo credentials are for the local environment only. Run `setup-db.ps1`, start both backend services, then run `seed-users.ps1` to create the listed accounts.
+For the prepared workspace, see DEMO_CREDENTIALS.md in the repository root. That private file is excluded from Git. Never use these demo accounts on a hosted deployment.
 
-## AA users
+For a fresh MySQL setup, fill the ignored .env using the names in .env.example. Use a separate password for each account. The setup script hashes the three net-banking passwords before importing the SQL seed. Changing .env alone does not update existing database logins.
 
-Use the **AA User** login option. After signing in, link the matching bank account with that bank customer's net-banking username and password, then review/approve requests.
+For a self-contained demo without local credentials, use the [disposable screenshot workflow](../tests/README.md).
 
-| Name | Username | Password | PAN | Bank account(s) to link |
-|---|---|---|---|---|
-| Ramlal Patil | `aa.ramlal` | `REDACTED` | `ABCPL1234D` | HDFC `AC1000234567`; SBI `AC2000998877` |
-| Anita Sharma | `aa.anita` | `REDACTED` | `BXYPS5678E` | HDFC `AC1000234568` |
-| Vikram Deshmukh | `aa.vikram` | `REDACTED` | `CQRTV9012F` | ICICI `AC3000556644` |
+## Six-month statement demo
 
-## Bank-hosted authorization accounts
+Use 19 June through 19 December 2026. Each period starts on the 19th and ends the following month on the 18th, except the last period which includes 19 December. Four accounts each have 18 transactions. The two bank history rows describe earlier loans. The AA queue starts empty.
 
-These are the fictional customer credentials entered only on the bank authorization screen when linking an account. They are not ConsentChain login credentials.
+| Applicant | Account | Existing loan | New application | Term | Employment | Monthly income |
+|---|---|---|---|---|---|---|
+| Ramlal | HDFC 4567 | Tractor loan 250000, CLOSED | Business 180000 | 24 months | Self-employed | 45000 |
+| Vikram | ICICI 6644 | Delivery vehicle loan 180000, DEFAULTED | Business 250000 | 36 months | Self-employed | 25000 |
+| Anita | HDFC 4568 | No history | Vehicle 420000 | 48 months | Salaried | 85000 |
 
-| Bank customer | Net-banking username | Password |
-|---|---|---|
-| Ramlal Patil | `ramlal.patil` | `REDACTED` |
-| Anita Sharma | `anita.sharma` | `REDACTED` |
-| Vikram Deshmukh | `vikram.deshmukh` | `REDACTED` |
+1. Use separate browser profiles for each role. In the customer portal, link the matching account, save a loan draft for BAJAJ and submit. The application reference is generated automatically.
+2. In Applications, BAJAJ starts review and requests Account, Transactions and Loans for the dates above. These categories are for the full demonstration.
+3. The customer approves the chosen account. Select HDFC 4567 for the tractor loan. Ramlal also has SBI 8877, which is deliberately separate.
+4. The matching FIP verifies the account. The customer confirms delivery. Inspect the report in the lender portal. A new borrower should have an empty authorized loan section.
+5. For a revocation demonstration, open Vikram's report, revoke as Vikram and try the lender report again. Inspect the denial in the administrator audit log.
 
-## FIP and FIU institution users
-
-Use the **FIP / FIU** login option and enter institution ID, username, and password.
-
-| Role | Institution ID | Username | Password |
-|---|---|---|---|
-| FIP | `HDFC` | `hdfc.fip` | `REDACTED` |
-| FIP | `SBI` | `sbi.fip` | `REDACTED` |
-| FIP | `ICICI` | `icici.fip` | `REDACTED` |
-| FIU | `BAJAJ` | `bajaj.fiu` | `REDACTED` |
-
-## Administrator
-
-Use the **Admin** login option. The account is bootstrapped when the aggregator starts from local `.env` values.
-
-| Username | Password |
-|---|---|
-| `admin` | `REDACTED` |
-
-## Demo data and flow
-
-- The bank database contains 3 fictional customers, 4 accounts, 39 transactions, and 3 loan records. Transaction dates are generated inside the current six-month demo window.
-- The aggregator starts with no sample consent or data request. Create a fresh request from the FIU portal after reset.
-- For the Anita flow, Bajaj FIU requests PAN `BXYPS5678E` from HDFC; Anita signs in as `aa.anita`, links HDFC, reviews and approves the consent, then explicitly selects the linked account to release the approved data. The delivered transaction result appears in the FIU request details.
-- Signup is for new AA identities. Use the seeded AA login for these three demo PANs; registering a PAN already in the seed correctly returns a conflict.
+The separate research fixture in tests/demo_fixture.py remains unchanged. Use the [screenshot generator](../tests/README.md) to replay the three profiles without changing local MySQL.

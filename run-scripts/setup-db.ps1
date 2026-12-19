@@ -13,6 +13,39 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 $dbScripts = Join-Path $RepoRoot "docs\databaseScripts"
+
+$mysqlCommand = Get-Command $Mysql -ErrorAction SilentlyContinue
+if ($mysqlCommand) {
+  $Mysql = $mysqlCommand.Source
+} elseif (-not (Test-Path -LiteralPath $Mysql -PathType Leaf)) {
+  throw "MySQL is reachable, but mysql.exe was not found on PATH. Re-run with -Mysql '<full path to mysql.exe>', for example -Mysql 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe'."
+}
+
+# Validate all seed inputs before the destructive confirmation.
+$bankUsers = @("ramlal","anita","vikram")
+$localPasswords = @{}
+foreach ($line in Get-Content -LiteralPath (Join-Path $RepoRoot '.env') -Encoding UTF8) {
+  if ($line.Trim() -match '^DEMO_BANK_(RAMLAL|ANITA|VIKRAM)_PASSWORD=(.*)$') {
+    $localPasswords[$Matches[1]] = $Matches[2].Trim().Trim('"').Trim("'")
+  }
+}
+foreach ($name in $bankUsers) {
+  if (-not $localPasswords[$name]) { throw "Missing net-banking password for $name in .env" }
+}
+$report = Get-ChildItem -Path (Join-Path $RepoRoot 'bank-service\target\surefire-reports\TEST-*.xml') | Select-Object -First 1
+if (-not $report) { throw 'First run mvn.cmd -f bank-service/pom.xml test to make the Spring bcrypt library available.' }
+[xml]$xml = Get-Content -Raw -LiteralPath $report.FullName
+$cp = $xml.SelectSingleNode("//property[@name='java.class.path']").GetAttribute('value')
+$jars = ($cp.Split(';') | Where-Object { $_ -match '(spring-security-crypto|spring-jcl)-[^\\]+\.jar$' }) -join ';'
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$hashes = @($bankUsers | ForEach-Object { $localPasswords[$_] } | & java '-Dfile.encoding=UTF-8' -cp $jars (Join-Path $PSScriptRoot 'LocalPasswords.java'))
+if ($LASTEXITCODE -or $hashes.Count -ne 3) { throw 'Cannot prepare local demo hashes.' }
+$seedPrefix = ''
+for ($i=0; $i -lt 3; $i++) {
+  if ($hashes[$i] -notmatch '^\$2[aby]\$\d\d\$[./a-zA-Z0-9]{53}$') { throw 'Invalid seed hash.' }
+  $seedPrefix += "SET @cc_$($bankUsers[$i])_hash = '$($hashes[$i])';" + [Environment]::NewLine
+}
+
 $confirm = Read-Host "This replaces local bank_service_db and aggregator_service_db, including their current records. Type RESET LOCAL DEMO to continue"
 if ($confirm -cne "RESET LOCAL DEMO") {
   throw "Reset cancelled. No database was changed."
@@ -21,7 +54,13 @@ if ($confirm -cne "RESET LOCAL DEMO") {
 function Invoke-MySqlScript([string]$label, [string]$file) {
   if (-not (Test-Path -LiteralPath $file)) { throw "Missing SQL file: $file" }
   Write-Host $label
-  Get-Content -LiteralPath $file -Raw | & $Mysql --host=$MysqlHost --port=$MysqlPort --protocol=TCP --user=$MysqlUser "--password=$MysqlPassword"
+  $sql = Get-Content -LiteralPath $file -Raw -Encoding UTF8
+  if ([IO.Path]::GetFileName($file) -eq 'bank_data_seed.sql') { $sql = $seedPrefix + $sql }
+  $previousPassword = $env:MYSQL_PWD
+  try {
+    $env:MYSQL_PWD = $MysqlPassword
+    $sql | & $Mysql --host=$MysqlHost --port=$MysqlPort --protocol=TCP --user=$MysqlUser
+  } finally { $env:MYSQL_PWD = $previousPassword }
   if ($LASTEXITCODE -ne 0) { throw "Failed at: $label ($file)" }
 }
 

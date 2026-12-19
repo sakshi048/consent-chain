@@ -1,8 +1,6 @@
 import { useState } from "react";
 import {
   FaSearch,
-  FaCheck,
-  FaRegCopy,
   FaBook,
   FaHeadset,
 } from "react-icons/fa";
@@ -393,11 +391,7 @@ export function SettingsView({
 }
 
 // 6. API Management View
-export function ApiManagementView({ showToast }) {
-  const [copiedKey, setCopiedKey] = useState(false);
-
-  const apiKey = "REDACTED";
-
+export function ApiManagementView() {
   return (
     <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm animate-fadeIn max-w-2xl">
       <div className="pb-5 border-b border-slate-100 mb-6">
@@ -408,31 +402,9 @@ export function ApiManagementView({ showToast }) {
       </div>
 
       <div className="space-y-5 text-xs">
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">
-            Master Administrator API Key
-          </label>
-          <div className="flex items-center gap-2">
-            <input
-              type="password"
-              readOnly
-              value={apiKey}
-              className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-800 text-xs"
-            />
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(apiKey);
-                setCopiedKey(true);
-                if (showToast) showToast("API Key copied to clipboard!");
-                setTimeout(() => setCopiedKey(false), 2000);
-              }}
-              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold flex items-center gap-1.5 transition-colors"
-            >
-              {copiedKey ? <FaCheck /> : <FaRegCopy />}
-              <span>Copy</span>
-            </button>
-          </div>
-        </div>
+        <p className="text-slate-600">
+          Configure integration credentials in the service environment. Key values stay on the server.
+        </p>
 
         <div className="p-4 rounded-xl bg-blue-50 border border-blue-100 text-blue-900 leading-relaxed">
           <p className="font-bold mb-1">API Webhook Endpoints</p>

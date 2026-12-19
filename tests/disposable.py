@@ -1,10 +1,11 @@
 """Disposable loopback fixture. Uses compiled classes and classpaths from both Maven test runs."""
-import json, tempfile, os, sys, secrets, socket, subprocess, time
+import re, json, tempfile, os, sys, secrets, socket, subprocess, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from demo_fixture import build_demo
 
-offline = sys.argv[1:] == ["--disposable", "--offline"]
+portfolio = sys.argv[1:] == ["--disposable", "--portfolio"]
+offline = portfolio or sys.argv[1:] == ["--disposable", "--offline"]
 if not offline and sys.argv[1:] != ["--disposable"]:
     sys.exit("Run from the repository root with --disposable after both Maven test suites")
 work=Path(tempfile.mkdtemp(prefix="cc-research-",dir=Path("aggregator-service/target").resolve()))
@@ -28,7 +29,9 @@ env=dict(runtime, TEST_ADMIN="operator",TEST_PAN="ABCDE7788G",TEST_BANK_USER="de
     BLOCKCHAIN_CHAIN_ID="1337",BLOCKCHAIN_POLL_DELAY_MS="1200",
     BANK_AUTH_REDIRECT_URI="http://localhost:5174/aa/bank-callback",FRONTEND_BASE_URL="http://localhost:5174",
     SPRING_DATASOURCE_USERNAME="sa",SPRING_DATASOURCE_PASSWORD="",PARTNER_READ_TIMEOUT_MS="60000")
-if offline:
+if portfolio:
+    env.update(TEST_ADMIN="admin", AA_ADMIN_BOOTSTRAP_USERNAME="admin", TEST_PORTFOLIO="true")
+elif offline:
     Path("tests/validation").mkdir(exist_ok=True)
 procs=[]
 def start(role,port,main):
@@ -44,7 +47,17 @@ def start(role,port,main):
             '--spring.datasource.url=jdbc:h2:mem:'+role+';DB_CLOSE_DELAY=-1','--spring.jpa.hibernate.ddl-auto=create-drop',
             '--spring.jpa.show-sql=false','--spring.jpa.database-platform=org.hibernate.dialect.H2Dialect']
     if role=="bank":
-        (work/'demo.sql').write_text(build_demo(pw) if offline else "INSERT INTO customers(id,pan_number,name,mobile_number,netbanking_username,netbanking_password) VALUES(1,'ABCDE7788G','Demo Test','9000000000','demouser','"+pw+"');\nINSERT INTO accounts(customer_id,bank_name,account_number,ifsc,balance) VALUES(1,'HDFC','1112223344','HDFC0001234',1000);")
+        if portfolio:
+            # Only the four bank seed INSERTs run here. Never accept an external database URL.
+            seed = Path("docs/databaseScripts/bank_data_seed.sql").read_text(encoding="utf-8")
+            data = seed.split("USE bank_service_db;", 1)[1]
+            # Use the same ephemeral login as the other in-memory fixtures.
+            data, count = re.subn(r"@cc_(?:ramlal|anita|vikram)_hash", "'"+pw+"'", data)
+            if count != 3:
+                raise ValueError("Expected three synthetic bank logins")
+        else:
+            data = build_demo(pw) if offline else "INSERT INTO customers(id,pan_number,name,mobile_number,netbanking_username,netbanking_password) VALUES(1,'ABCDE7788G','Demo Test','9000000000','demouser','"+pw+"');\nINSERT INTO accounts(customer_id,bank_name,account_number,ifsc,balance) VALUES(1,'HDFC','1112223344','HDFC0001234',1000);"
+        (work/'demo.sql').write_text(data, encoding="utf-8")
         jargs+=['--spring.sql.init.mode=always','--spring.sql.init.data-locations=file:./demo.sql','--spring.jpa.defer-datasource-initialization=true']
     local = env.copy()
     local.pop("DEPLOYER_PRIVATE_KEY",None)
@@ -64,7 +77,8 @@ try:
     start('bank',18081,'com.consentchain.bankservice.BankServiceApplication')
     start('aggregator',18082,'com.consentchain.aggregatorservice.AggregatorServiceApplication')
     public={k:v for k,v in env.items() if not k.startswith(("BLOCKCHAIN_","AA_AUTH_","INSTITUTION_AUTH_","DEPLOYER_"))}
-    sys.exit(subprocess.run(["node","tests/role-journey.mjs","--disposable","--measure"],env=public).returncode)
+    script = ["tests/portfolio.mjs", "--disposable"] if portfolio else ["tests/role-journey.mjs","--disposable","--measure"]
+    sys.exit(subprocess.run(["node", *script],env=public,check=False).returncode)
 finally:
     for p in procs:
         if p.poll() is None:

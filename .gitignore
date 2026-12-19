@@ -17,6 +17,10 @@ dist/
 # Environment variables / secrets
 .env
 .env.local
+/DEMO_CREDENTIALS.md
+/docs/databaseScripts/test data.txt
+/Untitled.txt
+*.rotation-tmp
 
 # OS
 .DS_Store
