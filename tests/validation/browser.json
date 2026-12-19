@@ -1,0 +1,298 @@
+[
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "USER",
+    "width": 1366,
+    "shellMs": 659.3,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "applications",
+        "overflow": 0
+      },
+      {
+        "name": "requests",
+        "overflow": 0
+      },
+      {
+        "name": "consents",
+        "overflow": 0
+      },
+      {
+        "name": "accounts",
+        "overflow": 0
+      },
+      {
+        "name": "audit",
+        "overflow": 0
+      },
+      {
+        "name": "profile",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "FIU",
+    "width": 1366,
+    "shellMs": 560.8,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "queue",
+        "overflow": 0
+      },
+      {
+        "name": "applications",
+        "overflow": 0
+      },
+      {
+        "name": "application",
+        "overflow": 0
+      },
+      {
+        "name": "compose",
+        "overflow": 0
+      },
+      {
+        "name": "detail",
+        "overflow": 0
+      },
+      {
+        "name": "refreshed",
+        "overflow": 0
+      },
+      {
+        "name": "report",
+        "overflow": 0
+      },
+      {
+        "name": "revoked",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "FIP",
+    "width": 1366,
+    "shellMs": 620.1,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "queue",
+        "overflow": 0
+      },
+      {
+        "name": "detail",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "ADMIN",
+    "width": 1366,
+    "shellMs": 556.4,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "users",
+        "overflow": 0
+      },
+      {
+        "name": "accounts",
+        "overflow": 0
+      },
+      {
+        "name": "consents",
+        "overflow": 0
+      },
+      {
+        "name": "workflows",
+        "overflow": 0
+      },
+      {
+        "name": "partnerOperations",
+        "overflow": 0
+      },
+      {
+        "name": "integrations",
+        "overflow": 0
+      },
+      {
+        "name": "auditLogs",
+        "overflow": 0
+      },
+      {
+        "name": "blockchainAudit",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "USER",
+    "width": 390,
+    "shellMs": 553.5,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "applications",
+        "overflow": 0
+      },
+      {
+        "name": "requests",
+        "overflow": 0
+      },
+      {
+        "name": "consents",
+        "overflow": 0
+      },
+      {
+        "name": "accounts",
+        "overflow": 0
+      },
+      {
+        "name": "audit",
+        "overflow": 0
+      },
+      {
+        "name": "profile",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "FIU",
+    "width": 390,
+    "shellMs": 549.5,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "queue",
+        "overflow": 0
+      },
+      {
+        "name": "applications",
+        "overflow": 0
+      },
+      {
+        "name": "application",
+        "overflow": 0
+      },
+      {
+        "name": "compose",
+        "overflow": 0
+      },
+      {
+        "name": "detail",
+        "overflow": 0
+      },
+      {
+        "name": "refreshed",
+        "overflow": 0
+      },
+      {
+        "name": "report",
+        "overflow": 0
+      },
+      {
+        "name": "revoked",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "FIP",
+    "width": 390,
+    "shellMs": 540.4,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "queue",
+        "overflow": 0
+      },
+      {
+        "name": "detail",
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "journeyStartedAt": "2026-12-19T04:17:49.220Z",
+    "role": "ADMIN",
+    "width": 390,
+    "shellMs": 658.5,
+    "overflow": 0,
+    "views": [
+      {
+        "name": "overview",
+        "overflow": 0
+      },
+      {
+        "name": "users",
+        "overflow": 0
+      },
+      {
+        "name": "accounts",
+        "overflow": 0
+      },
+      {
+        "name": "consents",
+        "overflow": 0
+      },
+      {
+        "name": "workflows",
+        "overflow": 0
+      },
+      {
+        "name": "partnerOperations",
+        "overflow": 0
+      },
+      {
+        "name": "integrations",
+        "overflow": 0
+      },
+      {
+        "name": "auditLogs",
+        "overflow": 0
+      },
+      {
+        "name": "blockchainAudit",
+        "overflow": 0
+      }
+    ]
+  }
+]
