@@ -1,3 +1,4 @@
+import SearchBox from "./SearchBox";
 import { useMemo, useState } from "react";
 import { riskSignals } from "./risk";
 
@@ -11,7 +12,7 @@ export default function RiskPanel({ data, open }) {
         <h2 className="font-semibold">Security & operations alerts <span className="operations-count">{signals.length}</span></h2>
         <p className="text-sm text-slate-600 my-2">Failed revocations and three or more attempts per reference get priority. Counts reflect loaded records.</p>
         <div className="flex flex-wrap items-center gap-3 my-4">
-            <input type="search" className="border rounded-lg p-2 max-w-full" aria-label="Filter alerts" placeholder="Search alerts or reference" value={query} onChange={e => setQuery(e.target.value)} />
+            <SearchBox label="Filter alerts" placeholder="Search alerts or reference" value={query} onChange={setQuery} />
             <label><input type="checkbox" checked={urgent} onChange={e => setUrgent(e.target.checked)} /> Priority only</label>
         </div>
         <div className="max-h-80 overflow-auto">

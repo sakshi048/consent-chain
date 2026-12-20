@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class IntegrationHealthService {
@@ -20,10 +21,12 @@ public class IntegrationHealthService {
     private final RestTemplate restTemplate;
     private final BlockchainAuditEventRepository auditEvents;
     private final BlockchainProperties blockchain;
+    private final Optional<BlockchainClient> client;
 
     public IntegrationHealthService(AaDataRequestService requests, PartnerEndpointResolver endpoints,
                                     RestTemplate restTemplate, BlockchainAuditEventRepository auditEvents,
-                                    BlockchainProperties blockchain) {
+                                    BlockchainProperties blockchain, Optional<BlockchainClient> client) {
+        this.client = client;
         this.requests = requests;
         this.endpoints = endpoints;
         this.restTemplate = restTemplate;
@@ -38,9 +41,14 @@ public class IntegrationHealthService {
         long pending = auditEvents.countByStatus(BlockchainAuditStatus.PENDING);
         long submitted = auditEvents.countByStatus(BlockchainAuditStatus.SUBMITTED);
         long failed = auditEvents.countByStatus(BlockchainAuditStatus.FAILED);
+        String ledgerStatus = "DISABLED";
+        if (blockchain.isEnabled()) {
+            ledgerStatus = client.filter(BlockchainClient::isReady).isPresent() ? "HEALTHY" : "DEGRADED";
+        }
         result.add(Map.of("type", "BLOCKCHAIN_AUDIT", "institutionId", "local Besu",
-                "status", blockchain.isEnabled() ? "CONFIGURED" : "DISABLED",
-                "checkedAt", LocalDateTime.now(), "detail", "Outbox counts: pending=" + pending
+                "status", ledgerStatus,
+                "checkedAt", LocalDateTime.now(), "detail", ("DEGRADED".equals(ledgerStatus)
+                        ? "Check RPC, recent blocks, chain ID, writer and gas balance. " : "") + "Outbox counts: pending=" + pending
                         + ", submitted=" + submitted + ", failed=" + failed,
                 "pending", pending, "submitted", submitted, "failed", failed));
         return result;

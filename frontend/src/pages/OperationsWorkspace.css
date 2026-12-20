@@ -51,9 +51,9 @@
 .portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .admin-metric-icon {
   width:28px; height:28px; color:var(--ops-bronze); background:#f9efe4;
 }
-.portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .tone-3 .admin-metric-icon,
-.portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .tone-5 .admin-metric-icon { background:#e5f4ef; color:#207054; }
-.portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .tone-7 .admin-metric-icon { background:#fcebea; color:#963c40; }
+.portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .tone-0 .admin-metric-icon,
+.portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .tone-2 .admin-metric-icon { background:#e5f4ef; color:#207054; }
+.portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid .tone-4 .admin-metric-icon { background:#fcebea; color:#963c40; }
 .admin-metric-icon svg:last-child,.admin-metric-card:hover svg:first-child { display:none; }
 .admin-metric-card:hover svg:last-child { display:block; }
 .portal-shell-admin .portal-page-content .admin-metric-grid .admin-metric-card strong { margin:3px 0 0; font-size:27px; }
@@ -122,8 +122,6 @@
 .admin-panel .record-id { width:148px; max-width:100%; font-size:12px; }
 .admin-panel .record-label { font-variant-numeric:tabular-nums; }
 .ops-controls { flex:1 1 420px; margin-left:auto; display:flex; align-items:center; flex-wrap:wrap; gap:9px; max-width:min(480px,100%); min-width:0; }
-.ops-controls label { position:relative; min-width:0; flex:1 1 160px; }
-.ops-controls label svg { position:absolute; top:50%; left:12px; transform:translateY(-50%); color:#727781; pointer-events:none; }
 .ops-controls input,.ops-controls select,.operations-alerts input[type=search] {
   font-size:13px; padding:9px 12px; background:#fbfbfa; border:1px solid #dbdcd9; border-radius:9px;
 }
@@ -146,7 +144,7 @@
   .portal-shell-admin .portal-page-content .admin-workspace .admin-page-heading { padding:20px; flex-direction:column; align-items:start; gap:16px; }
   .portal-shell-admin .admin-page-heading button { width:100%; }
   .ops-controls { width:100%; max-width:100%; }
-  .ops-controls label { flex-basis:100%; }
+
   .ops-controls select { flex:1; max-width:100%; min-width:0; }
   .portal-shell-admin .portal-page-content .admin-workspace .admin-metric-grid button.admin-metric-card { padding:12px; }
   .portal-shell-admin .admin-panel td .record-id { width:100%; }
@@ -161,7 +159,7 @@
 
 .ops-event-info small,.ops-times span { display:block; font-size:12px; line-height:1.5; color:#5b626e; }
 .ops-event-info strong { font-size:12px; line-height:1.5; display:block; margin-bottom:4px; }
-.portal-shell-admin .admin-metric-grid .admin-metric-card .admin-metric-icon svg:first-child { color:var(--ops-bronze); }
+
 .portal-shell-admin .admin-panel .record-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .portal-shell-admin .admin-panel .record-id .record-full { white-space:normal; overflow-wrap:anywhere; }
 @container records (min-width:950px) {

@@ -1,0 +1,235 @@
+.lender-queue {
+  background: white;
+  border-radius: var(--panel-radius);
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--cc-line);
+  min-width: 0;
+  overflow: hidden;
+}
+.lender-tools, .lender-filters, .lender-case header, .lender-route {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lender-tools { padding: 16px 24px; }
+.lender-tools h2 { margin-right: auto; font-size: 18px; }
+.lender-tools h2 span {
+  display: inline-block;
+  padding: 3px 9px;
+  margin-left: 6px;
+  font-size: 13px;
+  vertical-align: middle;
+  color: #076352;
+  background: #e0f6ef;
+  border-radius: 20px;
+}
+.lender-tools .cc-search { max-width: 380px; }
+.lender-filters { flex-wrap: wrap; gap: 6px; background: #eff7f6; padding: 11px 20px; }
+.lender-filters button, .loan-desk .lender-filters select {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 9px;
+  color: #36565c;
+}
+.lender-filters button:hover { background: #dcefeb; }
+.lender-filters button[aria-pressed=true] { color: white; background: var(--rail-ink); }
+.lender-filters button span { margin-left: 7px; font-variant-numeric: tabular-nums; }
+.loan-desk .lender-filters select { margin-left: auto; max-width: 100%; }
+.lender-case { border-top: 1px solid var(--cc-line); padding: 24px; }
+.lender-case + .lender-case { border-top: 6px solid var(--paper); }
+.lender-monogram {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 700;
+  background: #d9f4eb;
+  color: #085c50;
+}
+.lender-person { min-width: 0; margin-right: auto; }
+.lender-person h3 { font-size: 19px; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.lender-person .record-id { font-size: 12px; max-width: 100%; }
+.lender-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.lender-case time { color: var(--cc-subtle); font-size: 13px; }
+.portal-shell-fiu .loan-desk .loan-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.4;
+  box-shadow: none;
+  padding: 6px 11px;
+  border-radius: 20px;
+}
+.portal-shell-fiu .loan-desk .loan-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  flex: none;
+}
+.portal-shell-fiu .loan-desk .loan-status[data-state="SUBMITTED"] { background: #eaf2ff; color: #215b99; }
+.portal-shell-fiu .loan-desk .loan-status:is([data-state="UNDER_REVIEW"],[data-state="NEEDS_INFO"]) { background: #fff2d9; color: #865008; }
+.portal-shell-fiu .loan-desk .loan-status:is([data-state="DECLINED"],[data-state="OFFER_REJECTED"],[data-delivery="REVOKED"],[data-delivery="REJECTED"],[data-delivery="FULFILLMENT_FAILED"]) { background: #fff0ec; color: #9d3933; }
+.lender-terms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 20px 0 14px;
+  padding: 17px 0;
+  background: var(--paper);
+  border-radius: 12px;
+}
+.lender-terms div { padding-inline: clamp(14px, 2vw, 28px); }
+.lender-terms div + div { border-left: 1px solid #d6e7e5; }
+.lender-terms dt { color: var(--cc-subtle); display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.lender-terms dt svg { color: var(--cc-accent); flex: none; font-size: 15px; }
+.lender-terms dd { font-weight: 650; font-size: 17px; letter-spacing: -.02em; margin-top: 5px; overflow-wrap: anywhere; }
+.lender-purpose { line-height: 1.6; overflow-wrap: anywhere; }
+.lender-purpose strong { color: var(--cc-subtle); font-weight: 500; margin-right: 10px; }
+.lender-route { border-top: 1px solid var(--cc-line); margin-top: 18px; padding-top: 18px; gap: 5%; }
+.lender-track { display: grid; flex: 1; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 0; margin: 0; list-style: none; }
+.lender-track li { position: relative; text-align: center; color: #647680; font-size: 12px; }
+.lender-track li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: 100%;
+  border-top: 1px solid var(--cc-line);
+}
+.lender-track li[data-step="done"]::before { border-color: #6ac7af; }
+.lender-track li > span:first-child {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+  margin: 0 auto 5px;
+  border-radius: 50%;
+  background: #f0f4f5;
+}
+.lender-track li[data-step="done"] > span:first-child { color: white; background: #0a6b5c; }
+.lender-track li[aria-current] { color: #076151; font-weight: 650; }
+.lender-track li[aria-current] > span:first-child { background: #dff9f0; box-shadow: inset 0 0 0 1px #087967; }
+.lender-track li[data-step="stopped"] > span:first-child { color: #982820; background: #ffedea; }
+.portal-shell-fiu .portal-page-content .lender-route .lender-open {
+  display: inline-flex;
+  width: auto;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 18px;
+  background: #076455;
+  border: 0;
+  border-radius: 10px;
+  color: white;
+  font-weight: 600;
+}
+.portal-shell-fiu .portal-page-content .lender-route .lender-open:hover { background: #064b43; }
+.lender-route .lender-open svg { display: block; color: inherit; }
+.lender-queue .loan-empty button { margin-top: 12px; color: var(--cc-accent); font-weight: 600; }
+@media (max-width: 960px) {
+  .lender-tools { flex-wrap: wrap; }
+  .lender-tools .cc-search { order: 3; flex-basis: 100%; max-width: none; }
+  .loan-desk .lender-filters select { margin-left: auto; }
+  .lender-filters button:nth-child(n+4) { display: none; }
+  .lender-route { flex-direction: column; gap: 18px; }
+  .lender-track { width: 100%; }
+  .lender-terms dt svg { display: none; }
+}
+@media (max-width: 700px) {
+  .lender-case, .lender-tools { padding: 16px; }
+  .lender-tools { gap: 10px; }
+  .lender-tools h2 { font-size: 16px; }
+  .lender-tools .cc-btn { padding-inline: 10px; font-size: 12px; }
+  .lender-case header { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 10px; }
+  .lender-meta { grid-column: 1 / -1; justify-content: space-between; gap: 6px; }
+  .lender-case time { font-size: 12px; }
+  .lender-terms { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 14px; }
+  .lender-terms div:nth-child(odd) { border: 0; }
+  .lender-terms dt { font-size: 12px; }
+  .lender-terms dd { font-size: 15px; }
+  .lender-track li { font-size: 10px; }
+  .lender-track { width: calc(100% + 16px); }
+  .lender-track li > span:first-child { width: 26px; height: 26px; font-size: 15px; }
+  .lender-track li:not(:last-child)::before { top: 13px; }
+  .portal-shell-fiu .portal-page-content .lender-route .lender-open { width: 100%; }
+  .lender-filters { padding: 10px 14px; }
+  .lender-filters button { display: none; }
+  .loan-desk .lender-filters select { width: 100%; font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lender-open, .lender-filters button { transition: background-color .16s; }
+}
+
+.lender-case { position: relative; }
+.lender-person .record-id { position: relative; z-index: 1; }
+.lender-open::after { content: ""; position: absolute; inset: 0; }
+.lender-case:has(.lender-open:hover) { background: #fcfefd; }
+.lender-case .lender-open:focus-visible { outline: 3px solid #3eae99; }
+
+/* Keep the decision controls close to the application and its history. */
+.portal-shell-fiu .loan-desk article.loan-surface {
+  padding: clamp(18px, 2vw, 28px);
+}
+.portal-shell-fiu .loan-back { margin-bottom: 16px; }
+.portal-shell-fiu .loan-desk article.loan-surface > header {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+.portal-shell-fiu .loan-desk article.loan-surface > header .loan-status {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0;
+}
+.portal-shell-fiu .loan-desk article.loan-surface > header p { margin: 0; overflow-wrap: anywhere; }
+.portal-shell-fiu .loan-desk .loan-progress li:first-child::before { background: #087564; box-shadow: 0 0 0 4px #e6f7f2; }
+.portal-shell-fiu .loan-desk .loan-progress li { border-left-color: var(--cc-line); }
+.portal-shell-fiu .loan-desk .loan-progress li:last-child { border-left-color: transparent; }
+.portal-shell-fiu .loan-desk .loan-facts { gap: 18px; padding-block: 18px; }
+.portal-shell-fiu .loan-desk .loan-facts dd { margin-top: 2px; }
+.portal-shell-fiu .loan-desk .loan-surface footer { margin-top: 16px; padding-top: 16px; }
+@media screen and (min-width: 961px) {
+  .portal-shell-fiu .loan-desk article.loan-surface {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+  .portal-shell-fiu article.loan-surface > * { grid-column: 1 / -1; min-width: 0; }
+  .portal-shell-fiu article.loan-surface > .loan-back { justify-self: start; }
+  .portal-shell-fiu article.loan-surface > .loan-facts { grid-column: 1; }
+  .portal-shell-fiu article.loan-surface > .loan-progress {
+    grid-column: 2;
+    margin: 20px 0 0;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .portal-shell-fiu .loan-progress .loan-outcome[data-state="SUBMITTED"] { background: #e5f0fb; }
+  .portal-shell-fiu .loan-progress h3 { margin-top: 18px; }
+}
+@media (max-width: 760px) {
+  .portal-shell-fiu .portal-workspace .portal-page-content { width: 100%; }
+  .portal-shell-fiu .portal-topbar .portal-bank-logo { object-fit: contain; }
+}
+@media (max-width: 420px) {
+  .lender-tools h2 span { display: none; }
+  .lender-tools { column-gap: 4px; }
+  .lender-tools .cc-btn { padding-inline: 6px; }
+  .lender-track { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+  .lender-track li { font-size: 11px; }
+  .lender-track li:nth-child(3)::before { display: none; }
+  .portal-shell-fiu .loan-desk article.loan-surface > header { display: flex; flex-direction: column; align-items: start; gap: 8px; }
+  .portal-shell-fiu .portal-workspace .portal-topbar { padding-inline: 10px; }
+  .portal-shell-fiu .portal-topbar-brand :is(.cc-logo,svg) { max-width: 31vw; }
+}

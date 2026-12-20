@@ -10,6 +10,11 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
@@ -68,7 +73,16 @@ public class AccountService {
     }
 
     public String startHostedAuthorization(Long userId) {
-        userRepository.findById(userId).orElseThrow(() -> new RuntimeException("AA user not found"));
+        User user = userRepository.findById(userId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer profile unavailable."));
+        if (normalizePan(user.getPanNumber()) == null) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Your profile needs a PAN before linking a bank account.");
+        }
+        if (bankServiceAuthToken == null || bankServiceAuthToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Bank linking is unavailable. Contact the administrator.");
+        }
+        Instant now = Instant.now();
+        pendingAuthorizations.values().removeIf(pending -> !pending.expiresAt().isAfter(now));
         String state = UUID.randomUUID().toString();
         pendingAuthorizations.put(state, new PendingAuthorization(userId, Instant.now().plusSeconds(300)));
         String redirect = frontendBaseUrl.replaceAll("/$", "") + "/aa/bank-callback";
@@ -76,38 +90,53 @@ public class AccountService {
                 + URLEncoder.encode(redirect, StandardCharsets.UTF_8);
     }
 
+    @Transactional
     public LinkedBankAccountResponse exchangeHostedAuthorization(Long userId, String code, String state) {
-        PendingAuthorization pending = pendingAuthorizations.get(state);
-        if (pending == null || !pending.userId().equals(userId) || !pending.expiresAt().isAfter(Instant.now())) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Bank authorization state is invalid or expired");
+        if (state == null || state.isBlank() || code == null || code.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bank authorization is incomplete. Start linking again.");
         }
-        if (bankServiceAuthToken == null || bankServiceAuthToken.isBlank()) {
-            throw new IllegalStateException("BANK_SERVICE_AUTH_TOKEN is required for bank authorization exchange");
+        PendingAuthorization pending = pendingAuthorizations.get(state);
+        if (pending == null || !pending.userId().equals(userId) || !pendingAuthorizations.remove(state, pending)
+                || !pending.expiresAt().isAfter(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This bank link expired or was already used. Check linked accounts before retrying.");
         }
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Internal-Service-Token", bankServiceAuthToken);
         Map<String, String> request = Map.of("code", code);
-        var grant = restTemplate.exchange(fipBaseUrl + "/bank/authorization/exchange", HttpMethod.POST,
-                new HttpEntity<>(request, headers), HostedAuthorizationGrant.class).getBody();
-        if (grant == null || !state.equals(grant.state()) || grant.account() == null) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Bank authorization response is invalid");
+        HostedAuthorizationGrant grant;
+        try {
+            grant = restTemplate.exchange(fipBaseUrl + "/bank/authorization/exchange", HttpMethod.POST,
+                    new HttpEntity<>(request, headers), HostedAuthorizationGrant.class).getBody();
+        } catch (HttpClientErrorException.Unauthorized expired) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Bank confirmation expired. Start linking again.");
+        } catch (RestClientException unavailable) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Bank confirmation failed. Check linked accounts and try again.");
         }
-        pendingAuthorizations.remove(state, pending);
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("AA user not found"));
+        if (grant == null || !state.equals(grant.state()) || grant.customerId() == null || grant.account() == null
+                || grant.account().accountId() == null || grant.account().bankName() == null
+                || grant.account().accountNumber() == null || grant.account().accountNumber().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Bank confirmation is incomplete. Start linking again.");
+        }
+        // Acquire the per-customer lock only after the remote call. Concurrent authorizations
+        // for the same account must not create a second link or a second audit entry.
+        User user = userRepository.findForAccountLinkById(userId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer profile unavailable."));
         if (normalizePan(user.getPanNumber()) == null || normalizePan(grant.panNumber()) == null
                 || !normalizePan(user.getPanNumber()).equals(normalizePan(grant.panNumber()))) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.FORBIDDEN, "Bank customer PAN does not match AA user");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "The bank account PAN does not match your profile. Use your own bank login.");
         }
         var selected = grant.account();
-        if (accountRepository.existsByUserIdAndAccountNumber(userId, selected.accountNumber())) {
-            throw new RuntimeException("Account already linked");
+        String bank = java.util.Arrays.stream(verifiedBanks.split(",")).map(String::trim)
+                .filter(id -> !id.isEmpty() && id.equalsIgnoreCase(selected.bankName().trim())).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "This bank is not available for sharing. Choose another account."));
+        if (accountRepository.existsByUserIdAndBankNameIgnoreCaseAndAccountNumber(userId, bank, selected.accountNumber())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This account is already linked. You can select it in your consent request.");
         }
         LinkedBankAccount linked = new LinkedBankAccount();
         linked.setUser(user);
-        linked.setBankName(selected.bankName());
+        linked.setBankName(bank);
         linked.setAccountNumber(selected.accountNumber());
         linked.setIfsc(selected.ifsc());
         linked.setBankCustomerId(String.valueOf(grant.customerId()));

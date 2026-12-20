@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 426 30" width="426" height="30" role="img" aria-labelledby="title">
+  <title id="title">Java 21, Spring Boot, React 19 and Hyperledger Besu</title>
+  <g font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff">
+    <rect width="84" height="30" rx="7" fill="#152D40"/>
+    <circle cx="15" cy="15" r="3.5" fill="#FDAF78"/>
+    <text x="26" y="20">Java 21</text>
+    <rect x="91" width="112" height="30" rx="7" fill="#075950"/>
+    <circle cx="106" cy="15" r="3.5" fill="#79E6C2"/>
+    <text x="117" y="20">Spring Boot</text>
+    <rect x="210" width="94" height="30" rx="7" fill="#163F63"/>
+    <circle cx="225" cy="15" r="3.5" fill="#91D7FE"/>
+    <text x="236" y="20">React 19</text>
+    <rect x="311" width="115" height="30" rx="7" fill="#413855"/>
+    <circle cx="326" cy="15" r="3.5" fill="#CDB6FF"/>
+    <text x="337" y="20">Besu QBFT</text>
+  </g>
+</svg>

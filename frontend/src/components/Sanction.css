@@ -24,3 +24,20 @@
   .sanction-print h2 { font-size: 20pt; font-weight: bold; }
   .sanction-pricing { break-inside: avoid; }
 }
+
+.sanction-letter { max-width: 840px; margin-inline: auto; border-color: #d3e3df; background: white; }
+.sanction-letter header { align-items: center; color: #0b554f; border-color: #106158; }
+.sanction-letter .bank-logo { width: 120px; height: 42px; }
+.sanction-letter .letter-reference { display: grid; text-align: right; gap: 4px; font-family: var(--cc-body, sans-serif); }
+.sanction-letter h2 { font: 600 clamp(23px,2vw,30px)/1.2 Georgia, serif; color: #102b30; }
+.sanction-letter .letter-subject { font-size: 14px; margin-top: 6px; color: #4f666a; }
+.sanction-letter .letter-signature { margin-top: 26px; font-weight: 600; }
+.sanction-letter .sanction-disclaimer { border-top: 1px solid #cadbd8; padding-top: 12px; color: #4c5d60; }
+.sanction-letter .sanction-emi { background: #e6f5f0; }
+@media print {
+  .sanction-print .sanction-letter { max-width: none; break-inside: avoid; color: #161d22; }
+  .sanction-print .letter-reference { font-size: 10pt; }
+  .sanction-print .sanction-letter header { margin-bottom: 16px; }
+  .sanction-print .sanction-letter p { margin-top: 10px; line-height: 1.38; }
+  .sanction-print .sanction-emi { print-color-adjust: exact; }
+}

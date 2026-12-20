@@ -35,7 +35,8 @@ export async function api(service, path, { method = "GET", body, query, signal }
   try { data = JSON.parse(raw); } catch { data = raw; }
 
   // Expired/invalid token on a protected AA call: drop session and go to login.
-  if (response.status === 401 && service === "aa" && !isLogin && getSession()) {
+  const linkExpired = path === "/aa/accounts/authorization/exchange" && data?.code === "BANK_LINK_EXPIRED";
+  if (response.status === 401 && service === "aa" && !isLogin && !linkExpired && getSession()) {
     clearSession();
     window.location.assign("/login");
   }

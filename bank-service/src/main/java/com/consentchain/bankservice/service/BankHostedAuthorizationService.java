@@ -38,24 +38,41 @@ public class BankHostedAuthorizationService {
 
     public String createSelectionSession(String username, String password, String state, String redirectUri) {
         validateRedirect(state, redirectUri);
-        Customer customer = customerRepository.findByNetbankingUsername(username)
+        Instant now = Instant.now();
+        sessions.values().removeIf(item -> !item.expiresAt().isAfter(now));
+        codes.values().removeIf(item -> !item.expiresAt().isAfter(now));
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Bank login could not be verified");
+        }
+        Customer customer = customerRepository.findByNetbankingUsername(username.trim())
                 .orElseThrow(() -> new IllegalArgumentException("Bank login could not be verified"));
         if (!verifyAndUpgrade(customer, password)) {
             throw new IllegalArgumentException("Bank login could not be verified");
         }
         List<Account> accounts = accountRepository.findByCustomerId(customer.getId());
-        if (accounts.isEmpty()) throw new IllegalArgumentException("No eligible accounts were found");
+        if (accounts.isEmpty()) throw new NoEligibleAccounts();
         String sessionId = UUID.randomUUID().toString();
         sessions.put(sessionId, new SelectionSession(customer.getId(), state, redirectUri,
                 accounts.stream().map(Account::getId).toList(), Instant.now().plusSeconds(300)));
         return sessionId;
     }
 
+    public static class NoEligibleAccounts extends IllegalArgumentException {
+        public NoEligibleAccounts() { super("No eligible accounts were found"); }
+    }
+
     public List<VerifiedBankAccount> getSelectionOptions(String sessionId) {
         SelectionSession session = requireSession(sessionId);
-        return accountRepository.findAllById(session.accountIds()).stream()
+        var options = accountRepository.findAllById(session.accountIds()).stream()
+                .filter(account -> session.customerId().equals(account.getCustomerId()))
+                .filter(account -> account.getAccountNumber() != null && !account.getAccountNumber().isBlank())
                 .map(account -> new VerifiedBankAccount(account.getId(), account.getBankName(),
                         account.getAccountNumber(), account.getIfsc())).toList();
+        if (options.isEmpty()) {
+            sessions.remove(sessionId);
+            throw new NoEligibleAccounts();
+        }
+        return options;
     }
 
     public String selectAccount(String sessionId, Long accountId) {
@@ -87,7 +104,12 @@ public class BankHostedAuthorizationService {
         Account account = accountRepository.findById(authorization.account().getId())
                 .filter(candidate -> candidate.getCustomerId().equals(customer.getId()))
                 .orElseThrow(() -> new IllegalArgumentException("Authorized account is no longer available"));
-        return new AuthorizationGrant(authorization.state(), authorization.customerId(), authorization.panNumber(),
+        if (customer.getPanNumber() == null || !customer.getPanNumber().equals(authorization.panNumber())
+                || !java.util.Objects.equals(account.getAccountNumber(), authorization.account().getAccountNumber())
+                || !java.util.Objects.equals(account.getBankName(), authorization.account().getBankName())) {
+            throw new IllegalArgumentException("Bank details changed. Start again.");
+        }
+        return new AuthorizationGrant(authorization.state(), authorization.customerId(), customer.getPanNumber(),
                 customer.getName(), new VerifiedBankAccount(account.getId(), account.getBankName(),
                 account.getAccountNumber(), account.getIfsc()));
     }

@@ -6,7 +6,8 @@ from demo_fixture import build_demo
 
 portfolio = sys.argv[1:] == ["--disposable", "--portfolio"]
 offline = portfolio or sys.argv[1:] == ["--disposable", "--offline"]
-if not offline and sys.argv[1:] != ["--disposable"]:
+live_audit = sys.argv[1:] == ["--disposable", "--live-audit"]
+if not offline and not live_audit and sys.argv[1:] != ["--disposable"]:
     sys.exit("Run from the repository root with --disposable after both Maven test suites")
 work=Path(tempfile.mkdtemp(prefix="cc-research-",dir=Path("aggregator-service/target").resolve()))
 print("Test log folder",work,flush=True)
@@ -19,13 +20,29 @@ runtime={k:v for k,v in os.environ.items() if k.upper() in {
     "SYSTEMROOT","WINDIR","COMSPEC","PATH","PATHEXT","TEMP","TMP","USERPROFILE","LOCALAPPDATA",
     "APPDATA","PROGRAMFILES","PROGRAMFILES(X86)","JAVA_HOME","TEST_UI","HOMEDRIVE","HOMEPATH"
 }}
+if live_audit:
+    # Use the local signer only with the private Besu endpoint. Keep the archived measurements intact.
+    def settings(path):
+        return dict(line.split("=", 1) for line in Path(path).read_text(encoding="utf-8-sig").splitlines()
+                    if "=" in line and not line.startswith("#"))
+    local_config = settings(".env")
+    if (local_config.get("BLOCKCHAIN_ENABLED") != "true" or local_config.get("BLOCKCHAIN_CHAIN_ID") != "1337"
+            or local_config.get("BLOCKCHAIN_RPC_URL") != "http://127.0.0.1:8545"):
+        sys.exit("Live audit requires the local Besu demo on 127.0.0.1:8545, chain 1337")
+    registry = local_config["BLOCKCHAIN_CONTRACT_ADDRESS"]
+    writer_key = settings("blockchain/.env.local")["BLOCKCHAIN_PRIVATE_KEY"]
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", registry):
+        sys.exit("Check the local registry address")
+elif not offline:
+    registry = json.loads(Path("tests/results/qbft.json").read_text())["address"]
+    writer_key = os.environ["DEPLOYER_PRIVATE_KEY"]
 env=dict(runtime, TEST_ADMIN="operator",TEST_PAN="ABCDE7788G",TEST_BANK_USER="demouser",TEST_PASSWORD=pw,AA_TEST_URL=aa,BANK_TEST_URL=bank,
     AA_ADMIN_BOOTSTRAP_USERNAME="operator",AA_ADMIN_BOOTSTRAP_PASSWORD=pw,AA_ADMIN_BOOTSTRAP_EMAIL="operator@example.invalid",
     INSTITUTION_AUTH_TOKEN_SECRET=secrets.token_hex(40),AA_AUTH_TOKEN_SECRET=secrets.token_hex(40),
     BANK_SERVICE_AUTH_TOKEN=secrets.token_hex(40),BANK_AA_API_KEY=key,FIP_AA_API_KEY=key,
     FIP_BASE_URL=bank,FIU_BASE_URL=bank,FIP_CONNECTORS="",FIU_CONNECTORS="",BLOCKCHAIN_ENABLED=str(not offline).lower(),TEST_BESU=str(not offline).lower(),TEST_FINAL=str(offline).lower(),BLOCKCHAIN_RPC_URL="http://127.0.0.1:8545",
-    BLOCKCHAIN_CONTRACT_ADDRESS="" if offline else json.loads(Path("tests/results/qbft.json").read_text())["address"],
-    BLOCKCHAIN_PRIVATE_KEY="" if offline else os.environ["DEPLOYER_PRIVATE_KEY"],BLOCKCHAIN_AUDIT_HMAC_SECRET=secrets.token_hex(40),
+    BLOCKCHAIN_CONTRACT_ADDRESS="" if offline else registry,
+    BLOCKCHAIN_PRIVATE_KEY="" if offline else writer_key,BLOCKCHAIN_AUDIT_HMAC_SECRET=secrets.token_hex(40),
     BLOCKCHAIN_CHAIN_ID="1337",BLOCKCHAIN_POLL_DELAY_MS="1200",
     BANK_AUTH_REDIRECT_URI="http://localhost:5174/aa/bank-callback",FRONTEND_BASE_URL="http://localhost:5174",
     SPRING_DATASOURCE_USERNAME="sa",SPRING_DATASOURCE_PASSWORD="",PARTNER_READ_TIMEOUT_MS="60000")
@@ -78,7 +95,13 @@ try:
     start('aggregator',18082,'com.consentchain.aggregatorservice.AggregatorServiceApplication')
     public={k:v for k,v in env.items() if not k.startswith(("BLOCKCHAIN_","AA_AUTH_","INSTITUTION_AUTH_","DEPLOYER_"))}
     script = ["tests/portfolio.mjs", "--disposable"] if portfolio else ["tests/role-journey.mjs","--disposable","--measure"]
-    sys.exit(subprocess.run(["node", *script],env=public,check=False).returncode)
+    if live_audit:
+        # The journey writes tests/results/journey.json relative to its own working directory.
+        result_dir = work / "tests/results"
+        result_dir.mkdir(parents=True)
+        script = [str(Path("tests/role-journey.mjs").resolve()), "--disposable"]
+        print("Live proof report", result_dir / "journey.json", flush=True)
+    sys.exit(subprocess.run(["node", *script],env=public,check=False,cwd=work if live_audit else None).returncode)
 finally:
     for p in procs:
         if p.poll() is None:

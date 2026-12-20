@@ -65,7 +65,18 @@ if (-not (Test-Port 8081)) {
 }
 
 $env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/aggregator_service_db"
-Start-LoggedProcess "aggregator" (Join-Path $RepoRoot "aggregator-service") '.\mvnw.cmd spring-boot:run'
+# Give only the aggregator process access to the local signing and commitment keys.
+$previousKey = $env:BLOCKCHAIN_PRIVATE_KEY
+$previousHmac = $env:BLOCKCHAIN_AUDIT_HMAC_SECRET
+try {
+    if ($env:BLOCKCHAIN_ENABLED -eq "true") {
+        . (Join-Path $PSScriptRoot 'ledger-env.ps1')
+    }
+    Start-LoggedProcess "aggregator" (Join-Path $RepoRoot "aggregator-service") '.\mvnw.cmd spring-boot:run'
+} finally {
+    $env:BLOCKCHAIN_PRIVATE_KEY = $previousKey
+    $env:BLOCKCHAIN_AUDIT_HMAC_SECRET = $previousHmac
+}
 $deadline = (Get-Date).AddSeconds(120)
 while (-not (Test-Port 8082) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
 if (-not (Test-Port 8082)) {

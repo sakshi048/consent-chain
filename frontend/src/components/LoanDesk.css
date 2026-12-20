@@ -111,5 +111,24 @@
 .loan-progress li:first-child::before { background: #98461e; box-shadow: 0 0 0 4px #f6ece6; }
 .loan-progress time, .loan-compose small { display: block; font-size: 12px; color: var(--cc-subtle); margin-top: 4px; }
 .loan-progress li p { margin-top: 6px; white-space: pre-wrap; }
-.loan-report-action { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 18px; border-top: 1px solid #dedede; margin-top: 20px; }
-.loan-report-action button { white-space: normal; }
+
+
+.portal-shell-user .loan-form { max-width: 960px; width: 100%; margin-inline: auto; }
+.application-steps { display: flex; gap: 12px; padding: 0; margin: 22px 0; list-style: none; }
+.application-steps li { flex: 1; border-bottom: 3px solid #e3ebe9; padding-bottom: 12px; }
+.application-steps li[aria-current], .application-steps li:has(button:enabled) { border-color: #09806a; }
+.application-steps button { display: flex; align-items: center; gap: 10px; text-align: left; line-height: 1.35; color: #076256; font-weight: 600; }
+.application-steps button:disabled { opacity: 1; cursor: default; }
+.application-steps li:not([aria-current]) button:disabled { color: #677574; }
+.application-steps span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; background: #eaf3f0; border-radius: 50%; }
+.application-steps li[aria-current] span { color: white; background: #076256; }
+.loan-form .application-part { margin: 20px 0 16px; font-size: 18px; font-weight: 620; }
+.application-review div:last-child { grid-column: 1 / -1; }
+.loan-form footer button:first-child { margin-right: auto; }
+@media (max-width: 620px) {
+  .application-steps button { flex-direction: column; align-items: start; font-size: 12px; }
+  .loan-form footer { gap: 8px; }
+}
+
+.portal-shell-user .loan-form .application-review { padding: 14px 0; margin-top: 10px; gap: 14px; }
+.portal-shell-user .loan-form footer { padding-top: 16px; margin-top: 10px; }

@@ -1,19 +1,16 @@
+import { MdOutlineVerifiedUser, MdOutlineAccountBalance, MdOutlineSend, MdOutlineFactCheck } from "react-icons/md";
+import SearchBox from "../components/SearchBox";
 import useRequestDetail from "./useRequestDetail";
-import PortalArt from "../components/layout/PortalArt";
 import RecordId from "../components/RecordId";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { FiPause, FiPlay, FiActivity, FiAlertTriangle, FiArrowRight, FiCheckCircle, FiClock, FiFileText, FiRefreshCw } from "react-icons/fi";
+import { FiActivity, FiAlertTriangle, FiArrowRight, FiCheckCircle, FiClock, FiFileText, FiRefreshCw } from "react-icons/fi";
 import { api } from "../api";
 import { getSession } from "../session";
-import PortalShell from "../components/layout/PortalShell";
+import PortalShell, { PortalTitle } from "../components/layout/PortalShell";
 import "./FipDashboard.css";
 
-const backgrounds = [
-    "Waves", "Digital Circuit", "Mesh Grid", "Aurora Gradient",
-    "Data Streams", "Blockchain Nodes", "Security Radar", "None",
-];
 
 const panel = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
@@ -71,10 +68,6 @@ function Lifecycle({ row }) {
     </ol>;
 }
 
-function readPreference(key, fallback) {
-    try { return localStorage.getItem(key) || fallback; }
-    catch { return fallback; }
-}
 
 function BankReview({ request, onReviewed }) {
     const [busy, setBusy] = useState(false);
@@ -164,27 +157,21 @@ export default function FipDashboard() {
 
     useEffect(() => { const timer = window.setTimeout(loadRequests, 0); return () => window.clearTimeout(timer); }, [loadRequests]);
 
-    const [paused, setPaused] = useState(() => readPreference("fip-paused", "false") === "true");
-    const [art, setArt] = useState(() => {
-        const saved = readPreference("fip-background", "Mesh Grid");
-        const migrated = { Orbit: "Security Radar", Aurora: "Aurora Gradient", Still: "None" }[saved] || saved;
-        return backgrounds.includes(migrated) ? migrated : "Mesh Grid";
-    });
-    const [lane, setLane] = useState("All");
-    useEffect(() => {
-        try {
-            localStorage.setItem("fip-background", art);
-            localStorage.setItem("fip-paused", String(paused));
-        } catch { /* Preferences remain available in memory. */ }
-    }, [art, paused]);
+    const requestedLane = new URLSearchParams(location.search).get("lane");
+    const setLane = name => navigate("/fip/requests" + (name === "All" ? "" : "?lane=" + encodeURIComponent(name)));
+    function openLane(name) {
+        setQuery("");
+        setStatusFilter("ALL");
+        setLane(name);
+    }
     const [focusedId, setFocusedId] = useState(null);
     const ordered = useMemo(() => [...requests].sort((a, b) =>
         priority(a) - priority(b) || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0)), [requests]);
     const focused = ordered.find(row => row.requestId === focusedId) || ordered[0];
-    const matches = useMemo(() => ordered.filter((request) => {
+    const matches = useMemo(() => activeSection === "dashboard" ? ordered : ordered.filter((request) => {
         const matchesQuery = `${request.requestId} ${request.purpose} ${request.fiuId || ""} ${request.consentId} ${request.status}`.toLowerCase().includes(query.toLowerCase());
         return matchesQuery && (statusFilter === "ALL" || request.status === statusFilter);
-    }), [ordered, query, statusFilter]);
+    }), [activeSection, ordered, query, statusFilter]);
     const lanes = {
         All: matches,
         "Bank review": matches.filter(row => progress(row) === 1),
@@ -193,18 +180,14 @@ export default function FipDashboard() {
         Delivered: matches.filter(row => progress(row) === 4),
         Exceptions: matches.filter(row => row.status === "FULFILLMENT_FAILED"),
     };
+    const lane = Object.hasOwn(lanes, requestedLane) ? requestedLane : "All";
     const visibleRequests = lanes[lane];
-    const counts = useMemo(() => ({
-        incoming: requests.filter((r) => r.status === "CONSENT_APPROVED" && r.bankReview !== "VERIFIED").length,
-        active: requests.filter((r) => r.status === "DATA_REQUESTED").length,
-        received: requests.filter((r) => r.status === "DATA_RECEIVED").length,
-        exceptions: requests.filter((r) => r.status === "FULFILLMENT_FAILED").length,
-    }), [requests]);
     const stats = [
-        ["Awaiting verification", counts.incoming, FiClock, "awaiting"],
-        ["In fulfillment", counts.active, FiActivity, "working"],
-        ["Data received", counts.received, FiCheckCircle, "complete"],
-        ...(counts.exceptions > 0 ? [["Exceptions", counts.exceptions, FiAlertTriangle, "exception"]] : []),
+        ["Awaiting verification", "Bank review", FiClock, "awaiting"],
+        ["Customer release", "Customer release", MdOutlineVerifiedUser, "release"],
+        ["In fulfillment", "Delivery", FiActivity, "working"],
+        ["Data delivered", "Delivered", FiCheckCircle, "complete"],
+        ...(lanes.Exceptions.length ? [["Exceptions", "Exceptions", FiAlertTriangle, "exception"]] : []),
     ];
 
     const openRequest = row => navigate("/fip/requests/" + encodeURIComponent(row.requestId));
@@ -219,30 +202,29 @@ export default function FipDashboard() {
 
     return <PortalShell role="FIP" active={activeSection} pageTitle={title} showRefreshButton={false} compactNav navItems={navItems}>
         <main aria-label={session?.institutionId} className="role-dashboard fip-dashboard mx-auto max-w-7xl px-5 py-8">
-            <PortalArt styleName={art} paused={paused} />
             <div className="fip-page-heading">
-                <div><h1>{isDetailView ? "Request details" : activeSection === "dashboard" ? `${session?.institutionId || "Bank"} · Consent operations` : "Consent request queue"}</h1>
-                    <p>{isDetailView ? "Review consent, account verification and delivery." : activeSection === "dashboard" ? "Review account verification and track financial data delivery." : "Track consent, bank review, customer release and delivery."}</p></div>
+                <PortalTitle section={isDetailView ? "details" : activeSection}>{isDetailView ? "Request details" : activeSection === "dashboard" ? `${session?.institutionId || "Bank"} · Consent operations` : "Consent request queue"}</PortalTitle>
                 <div className="fip-page-actions">
-                    <select className="art-choice" aria-label="Background style" value={art} onChange={event => setArt(event.target.value)}>
-                        {backgrounds.map(name => <option key={name}>{name}</option>)}
-                    </select>
-                    {art !== "None" && <button type="button" className="motion-switch"
-                        title={paused ? "Play background animation" : "Pause background animation"}
-                        aria-label={paused ? "Play background animation" : "Pause background animation"}
-                        onClick={() => setPaused(value => !value)}>{paused ? <FiPlay /> : <FiPause />}</button>}
                     {isDetailView && <button type="button" onClick={() => navigate("/fip/requests")} className="fip-refresh-button">← Request queue</button>}<button onClick={() => { loadRequests(); if (isDetailView) refresh(); }} className="fip-refresh-button"><FiRefreshCw /> Refresh</button></div>
             </div>
-            {activeSection === "dashboard" && <div className={`fip-stat-grid count-${stats.length}`}>{stats.map(([label, value, Icon, tone]) => <div className={`fip-stat-card ${tone}`} key={label}><span className="fip-stat-icon"><Icon /></span><div><span>{label}</span><strong>{loading ? "—" : value}</strong></div></div>)}</div>}
+            {activeSection === "dashboard" && <div className={`fip-stat-grid count-${stats.length}`}>{stats.map(([label, name, Icon, tone]) =>
+                <button type="button" onClick={() => openLane(name)} className={`fip-stat-card ${tone}`} key={name}>
+                    <span className="fip-stat-icon"><Icon /></span>
+                    <div><span>{label}</span><strong>{loading || listError ? "—" : lanes[name].length}</strong></div>
+                </button>)}</div>}
             {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
             {activeSection === "dashboard" ? <div className={ordered.length === 1 ? "bank-desk single" : "bank-desk"}>
                 <section className="bank-inbox">
                     <header><h2>Request inbox</h2>
-                        <button type="button" onClick={() => navigate("/fip/requests")}>All requests ({requests.length}) <FiArrowRight /></button>
+                        <button type="button" onClick={() => openLane("All")}>All requests ({requests.length}) <FiArrowRight /></button>
                     </header>
-                    {loading ? <p className="fip-empty-state">Loading requests…</p> : !ordered.length ?
-                        <p className="fip-empty-state"><FiFileText /> No requests routed to this bank yet.</p> :
+                    {loading ? <div className="cc-skeleton" role="status" aria-label="Loading requests" /> : !ordered.length ?
+                        <div className="bank-waiting">
+                        <MdOutlineAccountBalance />
+                        <h3>{listError ? "Inbox unavailable" : "No requests to verify"}</h3>
+                        <p>{listError ? "Refresh to retry." : "Requests appear here once a customer approves sharing records from this bank."}</p>
+                    </div> :
                         ordered.length > 1 && ordered.slice(0, 6).map(row => <button key={row.requestId} type="button"
                             className="bank-item" aria-pressed={focused === row} onClick={() => setFocusedId(row.requestId)}>
                             <span className="bank-monogram">{row.fiuId?.slice(0,2) || <FiFileText />}</span>
@@ -252,6 +234,14 @@ export default function FipDashboard() {
                             {stage(row) ? <span className="bank-stage">{stage(row)}</span> : <Status value={row.status} />}
                         </button>)}
                 </section>
+                {!loading && !focused && <aside className="bank-guide">
+                    <h2>Verification checklist</h2>
+                    <ol>
+                        <li><MdOutlineFactCheck /><div><strong>Check consent</strong><p>Confirm the lender, purpose, requested records and dates.</p></div></li>
+                        <li><MdOutlineAccountBalance /><div><strong>Verify the account</strong><p>Check the linked account before confirming or placing a hold.</p></div></li>
+                        <li><MdOutlineSend /><div><strong>Track delivery</strong><p>Wait for customer release, then check delivery or review a failure.</p></div></li>
+                    </ol>
+                </aside>}
                 {focused && !loading && <aside className="bank-preview" aria-label="Selected request" aria-live="polite">
                     <header><span>{focused.fiuId || "Requesting institution unavailable"}</span>
                         <h2>{focused.purpose || "Data request"}</h2><Status value={focused.status} /></header>
@@ -270,12 +260,12 @@ export default function FipDashboard() {
                     </button>
                 </aside>}
             </div> : isDetailView ? error && !selected ? null : <RequestDetails onReviewed={row => { setSelected(row); setRequests(prev => prev.map(r => r.requestId === row.requestId ? row : r)); }} selected={selected?.requestId === requestId ? selected : null} consent={consent} auditEvents={auditEvents} /> : <section className={`${panel} fip-queue-panel overflow-hidden`}>
-                <div className="fip-section-heading"><div><h2>{visibleRequests.length} {visibleRequests.length === 1 ? "request" : "requests"}</h2></div><div className="fip-queue-tools"><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter requests by status"><option value="ALL">All statuses</option><option value="CONSENT_APPROVED">Approved</option><option value="DATA_REQUESTED">In fulfillment</option><option value="DATA_RECEIVED">Data delivered</option><option value="FULFILLMENT_FAILED">Delivery failed</option><option value="REVOKED">Revoked</option></select><input value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="FIU, purpose or ID" aria-label="Search requests" /></div></div>
+                <div className="fip-section-heading"><div><h2>{visibleRequests.length} {visibleRequests.length === 1 ? "request" : "requests"}</h2></div><div className="fip-queue-tools"><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter requests by status"><option value="ALL">All statuses</option><option value="CONSENT_APPROVED">Approved</option><option value="DATA_REQUESTED">In fulfillment</option><option value="DATA_RECEIVED">Data delivered</option><option value="FULFILLMENT_FAILED">Delivery failed</option><option value="REVOKED">Revoked</option></select><SearchBox label="Search requests" placeholder="FIU, purpose or ID" value={query} onChange={setQuery} /></div></div>
                 <div className="bank-lanes" role="group" aria-label="Filter by workflow stage">
                     {Object.entries(lanes).map(([key, rows]) => <button key={key} type="button"
                         aria-pressed={lane === key} onClick={() => setLane(key)}>{key} <span>{rows.length}</span></button>)}
                 </div>
-                {loading ? <p className="fip-empty-state">Loading requests…</p> : !visibleRequests.length ?
+                {loading ? <div className="cc-skeleton" role="status" aria-label="Loading requests" /> : !visibleRequests.length ?
                     <div className="fip-empty-state">{requests.length ? <>No matches. <button type="button" onClick={() => {
                         setQuery(""); setLane("All"); setStatusFilter("ALL");
                     }}>Clear filters</button></> : "No requests yet."}</div> :

@@ -8,6 +8,7 @@ import jakarta.annotation.PreDestroy;
 import org.web3j.abi.FunctionEncoder;
 import org.web3j.abi.FunctionReturnDecoder;
 import org.web3j.abi.TypeReference;
+import org.web3j.abi.datatypes.Address;
 import org.web3j.abi.datatypes.Bool;
 import org.web3j.abi.datatypes.generated.Bytes32;
 import org.web3j.abi.datatypes.Function;
@@ -45,6 +46,31 @@ public class BesuBlockchainClient implements BlockchainClient {
         }
         this.web3j = Web3j.build(new HttpService(properties.getRpcUrl()));
         this.credentials = Credentials.create(properties.getPrivateKey());
+    }
+
+    /** Read-only probe. An RPC port alone cannot establish that this registry accepts our writer. */
+    @Override
+    public boolean isReady() {
+        try {
+            if (!BigInteger.valueOf(properties.getChainId()).equals(web3j.ethChainId().send().getChainId())) return false;
+            var latest = web3j.ethGetBlockByNumber(DefaultBlockParameterName.LATEST, false).send().getBlock();
+            if (latest == null || Math.abs(java.time.Instant.now().getEpochSecond() - latest.getTimestamp().longValueExact()) > 90) {
+                return false;
+            }
+            var gas = BigInteger.valueOf(properties.getGasPriceWei());
+            if (latest.getBaseFeePerGasRaw() != null && gas.compareTo(latest.getBaseFeePerGas()) < 0) return false;
+            var balance = web3j.ethGetBalance(credentials.getAddress(), DefaultBlockParameterName.LATEST).send().getBalance();
+            if (balance.compareTo(gas.multiply(BigInteger.valueOf(properties.getGasLimit()))) < 0) return false;
+            var writer = new Function("writer", List.of(), List.of(new TypeReference<Address>() {}));
+            var call = Transaction.createEthCallTransaction(credentials.getAddress(), properties.getContractAddress(),
+                    FunctionEncoder.encode(writer));
+            var response = web3j.ethCall(call, DefaultBlockParameterName.LATEST).send();
+            if (response.hasError()) return false;
+            var values = FunctionReturnDecoder.decode(response.getValue(), writer.getOutputParameters());
+            return values.size() == 1 && credentials.getAddress().equalsIgnoreCase(values.get(0).getValue().toString());
+        } catch (Exception unavailable) {
+            return false;
+        }
     }
 
     @Override

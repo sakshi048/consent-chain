@@ -1,0 +1,63 @@
+.portal-shell .cc-search, .cc-search {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 250px;
+  max-width: min(100%, 510px);
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 6px 0 15px;
+  border-radius: 30px;
+  border: 1px solid #d9dfe4;
+  background: white;
+  color: #62707b;
+  box-shadow: 0 1px 3px #1e333c08;
+  transition: border-color .18s, box-shadow .18s;
+}
+.cc-search > svg { flex: none; font-size: 21px; }
+.portal-shell .cc-search:is(:hover,:focus-within) {
+  border-color: transparent;
+  box-shadow: 0 1px 6px #20212433;
+}
+.portal-shell .cc-search:focus-within { border-color: var(--cc-focus); }
+.portal-shell .portal-page-content .cc-search input[type=search], .cc-search input[type=search] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  max-width: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  color: var(--cc-ink);
+}
+.cc-search input::-webkit-search-cancel-button { appearance: none; }
+.cc-search input::placeholder { color: #68737e; }
+.portal-shell .portal-page-content .cc-search button, .cc-search button {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #55626a;
+  font-size: 20px;
+  box-shadow: none;
+}
+.portal-shell .portal-page-content .cc-search button:hover { background: #edf1f5; }
+.loan-toolbar .cc-search { margin-right: auto; }
+.ops-controls .cc-search { flex-basis: 196px; }
+@media (max-width: 680px) {
+  .portal-shell .cc-search { width: 100%; max-width: none; flex: 0 0 auto; }
+  .portal-shell .portal-page-content .cc-search input[type=search] { font-size: 16px; }
+}

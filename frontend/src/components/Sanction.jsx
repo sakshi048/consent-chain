@@ -2,6 +2,8 @@ import { createPortal } from "react-dom";
 import { useState } from "react";
 import { FiPrinter } from "react-icons/fi";
 import { api } from "../api";
+import { BankLogo } from "./BankBrand";
+import { hasBankBrand } from "./bankBrandUtils";
 import "./Sanction.css";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -78,14 +80,18 @@ export function SanctionLetter({ loan }) {
     if (!sanction) return <p className="loan-help">No sanction letter was issued with this approval.</p>;
     const issued = new Date(sanction.issuedAt).toLocaleDateString("en-IN", { dateStyle: "long" });
     const letter = <section className="sanction-letter" aria-label="Loan sanction letter">
-        <header><strong>{terms.fiuId}</strong><span>Academic demo · No legal validity</span></header>
+        <header>
+            <div>{hasBankBrand(terms.fiuId) ? <BankLogo name={terms.fiuId} /> : <strong>{terms.fiuId}</strong>}</div>
+            <div className="letter-reference"><strong>{sanction.number}</strong><span>Issued {issued}</span></div>
+        </header>
         <h2>Loan sanction letter</h2>
-        <p>{sanction.number} · {issued}</p>
+        <p className="letter-subject">{terms.loanType} loan · {loan.reference} · Academic demo</p>
         <p>Dear {sanction.borrower},</p>
         <p>We have approved your {terms.loanType.toLowerCase()} loan application {loan.reference} for {inr(terms.amount)} on the terms below.</p>
         <Payments terms={terms} pricing={sanction.pricing} />
         <p>Interest is calculated monthly on the outstanding principal. The final instalment includes any rounding adjustment. These figures exclude fees and taxes.</p>
-        <p><strong>Lender message</strong><br />{loan.decisionNote}</p>
+        {loan.decisionNote && <p><strong>Lender message</strong><br />{loan.decisionNote}</p>}
+        <p className="letter-signature">{terms.fiuId} · Lending team</p>
         <p className="sanction-disclaimer">ConsentChain academic simulation. This letter does not authorize a transfer of funds or create a repayment obligation.</p>
     </section>;
     return <>

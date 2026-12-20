@@ -1,6 +1,7 @@
+import SearchBox from "./SearchBox";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiAlertTriangle, FiLock, FiSearch, FiShield } from "react-icons/fi";
+import { FiAlertTriangle, FiLock, FiShield } from "react-icons/fi";
 import { api } from "../api";
 import "./FinancialReport.css";
 
@@ -50,6 +51,30 @@ function parseReport(payload) {
     };
 }
 
+function MonthlyFlow({ transactions }) {
+    const months = new Map();
+    for (const row of transactions) {
+        const month = row.day.slice(0, 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !["CREDIT", "DEBIT"].includes(row.type)
+            || row.amount == null || !Number.isFinite(Number(row.amount))) continue;
+        if (!months.has(month)) months.set(month, { CREDIT: 0, DEBIT: 0 });
+        months.get(month)[row.type] += Math.round(Math.abs(Number(row.amount)) * 100);
+    }
+    if (!months.size) return null;
+    const peak = Math.max(1, ...[...months.values()].flatMap(pair => Object.values(pair)));
+    return <details className="monthly-flow" open>
+        <summary>Monthly cash flow</summary>
+        <div className="flow-row"><span>Month</span><span>Credits</span><span>Debits</span></div>
+        {[...months].reverse().map(([month, pair]) => <div className="flow-row" key={month}>
+            <span>{new Date(month + "-01T00:00:00Z").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" })}</span>
+            {["CREDIT","DEBIT"].map(type => <div key={type}>
+                <span>{amount(pair[type] / 100)}</span>
+                <i aria-hidden="true" style={{ "--share": (pair[type] / peak * 100) + "%" }} />
+            </div>)}
+        </div>)}
+    </details>;
+}
+
 function Records({ report, scopes }) {
     const [query, setQuery] = useState("");
     const [type, setType] = useState("ALL");
@@ -62,8 +87,10 @@ function Records({ report, scopes }) {
     const start = page * size;
     const sum = category => transactions.filter(t => t.type === category)
         .reduce((total, t) => total + Math.round(Math.abs(Number(t.amount)) * 100), 0) / 100;
+    const credits = sum("CREDIT");
+    const debits = sum("DEBIT");
     return <div className="cc-report">
-        <div className="report-mode"><FiShield /> Read-only report <span>Delivered snapshot</span></div>
+        <div className="report-mode"><FiShield /> Financial statement <span>Read-only · At delivery</span></div>
         {account && <section>
             <h3>Account summary</h3>
             <div className="report-scroll"><table aria-label="Account summary">
@@ -76,12 +103,13 @@ function Records({ report, scopes }) {
             <h3>Transactions <small>{transactions.length} records</small></h3>
             {transactions.length === 0 ? <p>No transactions returned for this period.</p> : <>
                 <dl className="report-totals">
-                    <div><dt>Total credits</dt><dd>{amount(sum("CREDIT"))}</dd></div>
-                    <div><dt>Total debits</dt><dd>{amount(sum("DEBIT"))}</dd></div>
+                    <div><dt>Total credits</dt><dd>{amount(credits)}</dd></div>
+                    <div><dt>Total debits</dt><dd>{amount(debits)}</dd></div>
+                    <div><dt>Net cash flow</dt><dd>{amount(credits - debits)}</dd></div>
                 </dl>
+                <MonthlyFlow transactions={transactions} />
                 <div className="report-tools">
-                    <label><FiSearch /><input type="search" aria-label="Search transactions" placeholder="Search transactions"
-                        value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} /></label>
+                    <SearchBox label="Search transactions" placeholder="Search transactions" value={query} onChange={text => { setQuery(text); setPage(0); }} />
                     <select aria-label="Transaction type" value={type} onChange={e => { setType(e.target.value); setPage(0); }}>
                         <option value="ALL">All types</option><option value="CREDIT">Credits</option><option value="DEBIT">Debits</option>
                     </select>
@@ -99,11 +127,11 @@ function Records({ report, scopes }) {
             </>}
         </section>}
         {(loans.length > 0 || scopes.includes("LOANS")) && <section>
-            <h3>Loan records</h3>
+            <h3>Loan history <small>Bank-reported status</small></h3>
             {!loans.length ? <p>No loan records returned.</p> : <div className="report-scroll"><table aria-label="Loan records">
                 <thead><tr><th>Loan type</th><th>Status</th><th>Amount</th></tr></thead>
                 <tbody>{loans.map((loan, i) => <tr key={i}><td data-label="Loan type">{String(loan.loanType || "—")}</td>
-                    <td data-label="Status">{String(loan.status || "—")}</td><td data-label="Loan amount">{amount(loan.amount)}</td></tr>)}</tbody>
+                    <td data-label="Status"><span className="loan-record-status" data-status={loan.status}>{String(loan.status || "—").replaceAll("_"," ")}</span></td><td data-label="Loan amount">{amount(loan.amount)}</td></tr>)}</tbody>
             </table></div>}
         </section>}
         {!account && !transactions.length && !loans.length && !scopes.length && <p>No records were supplied.</p>}

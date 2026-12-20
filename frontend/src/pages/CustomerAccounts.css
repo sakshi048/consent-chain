@@ -1,0 +1,62 @@
+/* Customer workspace and bank handoff */
+.portal-shell-user .linked-workspace {
+  display: grid; grid-template-columns: minmax(300px, 4fr) minmax(0, 7fr);
+  gap: 20px; align-items: start;
+}
+.linked-workspace > * { border-radius: 16px; box-shadow: var(--card-shadow); min-width: 0; }
+.portal-shell-user .bank-connect {
+  padding: 26px; color: white;
+  background: repeating-radial-gradient(ellipse 90% 74% at 114% 132%, transparent 0 11px, #91e9d027 12px, transparent 13px 16px),
+    linear-gradient(145deg, #0b3135, #086456);
+}
+.bank-connect > svg, .linked-empty > svg { width: 44px; height: 44px; padding: 10px; border-radius: 13px; background: #d8faf0; color: #08514b; }
+.portal-shell-user .linked-workspace h2 { font: 625 21px/1.3 var(--cc-body); letter-spacing: -.025em; color: inherit; }
+.portal-shell-user .bank-connect h2 { margin: 16px 0 8px; }
+.portal-shell-user .bank-connect p, .bank-connect small { color: #d5eee8; line-height: 1.55; }
+.bank-connect ol { display: grid; gap: 14px; margin: 24px 0; counter-reset: link-step; }
+.bank-connect li { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.bank-connect li::before { counter-increment: link-step; content: counter(link-step); flex: none; width: 26px; height: 26px; background: #ffffff1c; border-radius: 50%; display: grid; place-items: center; }
+.portal-shell-user .bank-connect button.cc-btn { display: flex; width: 100%; justify-content: space-between; background: #a3f4d9; color: #0a3637; padding: 12px 16px; border: 0; border-radius: 10px; font-weight: 650; }
+.portal-shell-user .bank-connect button.cc-btn:hover { background: #d9fbef; }
+.bank-connect small { margin-top: 16px; display: flex; gap: 8px; align-items: center; }
+.bank-connect small svg { flex: none; }
+.linked-records { display: grid; align-content: start; background: #fff; padding: 22px 24px; gap: 18px; }
+.linked-records header, .linked-record { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.linked-records header span, .permission-summary span { padding: 4px 10px; border-radius: 20px; color: #105b51; background: #daf4ec; font-weight: 600; font-size: 13px; }
+.linked-records header button { margin-left: auto; color: #075c53; font-weight: 600; }
+.linked-records .cc-btn { justify-self: start; }
+.linked-record { padding: 18px 0 0; border-top: 1px solid #deeae7; }
+.linked-record .bank-logo { width: 88px; height: 38px; }
+.linked-record > div { flex: 1 1 160px; overflow-wrap: anywhere; }
+.linked-record small { display: block; color: #536964; margin-top: 5px; font-size: 13px; }
+.link-unavailable { color: #92400e; background: #fef3c7; padding: 6px 9px; border-radius: 8px; }
+.linked-empty { display: grid; justify-items: center; align-content: center; text-align: center; gap: 10px; background: #f1f8f7; padding: 36px 16px; border-radius: 12px; }
+.linked-empty h3 { font-size: 17px; font-weight: 600; }
+.linked-empty p { max-width: 34ch; font-size: 14px; color: #46635f; }
+.permission-summary { padding: 15px; border-radius: 12px; background: #edf8f5; color: #133d39; overflow-wrap: anywhere; }
+.permission-summary strong { font-size: 16px; }
+.permission-summary div { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; text-transform: capitalize; }
+.permission-ids summary { cursor: pointer; font-weight: 600; padding-block: 10px; }
+.permission-ids div { display: grid; align-items: center; grid-template-columns: 72px minmax(0,1fr); font-size: 13px; }
+.portal-shell-user .aa-details-panel .aa-bank-choice:has(input:checked) { background: #ddf7ee; box-shadow: inset 0 0 0 1px #0b7668; }
+.portal-shell-user .aa-details-panel .aa-bank-choice input { accent-color: #076258; }
+.portal-shell-user .aa-details-panel .aa-revoke-button { width: 100%; padding-block: 11px; }
+@media (min-width: 1101px) {
+  .portal-shell-user:has(.aa-dashboard-main[data-view="dashboard"]),
+  .portal-shell-user:has(.aa-dashboard-main[data-view="accounts"]) { --content-limit: 1240px; --gutter: clamp(28px, 3vw, 44px); }
+  .portal-shell-user .portal-workspace .portal-page-content .aa-dashboard-main[data-view="dashboard"] { gap: 20px; }
+  .portal-shell-user .portal-workspace .portal-page-content .aa-dashboard-main[data-view="dashboard"] .aa-dashboard-summary .aa-summary-card { min-height: 100px; padding: 18px; }
+  .portal-shell-user .aa-dashboard-main .case-journey { min-height: clamp(234px, 31vh, 288px); }
+  .portal-shell-user .aa-dashboard-main .journey-summary { padding: 24px 28px; }
+  .portal-shell-user .aa-dashboard-main .journey-insight { margin-top: 24px; padding: 16px; }
+  .portal-shell-user .aa-dashboard-main .customer-welcome { padding: 22px 24px; }
+  .portal-shell-user .aa-dashboard-main .customer-overview { gap: 20px; }
+  .portal-shell-user .aa-dashboard-main .customer-recent .aa-empty-message { padding: 32px 18px; font-size: 14px; }
+  .linked-records:has(.linked-empty) { align-self: stretch; grid-template-rows: auto 1fr; }
+}
+@media (max-width: 850px) {
+  .portal-shell-user .linked-workspace { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .linked-records:has(.linked-record) { order: -1; }
+  .portal-shell-user .bank-connect, .linked-records { padding: 18px; }
+}
+.portal-shell-user .aa-details-panel .aa-detail-content > .aa-detail-row { grid-column: 1/-1; }

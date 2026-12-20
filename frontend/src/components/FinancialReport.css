@@ -115,3 +115,38 @@
   .cc-report footer { flex-wrap: wrap; }
   .cc-report footer button { padding-inline: 9px; }
 }
+
+.portal-shell-fiu .cc-report { --rule: #d8e6e4; border-radius: 16px; }
+.cc-report .report-mode { color: #114942; flex-wrap: wrap; }
+.cc-report .report-totals { background: linear-gradient(110deg,#0c3037,#0c584e); grid-template-columns: repeat(3,minmax(0,1fr)); border-radius: 14px; }
+.cc-report .report-totals dt { color: #b9f3e1; }
+.cc-report .report-totals dd, .flow-row { font-variant-numeric: tabular-nums; }
+.cc-report .monthly-flow { margin: 18px 0; border-radius: 12px; padding: 15px 20px; background: #f4f9f8; }
+.monthly-flow summary { font-weight: 640; cursor: pointer; }
+.flow-row { display: grid; grid-template-columns: minmax(85px,1fr) repeat(2,minmax(0,3fr)); gap: 20px; margin-top: 12px; font-size: 14px; align-items: center; }
+.flow-row:first-of-type { color: #526964; font-size: 13px; }
+.flow-row i { display: block; height: 5px; margin-top: 4px; border-radius: 8px; background: linear-gradient(to right, var(--cash-flow-color,#118372) var(--share), #dfeae8 var(--share)); }
+.flow-row div:last-child { --cash-flow-color: #5678ad; }
+.cc-report table th { background: #eef6f4; color: #284c47; }
+.loan-record-status { display: inline-block; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 640; background: #eaf0fa; color: #25447b; }
+.loan-record-status[data-status="CLOSED"], .loan-record-status[data-status="REPAID"] { background: #dcf6eb; color: #096454; }
+.loan-record-status[data-status="DEFAULTED"] { background: #ffe8e5; color: #992b32; }
+@media(max-width: 680px) {
+  .cc-report .report-totals { grid-template-columns: minmax(0,1fr); gap: 10px; padding: 16px; }
+  .cc-report .report-totals div + div { border: 0; padding: 0; }
+  .cc-report .monthly-flow { padding: 12px; }
+  .flow-row { grid-template-columns: 60px repeat(2,minmax(0,1fr)); gap: 6px; font-size: 12px; overflow-wrap: anywhere; }
+}
+
+.cc-report + .loan-report-action {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  border-top: 1px solid #d3e3df;
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.cc-report + .loan-report-action button { white-space: normal; }

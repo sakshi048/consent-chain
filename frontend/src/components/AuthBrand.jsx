@@ -1,38 +1,54 @@
+import { useRef, useState } from "react";
+import { FiHelpCircle, FiPause, FiPlay, FiX } from "react-icons/fi";
 import ConsentChainLogo from "./ConsentChainLogo";
+import ConsentNetwork, { FlowWaves } from "./ConsentNetwork";
+import "./AuthPages.css";
 
-// Two engraved bands share a crossing, like the links in the ConsentChain mark.
-const filaments = Array.from({ length: 55 }, (_, i) => {
-    const t = i / 54;
-    return `M -60 ${66 + 224*t} C 184 ${380 - 268*t}, 366 ${-110 + 648*t}, 776 ${254 - 224*t}`;
-});
+function ConsentStory() {
+    const [paused, setPaused] = useState(false);
+    const label = paused ? "Play illustration" : "Pause illustration";
 
-function CopperEngraving() {
-    return <svg className="auth-engraving" viewBox="0 0 720 400" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-            <linearGradient id="etched-copper" x1="0" y1="0.7" x2="1" y2="0.3">
-                <stop stopColor="#975531" /><stop offset=".24" stopColor="#ffc797" />
-                <stop offset=".5" stopColor="#a75c33" /><stop offset=".76" stopColor="#ffcea4" />
-                <stop offset="1" stopColor="#b56e42" />
-            </linearGradient>
-            <g id="copper-threads" stroke="url(#etched-copper)" fill="none" strokeWidth=".95">
-                {filaments.map(d => <path d={d} key={d} />)}
-            </g>
-        </defs>
-        <g className="auth-far-band"><use href="#copper-threads" transform="translate(745 415) rotate(180)" /></g>
-        <g className="auth-near-band"><use href="#copper-threads" /></g>
-    </svg>;
+    return (
+        <aside className="auth-story" data-paused={paused} aria-label="How consent works">
+            <ConsentChainLogo dark />
+            <button type="button" className="auth-motion" aria-label={label} title={label} onClick={() => setPaused(!paused)}>
+                {paused ? <FiPlay /> : <FiPause />}
+            </button>
+            <ConsentNetwork />
+            <p className="auth-tagline">Your data. Your consent. <span>Your control.</span></p>
+            <FlowWaves />
+        </aside>
+    );
 }
 
-export default function AuthBrand() {
+function SignInHelp() {
+    const dialog = useRef(null);
+    return <>
+        <button type="button" className="auth-help" onClick={() => dialog.current.showModal()} aria-haspopup="dialog">
+            <FiHelpCircle aria-hidden="true" /> Help
+        </button>
+        <dialog className="auth-help-dialog" ref={dialog} aria-labelledby="account-help-title">
+            <button type="button" aria-label="Close help" onClick={() => dialog.current.close()}><FiX /></button>
+            <h2 id="account-help-title">Which account should I use?</h2>
+            <dl>
+                <dt>FIP / FIU</dt><dd>Bank and lender staff use their institution ID and staff login.</dd>
+                <dt>Customer</dt><dd>Use your ConsentChain username to manage your accounts and sharing requests.</dd>
+                <dt>Admin</dt><dd>Use your administrator credentials to review platform activity and audit logs.</dd>
+            </dl>
+            <h3>Sharing financial records</h3>
+            <p>Review the lender’s request, choose a linked account and confirm delivery. Revoking consent blocks future access to the report.</p>
+        </dialog>
+    </>;
+}
+
+export default function AuthBrand({ children, signup = false }) {
     return (
-        <aside className="auth-login-brand">
-            <ConsentChainLogo dark />
-            <div className="auth-login-message">
-                <p className="auth-login-eyebrow">Financial data consent platform</p>
-                <h1>Your financial data.<br />Your consent.<br /><em>Your control.</em></h1>
-                <p className="auth-description">Review who wants access, choose what to share and revoke access at any time.</p>
-            </div>
-            <CopperEngraving />
-        </aside>
+        <main className="auth-screen">
+            <ConsentStory />
+            <section className="auth-panel" aria-label={signup ? "Create a ConsentChain account" : "ConsentChain sign in"}>
+                <header><ConsentChainLogo size="compact" /><SignInHelp /></header>
+                <div className={signup ? "auth-content auth-register" : "auth-content"}>{children}</div>
+            </section>
+        </main>
     );
 }

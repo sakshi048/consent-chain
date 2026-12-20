@@ -15,7 +15,22 @@ The AA writes each event to its MySQL outbox first. A background worker submits 
 - Node.js 20 or newer and npm
 - The existing MySQL databases and credentials used by the two services
 
-No paid blockchain service, cloud account, or remote RPC endpoint is required. The four validator containers use the local QBFT network only. Generated validator keys and chain data live under `blockchain/besu/network/` and are git-ignored.
+No paid blockchain service, cloud account, or remote RPC endpoint is required. The four validator containers use the local QBFT network only. Validator keys, the genesis file and peer lists live under the Git-ignored `blockchain/besu/network/` directory. The ledger itself lives in the four named Docker volumes. Preserve both when moving a working network.
+
+## Restart an already configured workspace
+
+Start Docker Desktop. Keep the existing validator files, Docker volumes and registry address together. On a configured workspace, the following commands reuse the chain. Skip deployment and database setup.
+
+```powershell
+docker compose -p besu -f blockchain/besu/docker-compose.yml up -d
+.\run-scripts\start-local.ps1
+```
+
+The ignored root `.env` supplies `BLOCKCHAIN_ENABLED=true`, `BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545`, `BLOCKCHAIN_CHAIN_ID=1337` and `BLOCKCHAIN_CONTRACT_ADDRESS`. The aggregator launcher reads `BLOCKCHAIN_PRIVATE_KEY` and `BLOCKCHAIN_AUDIT_HMAC_SECRET` from the ignored `blockchain/.env.local`. Use the registered writer and preserve the audit secret. If launching manually, dot-source `run-scripts/env.ps1` and `run-scripts/ledger-env.ps1` in the aggregator terminal before starting the service with its database URL. Restart the aggregator after changing its settings.
+
+**Admin → Integration health** checks the chain ID, latest block age (90 seconds), gas balance, base fee and registry writer. The outbox counts are separate. **Admin → Blockchain audit** lists only the current database’s consent events. A healthy connection can have zero events.
+
+For an isolated test with real ledger writes, run `python -B tests/disposable.py --disposable --live-audit` after both Maven test suites. This adds eight commitments to Besu using fictional records and isolated H2 databases. The test prints the private report path. It keeps the archived research results and MySQL queues unchanged.
 
 ## 1. Start the local QBFT network (PowerShell)
 

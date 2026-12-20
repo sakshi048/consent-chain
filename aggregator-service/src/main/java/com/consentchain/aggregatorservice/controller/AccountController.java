@@ -29,6 +29,11 @@ public class AccountController {
                 "message", "Password-based linking is disabled. Use /aa/accounts/authorization/start."));
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<?> linkProblem(org.springframework.web.server.ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(RequestError.from(error));
+    }
+
     @PostMapping("/authorization/start")
     public ResponseEntity<?> startAuthorization(
             @RequestAttribute(AuthenticatedPrincipal.REQUEST_ATTRIBUTE) AuthenticatedPrincipal principal) {
@@ -44,8 +49,14 @@ public class AccountController {
         if (request.get("code") == null || request.get("state") == null) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Bank authorization code and state are required"));
         }
-        return ResponseEntity.ok(accountService.exchangeHostedAuthorization(
-                principal.userId(), request.get("code"), request.get("state")));
+        try {
+            return ResponseEntity.ok(accountService.exchangeHostedAuthorization(
+                    principal.userId(), request.get("code"), request.get("state")));
+        } catch (org.springframework.web.server.ResponseStatusException error) {
+            if (error.getStatusCode().value() != 401) throw error;
+            return ResponseEntity.status(401).body(Map.of("success", false,
+                    "code", "BANK_LINK_EXPIRED", "message", error.getReason()));
+        }
     }
 
     @GetMapping("/{userId}")

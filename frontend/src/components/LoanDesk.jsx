@@ -1,22 +1,14 @@
+import { money, stages, date, deliveryLabels, statusLabel } from "./loanDisplay";
+import LenderQueue from "./LenderQueue";
+import SearchBox from "./SearchBox";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit3, FiFileText, FiLock, FiPlus, FiRefreshCw, FiSearch, FiTrash2 } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit3, FiFileText, FiLock, FiPlus, FiRefreshCw, FiTrash2 } from "react-icons/fi";
 import { api } from "../api";
 import "./LoanDesk.css";
 import { RatePreview, SanctionLetter, Schedule } from "./Sanction";
 
 const endpoint = "/aa/applications";
-const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
-const stages = { DRAFT: "Draft", SUBMITTED: "Submitted", UNDER_REVIEW: "Under review",
-    CONSENT_REQUESTED: "Consent requested", REPORT_REVIEWED: "Decision pending", NEEDS_INFO: "Reply needed",
-    DISBURSED: "Disbursed (demo)", OFFER_ACCEPTED: "Offer accepted", OFFER_REJECTED: "Offer rejected", APPROVED: "Approved", WITHDRAWN: "Withdrawn", DECLINED: "Declined" };
-const date = value => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-
-const deliveryLabels = {
-    PENDING_CONSENT: "Awaiting consent", CONSENT_APPROVED: "Consent approved", DATA_REQUESTED: "Delivery pending",
-    DATA_RECEIVED: "Report delivered", REJECTED: "Consent declined", REVOKED: "Consent revoked",
-    EXPIRED: "Consent expired", UNAVAILABLE: "Report unavailable", FULFILLMENT_FAILED: "Delivery failed"
-};
 const activities = {
     disburse: "Lender simulated disbursement", "accept-offer": "Applicant accepted the offer", "reject-offer": "Applicant rejected the offer",
     submit: "Application submitted", review: "Lender started review", request: "Financial data requested",
@@ -27,8 +19,6 @@ const prompts = { approve: "Approval message", decline: "Reason for declining", 
 const buttons = { approve: "Confirm approval", decline: "Confirm decline", ask: "Send question", reply: "Send reply" };
 const blocked = ["REJECTED","REVOKED","EXPIRED","UNAVAILABLE","FULFILLMENT_FAILED"];
 const when = value => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-const statusLabel = row => row.status === "CONSENT_REQUESTED" && row.delivery ?
-    deliveryLabels[row.delivery] || stages[row.status] : stages[row.status];
 
 function Progress({ row, lender }) {
     const history = row.history || [];
@@ -75,29 +65,60 @@ function ApplicationForm({ initial, applicant, lenders, onSave, onBack, busy }) 
         <option value="">Select {title.toLowerCase()}</option>
         {values.map(value => <option key={value}>{value}</option>)}
     </select></label>;
+    const [step, go] = useState(0);
+    const steps = ["Loan details", "Income & purpose", "Review"];
+    const summary = [
+        ["Lender", terms.fiuId], ["Loan type", terms.loanType], ["Loan amount", money.format(terms.amount)],
+        ["Tenure", terms.tenureMonths + " months"], ["Employment", terms.employment],
+        ["Monthly income", money.format(terms.monthlyIncome)], ["Purpose", terms.purpose]
+    ];
     return <form className="loan-form loan-surface" onSubmit={event => {
         event.preventDefault();
+        if (step < 2) {
+            if (step === 1 && !terms.purpose.trim()) return;
+            go(step + 1);
+            return;
+        }
         onSave({ ...terms, amount: Number(terms.amount), tenureMonths: Number(terms.tenureMonths),
             monthlyIncome: Number(terms.monthlyIncome), purpose: terms.purpose.trim() });
     }}>
         <header><h2>{initial ? "Edit draft" : "Apply for a loan"}</h2>
-            <p>Save a private draft, then review it before submitting. Use fictional details only.</p></header>
+            <p>Save a private draft before submitting it to your lender.</p></header>
+        <ol className="application-steps" aria-label="Application steps">
+            {steps.map((label, index) => <li key={label} aria-current={step === index ? "step" : undefined}>
+                <button type="button" disabled={busy || index >= step} onClick={() => go(index)}>
+                    <span>{index < step ? <FiCheck /> : index + 1}</span>{label}
+                </button>
+            </li>)}
+        </ol>
         <div className="loan-identity"><FiLock /><strong>{applicant.name}</strong><span>PAN {applicant.maskedPan}</span></div>
-        <div className="loan-fields">
+        <h3 className="application-part" aria-live="polite">Step {step + 1} of 3 · {steps[step]}</h3>
+        {step === 2 ? <dl className="loan-facts application-review">
+            {summary.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl> : <div className="loan-fields" key={step}>
+            {step === 0 ? <>
             {select("fiuId", "Lender", lenders)}
             {select("loanType", "Loan type", ["Personal", "Home", "Vehicle", "Education", "Business"])}
             <label>Loan amount (₹)<input {...field("amount")} type="number" min="0.01" max="999999999999.99" step="0.01" placeholder="5,00,000" /></label>
             <label>Tenure (months)<input {...field("tenureMonths")} type="number" min="1" max="480" placeholder="36" /></label>
+            </> : <>
             {select("employment", "Employment", ["Salaried", "Self-employed", "Student", "Retired", "Other"])}
             <label>Monthly income (₹)<input {...field("monthlyIncome")} type="number" min="0" max="999999999999.99" step="0.01" placeholder="50,000" /></label>
             <label className="loan-wide">Loan purpose<textarea {...field("purpose")} maxLength={240} rows={2} placeholder="What will this loan finance?" /></label>
-        </div>
-        <footer><button className="cc-btn" type="button" disabled={busy} onClick={onBack}>Cancel</button>
-            <button className="cc-btn primary" disabled={busy || !terms.purpose.trim()}>{busy ? "Saving…" : "Save & review"} <FiArrowRight /></button></footer>
+            </>}
+        </div>}
+        {step === 1 && terms.purpose && !terms.purpose.trim() && <p role="alert">Enter the purpose of your loan.</p>}
+        <footer>
+            <button className="cc-btn" type="button" disabled={busy} onClick={onBack}>Cancel</button>
+            {step > 0 && <button className="cc-btn" type="button" disabled={busy} onClick={() => go(step - 1)}>Back</button>}
+            <button className="cc-btn primary" type="submit" disabled={busy || (step > 0 && !terms.purpose.trim())}>
+                {busy ? "Saving…" : ["Continue", "Review details", "Save draft"][step]} <FiArrowRight />
+            </button>
+        </footer>
     </form>;
 }
 
-export default function LoanDesk({ lender = false, onConsents }) {
+export default function LoanDesk({ lender = false, startNew = false, initialReference = "", onConsents }) {
     const navigate = useNavigate();
     const [data, setData] = useState(null);
     const [message, setMessage] = useState("");
@@ -106,17 +127,19 @@ export default function LoanDesk({ lender = false, onConsents }) {
     const [query, setQuery] = useState("");
     const [stage, setStage] = useState("ALL");
     const [params] = useSearchParams();
-    const [ref, setRef] = useState(params.get("case") || "");
-    const [editing, setEditing] = useState(false);
+    const [ref, setRef] = useState(initialReference || params.get("case") || "");
+    const [editing, setEditing] = useState(startNew && !lender);
     const [action, setAction] = useState("");
     const [quote, setQuote] = useState(null);
     const [note, setNote] = useState("");
     const rows = data?.applications || [];
     const selected = rows.find(row => row.reference === ref);
     const terms = selected?.terms;
-    const filtered = rows.filter(row => (stage === "ALL" || stage === row.status) &&
+    const matches = rows.filter(row =>
         [row.reference, row.applicant.name, row.applicant.maskedPan, row.terms.loanType, row.terms.fiuId]
             .join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+
+    const filtered = stage === "ALL" ? matches : matches.filter(row => stage === row.status);
 
     const refresh = useCallback(async signal => {
         setError("");
@@ -233,27 +256,29 @@ export default function LoanDesk({ lender = false, onConsents }) {
                         navigate("/fiu/requests/" + encodeURIComponent(selected.requestId)) : onConsents(selected.requestId)}>
                         View consent request <FiArrowRight /></button>}
                 </footer>
-            </article> :
+            </article> : lender ?
+            <LenderQueue rows={matches} visible={filtered} total={rows.length}
+                busy={busy} query={query} setQuery={setQuery} stage={stage} setStage={setStage} refresh={refresh} open={open} /> :
             <>
                 <div className="loan-toolbar">
-                    <label><FiSearch /><input aria-label="Find an application" type="search" placeholder="Search reference, name or loan type" value={query} onChange={e => setQuery(e.target.value)} /></label>
+                    <SearchBox label="Find an application" placeholder="Search reference, name or loan type" value={query} onChange={setQuery} />
                     <select aria-label="Application status" value={stage} onChange={e => setStage(e.target.value)}>
                         <option value="ALL">All statuses</option>
-                        {Object.entries(stages).filter(([key]) => !lender || key !== "DRAFT").map(([key,text]) => <option key={key} value={key}>{text}</option>)}
+                        {Object.entries(stages).map(([key,text]) => <option key={key} value={key}>{text}</option>)}
                     </select>
                     <button className="cc-btn" disabled={busy} onClick={() => refresh()}><FiRefreshCw /> Refresh</button>
-                    {!lender && <button className="cc-btn primary" disabled={busy} onClick={() => { open(); setEditing(true); }}><FiPlus /> Apply for loan</button>}
+                    <button className="cc-btn primary" disabled={busy} onClick={() => { open(); setEditing(true); }}><FiPlus /> Apply for loan</button>
                 </div>
                 <section className="loan-surface loan-list">
-                    <h2>{lender ? "Incoming applications" : "Application history"} <small>{filtered.length}</small></h2>
+                    <h2>Application history <small>{filtered.length}</small></h2>
                     {filtered.length ? filtered.map(row =>
                         <button className="loan-row" key={row.reference} disabled={busy} onClick={() => open(row.reference)}>
-                            <span><strong>{lender ? row.applicant.name : row.terms.fiuId}</strong><small>{row.reference}</small></span>
+                            <span><strong>{row.terms.fiuId}</strong><small>{row.reference}</small></span>
                             <span>{row.terms.loanType}<small>{date(row.submittedAt || row.updatedAt)}</small></span>
                             <strong>{money.format(row.terms.amount)}</strong>
                             <span className="loan-status" data-state={row.status}>{statusLabel(row)}</span><FiArrowRight />
                         </button>) : <div className="loan-empty"><FiFileText /><strong>{rows.length ? "No matching applications" : "No applications yet"}</strong>
-                            <p>{rows.length ? "Try another search or status." : lender ? "Applications submitted to your institution will appear here." : "Start a draft and review it before sending it to a lender."}</p></div>}
+                            <p>{rows.length ? "Try another search or status." : "Start a draft and review it before sending it to a lender."}</p></div>}
                 </section>
             </>}
     </div>;

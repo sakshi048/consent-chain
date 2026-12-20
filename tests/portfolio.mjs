@@ -129,7 +129,7 @@ const cases = [
         ["report","/fiu/requests/"+refs[0].id+"/data",".report-ledger tbody tr",1690],
         ["blocked","/fiu/requests/"+refs[1].id+"/data",".report-alert",780],
         ["first-loan","/fiu/requests/"+refs[2].id+"/data",".report-ledger tbody tr",1650]]],
-    ["ADMIN",2,null,"admin","/admin",[["admin","/admin",".cc-overview",1160]]]
+    ["ADMIN",2,null,"admin","/admin",[["admin","/admin",".admin-workspace[data-overview=true] .admin-page-heading button:enabled",900]]]
 ];
 capture(cases);
 

@@ -209,13 +209,7 @@
 }
 
 /* Bank request review */
-@media(prefers-reduced-motion:no-preference) {
-  .review-art + .fip-page-heading .motion-switch { display:grid; }
-}
-.review-art + .fip-page-heading .fip-page-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
-.review-art + .fip-page-heading .motion-switch { flex:0 0 38px; padding:0; place-items:center; width:38px; height:38px; background:#ffffffb8; border:1px solid #dce8f5; border-radius:50%; color:#1e40af; }
-.review-art + .fip-page-heading .motion-switch:hover { background:#fff; }
-@media(prefers-reduced-motion:reduce) { .motion-switch { display:none; } }
+.fip-page-heading .fip-page-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .review-column { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr); }
 .fip-detail-grid .fip-detail-card > header.review-title {
   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;
@@ -238,7 +232,7 @@
 }
 @media(max-width:960px) {
   .fip-request-detail-page .fip-detail-grid { grid-template-columns:minmax(0,1fr); }
-  .review-art + .fip-page-heading .fip-page-actions .fip-refresh-button { width:auto; flex:1 0 auto; padding-inline:10px; }
+  .fip-page-heading .fip-page-actions .fip-refresh-button { width:auto; flex:1 0 auto; padding-inline:10px; }
 }
 
 /* Institutional colors stay local to the bank portal. */
@@ -257,7 +251,6 @@
 .portal-shell-fip .verification-panel button.primary { --btn-bg:#2563eb; --btn-hover:#194bbd; }
 
 /* Consent lifecycle */
-.fip-page-actions .art-choice { padding:0 9px; background:#ffffff; border:1px solid #dce8f5; color:#234a83; font-size:13px; }
 .bank-lanes { display:flex; flex-wrap:wrap; gap:6px; padding:12px 18px; background:#f0f5fa; }
 .bank-lanes button { padding:8px 12px; border-radius:9px; font-size:13px; font-weight:550; color:#444957; }
 .bank-lanes button:hover { background:#dce8f5; }
@@ -289,11 +282,96 @@
   .cycle-center { grid-area:2/1/3/-1; }
   .bank-lanes { padding:10px; gap:4px; }
   .bank-lanes button { font-size:12px; padding:7px; }
-  .fip-page-actions .art-choice { width:auto; flex:0 1 auto; }
 }
 @media(max-width:550px) {
   .cycle-row { grid-template-columns:minmax(0,1fr); }
   .cycle-action { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
   .bank-cycle li { font-size:11px; }
-  .portal-page-content .review-art + .fip-page-heading .fip-page-actions .art-choice { font-size:13px; max-width:156px; }
+}
+
+/* Bank overview. Keep the wider request queue and detail workspace unchanged. */
+.portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .fip-page-heading {
+  position: relative;
+  isolation: isolate;
+  border-radius: 14px;
+  padding: 16px 20px;
+  background: linear-gradient(110deg, #101c30, #133866 75%, #17539a);
+}
+.portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .fip-page-heading::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, #acd6ff77 1px, transparent 1.5px) 0 0 / 18px 18px,
+    repeating-radial-gradient(ellipse 42% 240% at 100% 210%, transparent 0 12px, #98cfff40 13px, transparent 14px 20px);
+  mask-image: linear-gradient(100deg, transparent 34%, #000);
+  pointer-events: none;
+}
+.portal-shell-fip .portal-page-content .fip-dashboard:has(.fip-stat-grid) .fip-page-heading .portal-title {
+  color: white;
+}
+.portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .portal-title svg { color: #add7ff; }
+.portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .fip-page-heading .fip-refresh-button {
+  background: #dfedff;
+  border-color: transparent;
+  color: #133866;
+}
+.portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .fip-refresh-button:hover { background: white; }
+.portal-shell-fip .bank-inbox:has(.bank-waiting) {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.portal-shell-fip .bank-inbox .bank-waiting {
+  flex: 1;
+  align-content: center;
+  background: repeating-radial-gradient(ellipse 74% 115% at 116% 160%, transparent 0 10px, #88bcef38 11px, transparent 12px 16px),
+    linear-gradient(125deg, #f3f8fe, #e4f0ff);
+}
+.portal-shell-fip .bank-waiting > svg { color: #2159ac; font-size: 40px; }
+.portal-shell-fip .bank-guide {
+  display: flex;
+  flex-direction: column;
+}
+.portal-shell-fip .bank-guide ol { flex: 1; align-content: space-between; }
+.portal-shell-fip .bank-guide li { position: relative; }
+.portal-shell-fip .bank-guide li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 40px;
+  left: 17px;
+  bottom: -12px;
+  border-left: 2px dotted #bdd3ec;
+}
+
+@media (min-width: 1100px) {
+  .portal-shell-fip:has(.fip-stat-grid) { --content-limit: 1240px; --gutter: 44px; }
+  .portal-shell-fip .portal-workspace .portal-page-content:has(.fip-stat-grid) { padding-top: 26px; }
+  .portal-shell-fip .portal-workspace .fip-dashboard:has(.fip-stat-grid) .fip-page-heading {
+    min-height: 79px;
+    padding: 18px 24px;
+    margin-bottom: 20px;
+  }
+  .portal-shell-fip .portal-workspace .fip-dashboard .fip-stat-grid { margin-bottom: 20px; gap: 16px; }
+  .portal-shell-fip .portal-workspace .fip-dashboard .fip-stat-grid .fip-stat-card { padding: 20px; min-height: 104px; }
+  .portal-shell-fip .portal-workspace .fip-dashboard .fip-stat-grid .fip-stat-card strong { font-size: 32px; }
+  .portal-shell-fip .fip-dashboard .bank-desk:has(.bank-waiting) { min-height: clamp(264px, 44vh, 328px); }
+  .portal-shell-fip .fip-dashboard .bank-inbox header { padding: 22px 24px; }
+  .portal-shell-fip .fip-dashboard .bank-inbox h2,
+  .portal-shell-fip .fip-dashboard .bank-guide h2 { font-size: 20px; letter-spacing: -.025em; }
+  .portal-shell-fip .bank-inbox header button { font-size: 14px; }
+  .portal-shell-fip .bank-inbox .bank-waiting { margin: 0 24px 24px; padding: 22px; gap: 10px; }
+  .portal-shell-fip .bank-waiting h3 { font-size: 19px; }
+  .portal-shell-fip .bank-waiting p { max-width: 38ch; font-size: 15px; }
+  .portal-shell-fip .fip-dashboard .bank-guide { padding: 24px 28px; }
+  .portal-shell-fip .bank-guide ol { margin-top: 22px; }
+  .portal-shell-fip .bank-guide li { gap: 16px; font-size: 16px; }
+  .portal-shell-fip .bank-guide li svg { font-size: 44px; padding: 10px; border-radius: 12px; }
+  .portal-shell-fip .bank-guide li:not(:last-child)::after { top: 48px; left: 21px; }
+  .portal-shell-fip .bank-guide li p { margin-top: 3px; }
+}
+@media (max-width: 760px) {
+  .portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .fip-page-heading { padding: 14px; }
+  .portal-shell-fip .fip-dashboard:has(.fip-stat-grid) .fip-page-heading .portal-title { font-size: 21px; }
 }

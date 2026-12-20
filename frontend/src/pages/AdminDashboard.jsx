@@ -1,14 +1,14 @@
+import SearchBox from "../components/SearchBox";
 import RecordId from "../components/RecordId";
-import StatusOverview from "../components/StatusOverview";
 import ProofCheck from "../components/ProofCheck";
 import RiskPanel from "../components/RiskPanel";
 import ConsentTimeline from "../components/ConsentTimeline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import PortalShell from "../components/layout/PortalShell";
+import PortalShell, { PortalTitle } from "../components/layout/PortalShell";
 import { BankLogo } from "../components/BankBrand";
 import { resolveBankBrand } from "../components/bankBrandUtils";
-import { FiCheckCircle, FiLayers, FiLink, FiUsers, FiRefreshCw, FiActivity, FiShieldOff, FiAlertTriangle, FiServer, FiSearch, FiArrowUpRight, FiRepeat, FiShield, FiDatabase, FiClock, FiX } from "react-icons/fi";
+import { FiCheckCircle, FiRefreshCw, FiActivity, FiShieldOff, FiAlertTriangle, FiServer, FiArrowUpRight, FiDatabase, FiX } from "react-icons/fi";
 import "./AdminDashboard.css";
 import "./OperationsWorkspace.css";
 
@@ -57,25 +57,17 @@ function userName(user) {
 }
 
 const sectionCopy = {
-  overview: ["Admin Dashboard", "Monitor ConsentChain workflows, integrations and audit activity."],
-  users: ["Users & Roles", "Registered users and platform roles."],
-  workflows: ["Request activity", "Inspect delivery, consent history and exceptions."],
-  partnerOperations: ["Partner Sync Retries", "Failed partner operations with retry support."],
-  integrations: ["Integration Health", "Connectivity status for partner systems and the blockchain outbox."],
-  auditLogs: ["Audit Logs", "Review the latest 500 platform and data access events."],
-  blockchainAudit: ["Blockchain Audit", "On-chain audit records for consent lifecycle events."],
-  accounts: ["Linked Accounts", "Bank accounts linked by users with consent."],
-  consents: ["Consents", "Manage and monitor all consents on the platform."],
+  overview: "Admin Dashboard",
+  users: "Users & Roles",
+  workflows: "Request activity",
+  partnerOperations: "Partner Sync Retries",
+  integrations: "Integration Health",
+  auditLogs: "Audit Logs",
+  blockchainAudit: "Blockchain Audit",
+  accounts: "Linked Accounts",
+  consents: "Consents",
 };
 
-const workflowColumns = [
-  { label: "Request", render: (row) => <RecordId value={row.requestId} /> },
-  { label: "FIU / FIP", render: (row) => `${display(row.fiuId)} / ${display(row.fipId)}` },
-  { label: "Status", render: (row) => statusBadge(row.status) },
-  { label: "Attempts", render: (row) => display(row.fulfillmentAttempts) },
-  { label: "Last attempt", render: (row) => date(row.lastAttemptAt) },
-  { label: "Exception", render: (row) => display(row.lastError) },
-];
 
 // Only index information visible in this view. Account search uses the masked suffix.
 const searchBy = {
@@ -89,13 +81,15 @@ const searchBy = {
   blockchainAudit: ["Status", "Consent, event or transaction", r => [r.consentId, r.eventType, r.transactionHash]],
 };
 
-function RecordPanel({ section, dataset, loading }) {
+const isActiveConsent = row => ["APPROVED", "ACTIVE"].includes(String(row.status || "").toUpperCase());
+
+function RecordPanel({ section, dataset, loading, initialFilter }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialFilter);
   const [label, hint, fields, group = row => row.status] = searchBy[section];
   const options = [...new Set(dataset.rows.map(group).filter(Boolean))].sort();
   const needle = query.trim().toLowerCase().replaceAll("_", " ");
-  const rows = dataset.rows.filter(row => (!filter || group(row) === filter) &&
+  const rows = dataset.rows.filter(row => (!filter || (filter === "ACTIVE_CONSENTS" ? isActiveConsent(row) : group(row) === filter)) &&
     (!needle || fields(row).join(" ").toLowerCase().replaceAll("_", " ").includes(needle)));
   const filtered = Boolean(query || filter);
   return <section className="admin-panel admin-dataset-panel">
@@ -105,8 +99,7 @@ function RecordPanel({ section, dataset, loading }) {
           `${rows.length} ${rows.length === 1 ? "record" : "records"}`}</p>
       </div>
       <div className="ops-controls">
-        <label><FiSearch aria-hidden="true" /><input type="search" placeholder={hint} aria-label={`Search by ${hint}`}
-          value={query} onChange={e => setQuery(e.target.value)} /></label>
+        <SearchBox label={`Search by ${hint}`} placeholder={hint} value={query} onChange={setQuery} />
         <select aria-label={`Filter by ${label}`} value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="">All {label === "Status" ? "statuses" : label.toLowerCase() + "s"}</option>
           {filter && !options.includes(filter) && <option value={filter}>{filter.replaceAll("_"," ")}</option>}
@@ -142,6 +135,7 @@ function Table({ columns, rows, emptyMessage }) {
 }
 
 export default function AdminDatabaseDashboard() {
+  const [initialFilter, setInitialFilter] = useState("");
   const [active, setActive] = useState("overview");
   const [data, setData] = useState(emptyData);
   const [loading, setLoading] = useState(true);
@@ -171,10 +165,7 @@ export default function AdminDatabaseDashboard() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { refresh(); }, [refresh]);
 
-  const activeConsents = useMemo(() => data.consents.filter((consent) =>
-    ["APPROVED", "ACTIVE"].includes(String(consent.status || "").toUpperCase())
-  ).length, [data.consents]);
-  const exceptions = useMemo(() => data.workflows.filter((item) => item.status === "FULFILLMENT_FAILED" || item.lastError), [data.workflows]);
+  const activeConsents = useMemo(() => data.consents.filter(isActiveConsent).length, [data.consents]);
 
   const retryPartnerOperation = async (id) => {
     setRetryingId(id);
@@ -299,72 +290,50 @@ export default function AdminDatabaseDashboard() {
       rows: data.integrations,
     },
   }[active];
-  const [pageTitle, pageDescription] = sectionCopy[active] || sectionCopy.overview;
-  const recentAuditPanel = (
-    <article className="admin-panel admin-audit-panel">
-      <header><div><h2>Recent audit activity</h2><p>Latest application actions recorded in the database.</p></div><button onClick={() => setActive("auditLogs")}>View all</button></header>
-      <Table columns={currentForLogs()} rows={[...data.auditLogs].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 8)} emptyMessage={loading ? "Loading audit logs…" : "No audit records in the database."} />
-    </article>
-  );
+  const pageTitle = sectionCopy[active] || sectionCopy.overview;
 
   return (
-    <PortalShell role="ADMIN" active={active} pageTitle={pageTitle} showRefreshButton={false} onNavSelect={(item) => setActive(item.key)} navItems={[
+    <PortalShell role="ADMIN" active={active} pageTitle={pageTitle} showRefreshButton={false} onNavSelect={(item) => { setInitialFilter(""); setActive(item.key); }} navItems={[
       { key: "overview", label: "Dashboard", iconName: "dashboard" },
       { key: "users", label: "Users & roles", iconName: "users" },
       { key: "accounts", label: "Linked accounts", iconName: "accounts" },
       { key: "consents", label: "Consents", iconName: "consents" },
       { key: "workflows", label: "Request activity", iconName: "operations" },
-      { key: "partnerOperations", label: "Partner sync retries", icon: FiRepeat },
+      { key: "partnerOperations", label: "Partner sync retries", iconName: "partnerOperations" },
       { key: "integrations", label: "Integration health", iconName: "integrations" },
-      { key: "auditLogs", label: "Audit logs", icon: FiClock },
-      { key: "blockchainAudit", label: "Blockchain audit", icon: FiShield },
+      { key: "auditLogs", label: "Audit logs", iconName: "auditLogs" },
+      { key: "blockchainAudit", label: "Blockchain audit", iconName: "blockchainAudit" },
     ]}>
       <div className="admin-workspace" data-overview={active === "overview"} data-section={active}>
         {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Could not load all admin data: {error}</div>}
-        <header className="admin-page-heading"><div><p className="admin-kicker"> <FiShield aria-hidden="true" /> {active === "overview" ? "Platform operations" : ["accounts","users","consents"].includes(active) ? "Access management" : ["auditLogs","blockchainAudit"].includes(active) ? "Audit & integrity" : "Service operations"}</p><h1>{pageTitle}</h1><p>{pageDescription}</p></div><button onClick={refresh} disabled={loading}><FiRefreshCw aria-hidden="true" />{loading ? "Loading…" : "Refresh data"}</button></header>
+        <header className="admin-page-heading"><PortalTitle section={active}>{pageTitle}</PortalTitle><button onClick={refresh} disabled={loading}><FiRefreshCw aria-hidden="true" />{loading ? "Loading…" : "Refresh data"}</button></header>
 
         {active === "overview" ? (
           <>
             <section className="admin-metric-grid">
               {[
-                ["Users", data.users.length, FiUsers, "users"],
-                ["Linked accounts", data.accounts.length, FiLink, "accounts"],
-                ["Consents", data.consents.length, FiLayers, "consents"],
-                ["Active consents", activeConsents, FiCheckCircle, "consents"],
-                ["Institutions in requests", new Set(data.workflows.flatMap(r => [r.fipId, r.fiuId]).filter(Boolean)).size, FiServer, "workflows"],
-                ["Data delivered", data.workflows.filter(r => r.status === "DATA_RECEIVED").length, FiActivity, "workflows"],
-                ["Revoked consents", data.consents.filter(c => c.status === "REVOKED").length, FiShieldOff, "consents"],
-                ["Failed partner operations", data.partnerOperations.filter(op => op.status === "FAILED").length, FiAlertTriangle, "partnerOperations"],
-              ].map(([label, value, Icon, section], index) => (
+                ["Active Consents", activeConsents, FiCheckCircle, "consents", "ACTIVE_CONSENTS", "View active consents"],
+                ["Institutions in Requests", new Set(data.workflows.flatMap(r => [r.fipId, r.fiuId]).filter(Boolean)).size, FiServer, "workflows", "", "Explore request activity"],
+                ["Data Delivered", data.workflows.filter(r => r.status === "DATA_RECEIVED").length, FiActivity, "workflows", "DATA_RECEIVED", "View deliveries"],
+                ["Revoked Consents", data.consents.filter(c => c.status === "REVOKED").length, FiShieldOff, "consents", "REVOKED", "View revocations"],
+                ["Failed Partner Operations", data.partnerOperations.filter(op => op.status === "FAILED").length, FiAlertTriangle, "partnerOperations", "FAILED", "Review failures"],
+              ].map(([label, value, Icon, section, filter, link], index) => (
                 <button type="button" key={label} className={`admin-metric-card tone-${index}`}
-                    onClick={() => setActive(section)} title={`Open ${sectionCopy[section][0]}`} aria-label={`${label}, ${loading ? "loading" : value}. Open ${sectionCopy[section][0]}`}>
-                  <span className="admin-metric-icon"><Icon aria-hidden="true" /><FiArrowUpRight aria-hidden="true" /></span>
-                  <div><p>{label}</p><strong>{loading ? "…" : value}</strong></div>
+                    onClick={() => { setInitialFilter(filter); setActive(section); }} title={`Open ${sectionCopy[section]}`} aria-label={`${label}, ${loading ? "loading" : value}. Open ${sectionCopy[section]}`}>
+                  <span className="admin-metric-icon"><Icon aria-hidden="true" /></span>
+                  <div><p>{label}</p><strong>{loading ? <span className="cc-skeleton" /> : value}</strong></div>
+                  <span className="metric-link">{link}<FiArrowUpRight aria-hidden="true" /></span>
                 </button>
               ))}
             </section>
-            <div className="operations-watch">
-              <RiskPanel data={data} open={setActive} />
-              <article className="admin-panel admin-integration-panel"><header><div><h2>Integration health</h2><p>{data.integrations.length ?
-                `${data.integrations.filter(r => String(r.status).toUpperCase() === "HEALTHY").length} of ${data.integrations.length} services healthy` : "Partner services and blockchain outbox"}</p></div><button onClick={() => setActive("integrations")}>View all</button></header><div className="admin-health-list">{loading ? <p>Loading integration status…</p> : data.integrations.length === 0 ? <p>No integration health records are available.</p> : data.integrations.map((item, index) => <div className="admin-health-row" key={`${item.type}-${item.institutionId}-${index}`}><span><strong>{display(item.institutionId || item.type)}</strong><small>{item.institutionId ? display(item.type) : "Platform service"}</small></span><b className={String(item.status).toUpperCase() === "HEALTHY" ? "is-healthy" : "is-unhealthy"}>{display(item.status)}</b></div>)}</div></article>
-            </div>
-            {exceptions.length > 0 && <article className="admin-panel"><header><div><h2>Workflow exceptions</h2><p>Requests that need operational attention.</p></div><button onClick={() => setActive("workflows")}>View all</button></header><Table columns={workflowColumns} rows={[...exceptions].sort((a, b) => new Date(b.lastAttemptAt || 0) - new Date(a.lastAttemptAt || 0)).slice(0, 6)} emptyMessage="No workflow exceptions need attention." /></article>}
-            <StatusOverview title="Consent status" rows={data.consents} />
-            {recentAuditPanel}
           </>
         ) : (
-          <RecordPanel key={active} section={active} dataset={current} loading={loading} />
+          <>
+            <RecordPanel key={active + initialFilter} initialFilter={initialFilter} section={active} dataset={current} loading={loading} />
+            {active === "auditLogs" && <RiskPanel data={data} open={setActive} />}
+          </>
         )}
       </div>
     </PortalShell>
   );
-}
-
-function currentForLogs() {
-  return [
-    { label: "Time", render: (row) => date(row.timestamp) },
-    { label: "User", render: (row) => display(row.username || row.userId) },
-    { label: "Action", render: (row) => <span className="ops-event">{display(row.action).replaceAll("_", " ")}</span> },
-    { label: "Description", render: (row) => display(row.description) },
-  ];
 }

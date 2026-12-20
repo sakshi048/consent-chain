@@ -1,0 +1,76 @@
+\section{System Implementation}
+
+The prototype frontend uses React, Vite, and Tailwind CSS. On the backend, two Java Spring Boot services use Spring Data Java Persistence API (JPA) with MySQL databases. Smart contracts are written in Solidity and managed with Hardhat for deployment to Hyperledger Besu. BCrypt protects stored passwords, and API keys guard internal endpoints. Writing consent changes and outbox rows in the same database transaction keeps audit delivery resilient even when the blockchain temporarily slows down or stops responding.
+
+The following views use fictional records from a local demonstration. Figures~\ref{fig:ui_fiu_request} and~\ref{fig:ui_customer_review} illustrate two different applications. Figures~\ref{fig:ui_customer_revocation} through~\ref{fig:ui_access_denied} follow the same ICICI request across roles.
+
+\subsection{Consent Request Initiation and Approval}
+
+The lender defines the purpose, requested categories and statement period for a submitted application (Fig.~\ref{fig:ui_fiu_request}). The end of the statement period limits which records may be returned. A separate expiry determines how long the consent remains valid.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/fiu_create_request.png}
+\caption{Bajaj requests account details, transactions and loan history for a six-month statement window.}
+\label{fig:ui_fiu_request}
+\end{figure}
+
+The customer reviews the lender, requested categories, statement period and expiry (Fig.~\ref{fig:ui_customer_review}). Approval identifies one linked account and initiates registration at the bank. After the bank verifies the account, the customer separately confirms release.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/customer_consent_review.png}
+\caption{The customer reviews the purpose, expiry and data categories and selects one HDFC account.}
+\label{fig:ui_customer_review}
+\end{figure}
+
+\subsection{Active Consent Management and Revocation}
+
+Figure~\ref{fig:ui_customer_revocation} shows an active ICICI consent after delivery. The customer can withdraw permission to reopen the report through the platform. Revocation cannot recall copies already saved outside the platform.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/customer_active_revocation.png}
+\caption{The customer can revoke an active consent after delivery.}
+\label{fig:ui_customer_revocation}
+\end{figure}
+
+\subsection{Provider-Side Validation and Authorized Data Exchange}
+
+The provider checks the consent and selected account. Its portal shows the authorised categories, requested period and verification status (Fig.~\ref{fig:ui_fip_validation}). The timeline distinguishes registration from delivery.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/fip_validation_release.png}
+\caption{ICICI records verification of the selected account and confirms delivery.}
+\label{fig:ui_fip_validation}
+\end{figure}
+
+The FIU can read the authorised report while consent remains active (Fig.~\ref{fig:ui_fiu_statement}). The account summary, transaction records and loan history stay off-chain.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/fiu_financial_statement.png}
+\caption{Before revocation, the lender can inspect the ICICI report with 18 transactions and one prior loan.}
+\label{fig:ui_fiu_statement}
+\end{figure}
+
+\subsection{Blockchain Audit Verification and Post-Revocation Enforcement}
+
+Figure~\ref{fig:ui_admin_audit} shows the results of comparing the event snapshots and current consent terms with the Besu records. All three checks matched for this request. Proof submission is asynchronous, so a revocation may take effect before its proof becomes available.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/admin_blockchain_audit.png}
+\caption{The administrator verifies creation, approval and revocation against Besu. The interface displays abbreviated transaction hashes.}
+\label{fig:ui_admin_audit}
+\end{figure}
+
+After the customer revoked permission, a second authenticated read of the same report returned HTTP~403. The lender portal retained the delivery status but displayed no financial records (Fig.~\ref{fig:ui_access_denied}). The application audit log recorded the blocked reads.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=0.60\textheight,keepaspectratio]{figures/access_denied_revoked.png}
+\caption{Reopening the same report after revocation produces an access denial. The earlier delivery remains visible.}
+\label{fig:ui_access_denied}
+\end{figure}

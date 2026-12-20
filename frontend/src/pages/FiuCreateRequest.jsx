@@ -3,7 +3,7 @@ import LoanDesk from "../components/LoanDesk";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiArrowLeft, FiCalendar, FiCheck, FiFileText, FiUser } from "react-icons/fi";
 import { api } from "../api";
-import PortalShell from "../components/layout/PortalShell";
+import PortalShell, { PortalTitle } from "../components/layout/PortalShell";
 import "./FiuCreateRequest.css";
 import "./LendingWorkspace.css";
 
@@ -28,7 +28,7 @@ export default function FiuCreateRequest() {
         {reference ? <RequestForm key={reference} reference={reference} /> :
             <main className="role-dashboard fiu-create-page mx-auto max-w-6xl px-5 py-8">
                 <header className="fiu-create-heading">
-                    <h1>Loan applications</h1><p>Review a submitted application before requesting financial records.</p></header>
+                    <PortalTitle section="applications">Loan applications</PortalTitle></header>
                 <LoanDesk lender />
             </main>}
     </PortalShell>;
@@ -68,7 +68,7 @@ function RequestForm({ reference }) {
 
     return <main className="role-dashboard fiu-create-page mx-auto max-w-6xl px-5 py-8">
             <button type="button" className="fiu-create-back" onClick={() => navigate("/fiu/applications")}><FiArrowLeft /> Back to applications</button>
-            <header className="fiu-create-heading"><h1>Request financial data</h1><p>The applicant chooses which account to share. Submission sends a consent request.</p></header>
+            <header className="fiu-create-heading"><PortalTitle section="compose">Request financial data</PortalTitle></header>
             {error && <div role="alert" className="cc-access-warning">{error}</div>}
             {!application ? !error && <p role="status">Checking the application…</p> : <div className="fiu-compose">
                 <form className="fiu-create-card" onSubmit={submit}>

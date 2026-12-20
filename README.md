@@ -1,718 +1,393 @@
+<p align="center"><img src="frontend/src/assets/brand/consentchain-mark.svg" width="66" alt=""></p>
+<h1 align="center">ConsentChain</h1>
+<h3 align="center">Consent-based financial data sharing for loan applications</h3>
 
-# ConsentChain 🔗
+ConsentChain is an academic simulation of India’s Account Aggregator model. Customers choose a bank account, approve specific records and decide when to release them. The lender must still have permission each time it opens the report.
 
-### A Consent-First Account Aggregator Ecosystem with a Privacy-Preserving Blockchain Audit Layer
+**Three fictional borrowers · Four portals · Nine verified consent events**
 
-ConsentChain is a financial data-sharing reference implementation inspired by India's Reserve Bank of India (RBI) Account Aggregator (AA) framework. It combines consent management, bank-side authorization, financial data routing, and a private blockchain-based audit trail.
+[See the local test results](docs/demo-results.md) · [Explore the architecture](#system-architecture) · [Run locally](#getting-started)
 
-The project demonstrates how customers can control access to their financial information while financial institutions coordinate data sharing through explicit, purpose-bound consent.
+[![Ramlal’s dashboard with two linked accounts, one rejected consent and a simulated disbursement](docs/screenshots/ramlal-home.png)](docs/screenshots/ramlal-home.png)
 
-> **Project status:** Academic major-project reference implementation. Alignment with the RBI Account Aggregator framework does not, by itself, establish regulatory approval or certification. The system is intended for demonstration and development, not production financial transactions.
+<p align="center"><a href="#experience-consentchain">Product tour</a> · <a href="#consent-lifecycle">Consent lifecycle</a> · <a href="#system-architecture">Architecture</a> · <a href="#getting-started">Run locally</a> · <a href="#testing">Evidence</a></p>
 
----
+## The problem
 
-## Start here
+A bank statement can stay in a lender’s inbox long after a loan review ends. What if a customer wants to share just one account for a specific purpose, then close access when the review is over?
 
-- [Architecture, sequence diagram and reproducible demo](docs/architecture-and-demo.md)
-- [Four-role audit and open issues](docs/four-role-gap-audit.md)
-- [Measured HTTP and browser results](tests/validation/RESULTS.md)
-- [Earlier Besu experiment](tests/results/RESULTS.md)
+ConsentChain checks permission when records leave the bank **and again when the lender opens the report**. A customer can withdraw access inside the platform. Any copy already taken outside it remains beyond that control.
 
-Start with the disposable H2 workflow for a repeatable demonstration. It generates synthetic identities and exercises the application, consent, delivery, revocation and loan lifecycle. The interactive MySQL setup is separate.
+## Meet the borrowers
 
-## 📌 Overview
+| Ramlal Patil | Vikram Deshmukh | Anita Sharma |
+| --- | --- | --- |
+| **Agriculture** | **Grocery distribution** | **Corporate employment** |
+| A farmer wants drip irrigation before the next crop cycle. He banks with HDFC and SBI. | A distributor wants to expand his delivery routes. His previous vehicle loan went into default. | A salaried employee is buying her first car. Her bank has no previous loans to report. |
+| [Choosing one account ↓](#01--the-beginning) | [Withdrawing access ↓](#05--when-consent-ends) | [Reading an empty history ↓](#06--different-borrowers-different-histories) |
 
-Traditional financial data sharing often requires customers to download bank statements, upload documents, and repeatedly provide financial information to different institutions.
+## Experience ConsentChain
 
-ConsentChain demonstrates an alternative approach.
+**Three borrowers, three outcomes**
 
-A customer can authorize a financial institution to request specific financial information for a defined purpose. The Account Aggregator coordinates the request, while the bank independently validates consent before releasing data.
+Select a screenshot to inspect the original. Follow Ramlal from application to simulated disbursement, then see what changes for Vikram and Anita.
 
-The system also records consent lifecycle events on a private Hyperledger Besu blockchain using cryptographic commitments. This provides an additional audit mechanism without intentionally placing raw customer or financial information on-chain.
+### 01 · The Beginning
 
-### Project at a Glance
+**What does a loan application give the lender?**
 
-| Component | Description |
-|---|---|
-| Project name | ConsentChain |
-| Domain | FinTech, data privacy, blockchain |
-| Architecture | Java-based microservices |
-| Backend | Java 21, Spring Boot 3.3.4 |
-| Frontend | React 19, Vite, Tailwind CSS |
-| Database | MySQL |
-| Blockchain | Hyperledger Besu with QBFT consensus |
-| Smart contracts | Solidity and Hardhat |
-| Security | BCrypt, API-key authentication, HMAC-SHA256 |
-| Primary objective | Consent-controlled financial data sharing and auditable consent events |
+Ramlal applies to Bajaj for **₹1,80,000 over 24 months**. The system gives his application a reference. Bajaj can now ask for records for that case. His bank statements are still private.
 
----
+<details>
+<summary>Earlier application where Ramlal declined the data request</summary>
 
-## 🚨 Problem Statement
+[![Ramlal's first application submitted to Bajaj](docs/screenshots/application-submitted.png)](docs/screenshots/application-submitted.png)
 
-Financial institutions maintain customer information in separate systems. Sharing this information securely and efficiently creates several challenges.
+Ramlal declined the account-only request for this application. The walkthrough below follows his second application.
 
-### 1. Data Silos and Manual Processes
+</details>
 
-Banks store financial records in their own systems. Customers may need to download statements and upload them manually whenever a lender requests income or transaction information.
+<details>
+<summary>Bajaj's applications and data requests after the walkthrough</summary>
 
-This increases effort and delays financial services.
+<table>
+<tr><th width="47%">Lender · Applications</th><th></th><th width="47%">Lender · Data requests</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/bajaj-applications.png"><img width="100%" src="docs/screenshots/bajaj-applications.png" alt="Bajaj queue with four applications and their outcomes"></a></td><td align="center">→</td><td valign="top"><a href="docs/screenshots/bajaj-final.png"><img width="100%" src="docs/screenshots/bajaj-final.png" alt="Bajaj dashboard with three historical deliveries"></a></td></tr>
+<tr><td>Each row tracks a loan application.</td><td></td><td>Each request tracks a separate data delivery.</td></tr>
+</table>
 
-### 2. Privacy and Credential Risks
+*These screens show four applications across three borrowers. Follow the farm equipment request for Ramlal’s story.*
 
-Some older data-collection approaches rely on screen scraping or requesting sensitive banking credentials.
+</details>
 
-Sharing netbanking passwords or OTPs with third-party applications can expose customers to unauthorized access and other security risks.
+<details>
+<summary>Ramlal’s linked accounts</summary>
 
-ConsentChain demonstrates a consent-oriented alternative rather than relying on shared banking credentials for financial data access.
+[![HDFC and SBI accounts available to Ramlal](docs/screenshots/ramlal-accounts.png)](docs/screenshots/ramlal-accounts.png)
 
-### 3. Insufficiently Granular Consent
+</details>
 
-A financial institution may need only a limited subset of financial information for a particular task.
+### 02 · Consent Before Access
 
-For example, a lender may need six months of transaction records to evaluate a loan application, rather than unrestricted access to all financial information.
+Bajaj asks for account details, transactions and loan history to assess Ramlal's irrigation loan.
 
-ConsentChain models consent with fields such as purpose, data scope, validity period, and lifecycle status.
+[![Bajaj request form showing all three categories and the period from 20 June to 20 December 2026](docs/screenshots/bajaj-request-form.png)](docs/screenshots/bajaj-request-form.png)
 
-### 4. Difficulty Revoking Permission
+**Does Bajaj need both bank accounts?**
 
-Customers need a mechanism to withdraw permission for future data access.
+Ramlal checks the request and chooses **HDFC •4567**. His SBI account stays private. He can reject the request if its terms do not suit him.
 
-ConsentChain includes a revocation workflow that updates the consent state and communicates the change to the bank so that subsequent requests can be denied.
+| What Ramlal checks | Terms for this request |
+| --- | --- |
+| Recipient and purpose | Bajaj · Farm equipment and irrigation finance |
+| Requested records | Account summary, transactions and loan history |
+| Statement period | 20 June to 20 December 2026 |
+| Access deadline | 30 days from request creation, unless revoked earlier |
 
-Revocation does not automatically erase information that was lawfully obtained earlier. Retention and deletion obligations require separate handling.
+**Bajaj requests → Ramlal chooses one account → HDFC checks the authorisation**
 
-### 5. Limited Independent Auditability
+The statement dates describe the past. The deadline limits future access. Ramlal approves or rejects the proposed terms as a whole.
 
-Conventional application logs are usually maintained by individual organizations. Disputes may arise over whether a consent was approved, rejected, or revoked at a particular time.
+### 03 · Verification Before Delivery
 
-ConsentChain uses a private blockchain to provide an additional, independently queryable record of selected consent lifecycle events.
+**Does approval send the statement?**
 
----
+No. Ramlal approves the request, then HDFC checks the account. Even after verification, only Ramlal can release the records to Bajaj.
 
-## 💡 Our Solution
+<details>
+<summary>HDFC inbox before the review</summary>
 
-ConsentChain combines four principal capabilities:
+[![HDFC shows one irrigation finance request awaiting verification and zero deliveries](docs/screenshots/hdfc-inbox.png)](docs/screenshots/hdfc-inbox.png)
 
-1. **Consent management:** Coordinates permission requests, approvals, rejections, and revocations.
-2. **Independent bank-side authorization:** Checks consent before returning financial information.
-3. **Financial data routing:** Coordinates requests between a Financial Information User and a Financial Information Provider.
-4. **Blockchain-backed audit trail:** Records cryptographic commitments associated with consent events.
+</details>
 
-### High-Level Architecture
+<table>
+<tr><th width="47%">HDFC reviews the request</th><th></th><th width="47%">Ramlal decides when to share</th></tr>
+<tr>
+<td><a href="docs/screenshots/hdfc-review.png"><img width="100%" src="docs/screenshots/hdfc-review.png" alt="HDFC checks the approved categories and dates before choosing Verify account or Place on hold"></a></td>
+<td align="center">→</td>
+<td><a href="docs/screenshots/hdfc-verified.png"><img width="100%" src="docs/screenshots/hdfc-verified.png" alt="HDFC marks the account verified. Release is pending and delivery attempts remain at zero."></a></td>
+</tr>
+<tr><td>HDFC can verify the account or put the request on hold.</td><td></td><td>The account is verified. Delivery attempts still show <strong>0</strong>.</td></tr>
+</table>
 
-```text
-                 CONSENTCHAIN ECOSYSTEM
+**Ramlal confirms delivery**
 
-+------------------+       +------------------------+
-|                  |       |                        |
-|  Customer / User |<----->|  Frontend Application  |
-|                  |       |  React + Vite          |
-+------------------+       +-----------+------------+
-                                       |
-                                       v
-                           +------------------------+
-                           |   Aggregator Service   |
-                           |                        |
-                           | Consent Management     |
-                           | Data Request Routing   |
-                           | Security and Outbox    |
-                           +------+------------+----+
-                                  |            |
-                     REST API     |            | Audit events
-                                  v            v
-                       +----------------+  +-------------------+
-                       | Bank Service   |  | Blockchain Audit  |
-                       |                |  | Hyperledger Besu  |
-                       | FIP / FIU      |  | QBFT Validators   |
-                       | Simulation     |  | Smart Contract    |
-                       +-------+--------+  +-------------------+
-                               |
-                               v
-                       +----------------+
-                       |     MySQL      |
-                       | Accounts       |
-                       | Transactions   |
-                       | Consent Copies |
-                       +----------------+
+Only the approved HDFC account ending in **4567** is available. Ramlal can still revoke consent or choose **Send approved data** to share the authorised records with Bajaj.
+
+[![Ramlal's confirmation screen before delivery with HDFC ending in 4567 selected and the options to send data or revoke consent](docs/screenshots/ramlal-confirm-delivery.png)](docs/screenshots/ramlal-confirm-delivery.png)
+
+### 04 · From Data to Decision
+
+**What did the lender actually receive?**
+
+Bajaj received a read-only report for **HDFC ending in 4567**. It shows 17 transactions and a closed ₹2,50,000 tractor loan. Ramlal's SBI account stays private.
+
+<table>
+<tr><th width="47%">Bajaj receives the report</th><th></th><th width="47%">Bajaj reviews the records</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/bajaj-delivery.png"><img width="100%" src="docs/screenshots/bajaj-delivery.png" alt="Bajaj dashboard showing one delivered HDFC request and the earlier rejected request"></a></td><td align="center">→</td><td valign="top"><a href="docs/screenshots/ramlal-hdfc-report.png"><img width="100%" src="docs/screenshots/ramlal-hdfc-report.png" alt="Read-only HDFC report showing 17 transactions and a closed tractor loan"></a></td></tr>
+<tr><td>The earlier rejected request remains in the history.</td><td></td><td>Five credits and twelve debits give a net cash flow of <strong>₹1,15,800</strong>.</td></tr>
+</table>
+
+The approved period starts on **20 June 2026**. A ₹38,000 credit dated 19 June falls outside that period, so it does not appear in the report.
+
+**How does the report become an offer?**
+
+Bajaj reviews the report and approves Ramlal's **₹1,80,000** business loan at a fixed annual rate of **10.50%** for **24 months**. The lender makes the decision. Ramlal can review the offer before accepting or declining it.
+
+<details>
+<summary>View the application after Bajaj confirms the report review</summary>
+
+[![Ramlal's business loan with the report reviewed and the lender decision pending](docs/screenshots/bajaj-report-reviewed.png)](docs/screenshots/bajaj-report-reviewed.png)
+
+</details>
+
+<table>
+<tr><th width="47%">Bajaj calculates the EMI</th><th></th><th width="47%">Ramlal receives the sanction letter</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/bajaj-emi-preview.png"><img width="100%" src="docs/screenshots/bajaj-emi-preview.png" alt="Bajaj previews the instalments and total interest before approval"></a></td><td align="center">→</td><td valign="top"><a href="docs/screenshots/ramlal-sanction-letter.png"><img width="100%" src="docs/screenshots/ramlal-sanction-letter.png" alt="Sanction letter SL-LA-196DD421F615484B for Ramlal Patil showing the same loan terms"></a></td></tr>
+</table>
+
+The first 23 instalments are **₹8,347.69** each. The final instalment is **₹8,347.64** after rounding. Total repayment is **₹2,00,344.51**, including **₹20,344.51** in interest.
+
+**Ramlal accepts the offer**
+
+Both applications are for the same amount. Ramlal declined the data request for `LA-7F5ADEAB29894A1E` and accepted Bajaj's offer for `LA-196DD421F615484B`.
+
+[![Ramlal's application history shows Offer accepted for the newer application and Consent declined for the earlier one](docs/screenshots/ramlal-offer-accepted.png)](docs/screenshots/ramlal-offer-accepted.png)
+
+**Projected repayments after simulated disbursement**
+
+Bajaj simulates disbursement without transferring funds. The first table shows instalments 1 to 7 of the 24-month projection. From January to July 2027 the EMI stays at **₹8,347.69**. As the balance falls, the interest portion drops from ₹1,575.00 to ₹1,211.56, so more of each payment goes towards principal.
+
+[![Projected repayments from 20 January to 20 July 2027 showing principal, interest, payment and remaining balance](docs/screenshots/ramlal-repayment-schedule.png)](docs/screenshots/ramlal-repayment-schedule.png)
+
+The **20 December 2028** instalment clears the projected balance. Its **₹8,347.64** payment covers the remaining ₹8,275.23 of principal and ₹72.41 of interest, leaving **₹0.00**.
+
+[![Final months of the projected schedule with a zero balance after instalment 24](docs/screenshots/ramlal-final-instalment.png)](docs/screenshots/ramlal-final-instalment.png)
+
+### 05 · When Consent Ends
+
+**Can Bajaj reopen a report after Vikram withdraws consent?**
+
+Vikram requests **₹2,50,000 for 36 months** to expand his grocery distribution business. With his permission, Bajaj opens the ICICI report for the account ending in **6644**. It contains 18 transactions and a defaulted vehicle loan. Vikram then revokes consent. His loan history and his consent decision are separate facts.
+
+<table>
+<tr><th width="50%">Vikram can revoke after delivery</th><th width="50%">The customer portal records revocation</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/vikram-active.png"><img width="100%" src="docs/screenshots/vikram-active.png" alt="Vikram can revoke after delivery"></a></td><td valign="top"><a href="docs/screenshots/vikram-revoked.png"><img width="100%" src="docs/screenshots/vikram-revoked.png" alt="The customer portal records revocation"></a></td></tr>
+</table>
+
+The same request, `REQ-F82B52B8-8739-4C45-99E9-7346D223E0BC`, still shows **Data delivered** because delivery happened earlier. A new read returns **HTTP 403**. Bajaj needs fresh consent to see the records again.
+
+<table>
+<tr><th width="50%">Before revocation · ICICI report</th><th width="50%">After revocation · Report access blocked</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/vikram-report.png"><img width="100%" src="docs/screenshots/vikram-report.png" alt="Before revocation · ICICI report"></a></td><td valign="top"><a href="docs/screenshots/vikram-blocked.png"><img width="100%" src="docs/screenshots/vikram-blocked.png" alt="After revocation · Report access blocked"></a></td></tr>
+</table>
+
+<details>
+<summary>View the bank verification and the two denied reads</summary>
+
+<table>
+<tr><th width="50%">ICICI confirms the account and delivery</th><th width="50%">Administrator filters the log by request</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/vikram-bank.png"><img width="100%" src="docs/screenshots/vikram-bank.png" alt="ICICI confirms the account and delivery"></a></td><td valign="top"><a href="docs/screenshots/vikram-denial-log.png"><img width="100%" src="docs/screenshots/vikram-denial-log.png" alt="Administrator filters the log by request"></a></td></tr>
+</table>
+
+</details>
+
+### 06 · Different Borrowers. Different Histories.
+
+**What does an empty loan section mean?**
+
+Anita requests **₹4,20,000 for 48 months** for her first vehicle. She authorises account, transaction and loan data for HDFC ending in **4568**. The statement contains **18 transactions** and **no loan records**. The loan category was in scope and returned an empty list. That says nothing about accounts outside this request.
+
+<table>
+<tr><th width="50%">Anita selects HDFC ending in 4568</th><th width="50%">Bajaj sees the authorised statement</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/anita-choice.png"><img width="100%" src="docs/screenshots/anita-choice.png" alt="Anita selects HDFC ending in 4568"></a></td><td valign="top"><a href="docs/screenshots/anita-report.png"><img width="100%" src="docs/screenshots/anita-report.png" alt="Bajaj sees the authorised statement"></a></td></tr>
+</table>
+
+After reviewing the report, the demo lender offers **10.50%** fixed annual interest. Anita accepts. The simulation projects 47 payments of **₹10,753.42** and a final **₹10,753.38** on 20 December 2030. No funds move.
+
+[![Bajaj dashboard showing Anita’s simulated disbursement and four consent requests](docs/screenshots/bajaj-final.png)](docs/screenshots/bajaj-final.png)
+
+<details>
+<summary>Inspect Anita’s bank confirmation, sanction letter and repayment projection</summary>
+
+[![HDFC confirms delivery for Anita](docs/screenshots/anita-bank.png)](docs/screenshots/anita-bank.png)
+
+<table>
+<tr><th width="50%">Sanction letter and demo status</th><th width="50%">Projected monthly payments</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/anita-disbursed.png"><img width="100%" src="docs/screenshots/anita-disbursed.png" alt="Sanction letter and demo status"></a></td><td valign="top"><a href="docs/screenshots/anita-schedule.png"><img width="100%" src="docs/screenshots/anita-schedule.png" alt="Projected monthly payments"></a></td></tr>
+</table>
+
+</details>
+
+### 07 · Trust, Backed by Evidence
+
+**Why are there three deliveries but only two active consents?**
+
+Ramlal and Anita still have active consents. Vikram revoked his after delivery. Ramlal’s earlier request was rejected before any delivery. The [admin dashboard](docs/screenshots/admin-overview.png) shows the totals.
+
+<table>
+<tr><th width="50%">Application log · delivery and blocked reads</th><th width="50%">Besu · creation, approval and revocation</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/vikram-denial-log.png"><img width="100%" src="docs/screenshots/vikram-denial-log.png" alt="Application log · delivery and blocked reads"></a></td><td valign="top"><a href="docs/screenshots/vikram-besu.png"><img width="100%" src="docs/screenshots/vikram-besu.png" alt="Besu · creation, approval and revocation"></a></td></tr>
+</table>
+
+The application log records attempts to open the report. Besu verifies the lifecycle of consent `CONSENT-72D09C5B`. All **nine events across four consents** matched the ledger when rechecked. The [test record](docs/demo-results.md) lists each event and the limits of this check.
+
+<details>
+<summary>View Ramlal’s delivery and consent records</summary>
+
+<table>
+<tr><th width="50%">Delivery log for the irrigation request</th><th width="50%">Four matching proofs across two consents</th></tr>
+<tr><td valign="top"><a href="docs/screenshots/admin-delivery-log.png"><img width="100%" src="docs/screenshots/admin-delivery-log.png" alt="Delivery log for the irrigation request"></a></td><td valign="top"><a href="docs/screenshots/admin-besu-proof.png"><img width="100%" src="docs/screenshots/admin-besu-proof.png" alt="Four matching proofs across two consents"></a></td></tr>
+</table>
+
+</details>
+
+## Consent lifecycle
+
+Revocation can happen before delivery or while a delivered report is still accessible. It does not depend on a loan decision. The aggregator can stop new reads while it waits for the bank to acknowledge revocation.
+
+```mermaid
+flowchart TD
+    A[Customer submits application] --> B[Lender requests records for a purpose]
+    B --> C{Customer decision}
+    C -->|Reject| D[No report]
+    C -->|Approve one account| E[Bank registers consent]
+    E --> F{Bank review}
+    F -->|Hold| H[Release on hold]
+    F -->|Verify| G[Customer confirms release]
+    G --> I[Bank returns permitted records]
+    I --> J[Aggregator rechecks consent]
+    J -->|Active| K[Deliver report]
+    K --> L{Permission on each read}
+    L -->|Active| M[Lender reviews and decides]
+    L -->|Ended| N[Block read and log attempt]
+    E -. Revoke or expire .-> X[Stop future access]
+    K -. Revoke or expire .-> X
+    X --> Y[No further release or read]
+    B -. Creation .-> O[Optional consent audit]
+    C -. Rejection .-> O
+    E -. Approval .-> O
+    X -. Revocation only .-> O
+    classDef customer fill:#0D514F,color:#FFFFFF,stroke:#0D514F
+    classDef bank fill:#152E45,color:#FFFFFF,stroke:#152E45
+    classDef audit fill:#FBF5EC,color:#703C22,stroke:#AE7652
+    class A,C,G customer
+    class E,F,I bank
+    class O,N,Y audit
 ```
 
-The diagram represents the main logical components. The exact runtime connections and enabled blockchain functionality depend on the application's configuration.
+## Platform capabilities
 
-### Core Design Principles
+| Portal | Who uses it | Actions |
+| --- | --- | --- |
+| Customer | Account holder | Link accounts through the bank, submit applications, select an account, confirm delivery, track consent and withdraw access. |
+| FIP | Financial Information Provider · bank | Register consent, verify account ownership, hold or verify a request and return permitted categories. |
+| FIU | Financial Information User · lender | Request records against a submitted application, review a report and record a decision, interest rate and terms. |
+| Admin | Platform operator | Review audit events, investigate blocked reads, monitor integrations and retry failed partner operations. |
 
-- **Explicit consent:** Data requests are associated with consent records and their permitted scope.
-- **Purpose limitation:** Consent includes the intended purpose of data sharing.
-- **Time-bound access:** Validity periods determine when consent can be used.
-- **Independent enforcement:** The bank maintains a local consent record and checks it before releasing data.
-- **Data minimization:** Personal and financial information should not be included in blockchain transactions.
-- **Auditable transitions:** Selected consent lifecycle events can be recorded on-chain.
-- **Reliable event delivery:** A transactional outbox records audit events before asynchronous blockchain submission.
+## System architecture
 
----
+The Account Aggregator (AA) coordinates the workflow. The bank makes its own authorisation checks. In this implementation, **two Spring Boot services** support the four portals. One service simulates both the bank and the lender’s report store.
 
-## 👥 Ecosystem Participants
-
-| Participant | Full Name | Responsibility |
-|---|---|---|
-| Customer | Data Principal | Owns the financial information and approves or revokes consent. |
-| FIP | Financial Information Provider | Holds financial information and validates authorization before releasing it. |
-| FIU | Financial Information User | Requests permitted financial information for activities such as loan assessment. |
-| AA | Account Aggregator | Coordinates consent and financial data requests. |
-| Audit Layer | Private Blockchain | Records selected consent events and cryptographic commitments. |
-
-### Example
-
-Suppose a customer applies for a loan from a lending company.
-
-- The lender acts as the FIU.
-- The customer's bank acts as the FIP.
-- ConsentChain acts as the AA in this demonstration.
-- The customer reviews the request and decides whether to approve it.
-- The blockchain stores the audit information associated with selected consent transitions.
-
-The bank and lender are simulated within the project; the demonstration does not imply live integration with real financial institutions.
-
----
-
-## 🏗️ System Architecture
-
-ConsentChain consists of four major application modules.
-
-| Module | Port | Responsibility |
-|---|---:|---|
-| Bank Service | 8081 | Simulates financial accounts, transactions, consent mirroring, and bank-side authorization. |
-| Aggregator Service | 8082 | Manages users, linked accounts, consents, data requests, and audit event processing. |
-| Blockchain RPC | 8545 | Provides access to the configured local Besu network. |
-| Frontend | 5174 | Provides customer, administrative, bank and lender dashboards. |
-
-### Request Flow
-
-```text
-React Frontend
-      |
-      v
-Aggregator Service (:8082)
-      |
-      +------> MySQL: Aggregator Database
-      |
-      +------> Bank Service (:8081)
-      |                |
-      |                v
-      |        MySQL: Bank Database
-      |
-      +------> Outbox Worker
-                       |
-                       v
-                Besu Blockchain
-                   (:8545)
-                       |
-                       v
-              Consent Audit Contract
+```mermaid
+flowchart LR
+    UI[React portals] -->|Applications and consent| AA[Aggregator service]
+    UI -->|Bank sign-in and account choice| BS[Bank service]
+    AA -->|Consent registration and scoped reads| BS
+    AA -->|Report delivery and lookup| BS
+    AA --> AD[(AA database)]
+    BS --> BD[(Bank database)]
+    AD -. Pending events .-> W[Audit worker]
+    W -. Commitments .-> Q[Besu QBFT]
+    classDef app fill:#102D44,color:#FFFFFF,stroke:#102D44
+    classDef store fill:#E5F4F0,color:#103D3C,stroke:#24776D
+    classDef audit fill:#FBF5EC,color:#703C22,stroke:#AE7652
+    class AA,BS app
+    class AD,BD store
+    class W,Q audit
 ```
 
-The frontend communicates with the backend services. The aggregator manages consent workflows and coordinates requests. The bank validates its local consent records before returning permitted data.
+<details>
+<summary><strong>Follow a request across both services</strong></summary>
 
-Blockchain submission is controlled by configuration and may be disabled during development.
+The customer enters bank credentials on the bank page. A one-use code bound to the linking session lets the AA obtain a reference for the selected account. The lender starts from a submitted application. Knowing a PAN alone is insufficient.
 
----
-
-## 💻 Technology Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| Backend | Java 21 | Application development |
-| Backend framework | Spring Boot 3.3.4 | REST APIs and service components |
-| Persistence | Spring Data JPA | Database access |
-| Relational database | MySQL 8.0+ | Persistent application data |
-| Frontend | React 19 | User interface |
-| Build tool | Vite | Frontend development server and build |
-| Styling | Tailwind CSS | Interface styling |
-| Routing | React Router DOM | Frontend navigation |
-| Smart contracts | Solidity ^0.8.24 | On-chain audit logic |
-| Contract tooling | Hardhat 2.22 | Contract compilation and deployment |
-| Blockchain | Hyperledger Besu 24.12.2 | Private Ethereum-compatible network |
-| Consensus | QBFT | Permissioned validator consensus |
-| Password hashing | BCrypt | Password hash storage |
-| Audit commitments | HMAC-SHA256 | Keyed cryptographic commitments |
-| Backend communication | HTTP REST APIs | Service-to-service communication |
-| Event reliability | Transactional outbox | Reliable asynchronous audit processing |
-
-Versions listed above describe the intended project stack. Confirm installed versions from the project's actual configuration files before preparing a release.
-
----
-
-## 🛠️ Project Modules
-
-### 1. Aggregator Service
-
-**Location:** `aggregator-service/`
-
-**Technology:** Java 21, Spring Boot, Spring Data JPA, MySQL.
-
-The aggregator is the central orchestration component.
-
-Its responsibilities include:
-
-- User registration and account linking.
-- Bank account discovery using the configured customer identification flow.
-- Creation and management of consent artefacts.
-- Processing FIU data requests.
-- Coordination with the bank service.
-- Recording consent lifecycle events in a transactional outbox.
-- Submitting audit events to the blockchain.
-- Retrying failed audit submissions.
-- Protecting service endpoints through authentication and authorization.
-
-#### Consent Management
-
-The aggregator manages consent states such as:
-
-- `PENDING`
-- `ACTIVE`
-- `REJECTED`
-- `REVOKED`
-- `EXPIRED`
-
-The exact permitted state transitions depend on the implemented business rules.
-
-#### Transactional Outbox
-
-The outbox pattern helps prevent audit events from being lost between a database update and a blockchain submission.
-
-```text
-Consent State Changes
-         |
-         v
-Save Database Transaction
-         |
-         v
-Write Outbox Event
-         |
-         v
-Background Worker
-         |
-         v
-Submit to Besu
-      /     \
-   Success  Failure
-      |        |
-      v        v
-  SUBMITTED  Retry / FAILED
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant A as Aggregator
+    participant B as Bank
+    participant L as Lender
+    L->>A: Request categories and historical dates for an application
+    C->>A: Approve one linked account
+    A->>B: Register purpose, account, scopes and validity
+    B-->>A: Acknowledge registration
+    B->>A: Verify account
+    C->>A: Confirm release
+    A->>B: Fetch authorised categories
+    B-->>A: Return records for selected account
+    A->>A: Check consent again
+    A->>L: Deliver JSON snapshot
+    C->>A: Revoke
+    A->>B: Synchronise revocation
+    L->>A: Reopen delivered report
+    A-->>L: HTTP 403 and audit event
 ```
 
-The outbox provides a durable record of work that needs to be submitted. It does not, on its own, guarantee successful delivery or eliminate every possible duplicate.
+The FIU portal presents the JSON snapshot as read-only tables. UI masking limits what appears on screen. The server is responsible for limiting the data returned.
 
-### 2. Bank Service
+[Service boundaries](docs/architecture-and-demo.md) · [API contracts](docs/api-contracts.md)
 
-**Location:** `bank-service/`
+</details>
 
-**Technology:** Java 21, Spring Boot, Spring Data JPA, MySQL.
+## Blockchain integration
 
-The bank service simulates a Financial Information Provider and includes data used by the lending demonstration.
+Financial statements stay in the application databases. With blockchain auditing enabled, the aggregator creates a keyed commitment for each **created, approved, rejected or revoked** consent event. A worker submits the commitment to a Solidity registry on a private Hyperledger Besu network.
 
-Its responsibilities include:
+<details>
+<summary><strong>What can an administrator verify?</strong></summary>
 
-- Managing customer profiles and bank accounts.
-- Maintaining account balances and transaction records.
-- Maintaining loan history.
-- Receiving consent artefacts from the aggregator.
-- Maintaining local copies of consent records.
-- Validating consent before returning financial information.
-- Providing bank-side data access APIs.
+The service uses HMAC-SHA256 to derive an event key, an opaque consent reference and a commitment to the saved event payload. The registry receives those values and the event type. Transaction rows, account numbers and loan schedules stay off-chain.
 
-Important endpoints described by the project include:
+Verification recomputes the local commitment and checks the registered event. A match shows that the recorded event agrees with the ledger. It cannot establish that the bank’s original data was accurate. Pending and failed submissions still need confirmation.
 
-- `/bank/health-check`
-- `/bank/register-consent`
-- `/bank/fetch-data`
-- `/bank/fetch-statement`
-- `/bank/loan-history/{accountNumber}`
+The application audit log separately records activities such as delivery and denied reads. The screenshot walkthrough runs with the ledger disabled. [Four-validator experiment](tests/results/RESULTS.md)
 
-Confirm the exact HTTP methods, query parameters, request bodies, and authentication requirements in the controller implementations or `docs/api-contracts.md`.
+</details>
 
-#### Independent Consent Validation
+## Security and privacy
 
-Before returning data, the bank uses its consent validation logic, including `isConsentUsable()` as described in the implementation.
+| Decision | Enforcement |
+| --- | --- |
+| Who may request records? | The lender must be associated with the application. The purpose, categories and dates travel with the request. |
+| Which account may be read? | The FIP checks active status, expiry, category, bank, ownership and the exact approved account. Another account held by the same person cannot substitute. |
+| Can the lender reopen a report? | Each read checks the requesting institution and current consent. A historical delivery alone cannot authorise a new read. |
 
-Conceptually, it checks:
+The recorded purpose tells the customer why the records are requested. ConsentChain cannot enforce how someone uses a copy after it leaves the platform.
 
-1. Does the consent record exist?
-2. Is the consent active?
-3. Has it expired?
-4. Is the requested operation within the permitted scope?
-5. Is the requesting service authorized?
+## Reliability engineering
 
-The exact checks performed by the current implementation should be verified in the code.
+<details>
+<summary><strong>What happens if a partner times out or the ledger goes offline?</strong></summary>
 
-The key design principle is that the aggregator's approval alone should not bypass the bank's authorization checks.
+- **Transactional outbox.** When auditing is enabled, a consent transition and its audit event share a database transaction. A scheduled worker picks up pending and failed events in batches of up to 50. The HTTP request can finish before ledger confirmation.
+- **Partner retries.** The client retries eligible reads, updates and selected writes on I/O errors or HTTP 500, 502, 503 and 504. The one-use bank code exchange is excluded because the bank may have consumed the code.
+- **Concurrent decisions.** Consent versioning helps detect conflicting changes. The aggregator checks authorisation again after fetching the bank response.
+- **Operations.** Administrators can inspect failed synchronisations, retry eligible operations and check partner health. A lost acknowledgement can still require reconciliation.
 
-### 3. Blockchain Audit Layer
+</details>
 
-**Location:** `blockchain/`
+## Technology stack
 
-**Technology:** Solidity, Hardhat, Hyperledger Besu, QBFT.
+![Java 21, Spring Boot, React 19 and Besu QBFT](docs/stack.svg)
 
-This module provides the blockchain-backed audit mechanism.
+React and Vite serve the portals. Spring Boot and JPA manage two MySQL databases. Disposable tests use H2. Solidity and Hyperledger Besu provide the optional audit path.
 
-It includes:
+## Getting started
 
-- Besu network configuration.
-- QBFT validator setup.
-- The `ConsentAuditRegistry.sol` smart contract.
-- Contract deployment scripts.
-- Audit record submission and verification support.
-
-The smart contract records consent event information and cryptographic commitments rather than raw customer financial information.
-
-### 4. Frontend Application
-
-**Location:** `frontend/`
-
-**Technology:** React 19, Vite, Tailwind CSS, React Router DOM.
-
-The frontend provides separate views for different roles.
-
-#### Admin Dashboard — `/admin`
-
-Designed to display:
-
-- Total registered users.
-- Active consents.
-- Registered FIUs.
-- Revocation statistics.
-- Consent activity trends.
-- Blockchain audit records.
-
-#### Customer portal — `/aa/dashboard`
-
-Link accounts, submit loan applications, review consent terms and select one account. Confirm release after bank verification. Track offers, repayment schedules and revocations.
-
-#### FIP Dashboard — `/fip/dashboard`
-
-Inspect requests routed to the signed-in bank, hold or verify the selected account and follow the delivery history.
-
-#### FIU Dashboard — `/fiu/dashboard`
-
-Review incoming applications, request financial information and read authorized reports. Record loan decisions, pricing, EMI and sanction terms. Delivery history remains visible after revocation while report reads are blocked.
-
-#### Authentication — `/login` and `/signup`
-
-Provides the application's onboarding and login interfaces.
-
-The actual availability of individual statistics, actions, and role restrictions depends on the implemented frontend and backend APIs.
-
----
-
-## 🔄 End-to-End Workflow
-
-1. The customer links a bank account through bank-hosted authorization, then creates and submits a loan application. The system generates its reference.
-2. The lender opens the application queue and begins review. A request specifies purpose, scopes and a historical date range. A retry on the same application resolves to the same request.
-3. The customer rejects the invitation or approves one eligible linked account. The AA sends a registration operation to the bank. The bank verifies owner, bank and account and stores a local account binding.
-4. The bank reviewer can hold or verify the request. Only the owner can confirm release after verification. The AA checks consent again after fetching the authorized scopes.
-5. The FIU reads the delivered report while permission is active. A decision can request more information or produce an offer. The customer can track the sanction and simulated disbursement.
-6. Revocation blocks further report access and queues bank synchronization. A denied read creates an audit entry. Expiry is checked at access time as well as by a scheduled worker.
-7. With blockchain enabled, a separate outbox worker submits lifecycle commitments. A successful API response alone does not establish a confirmed ledger transaction.
-
-[See the service diagram, role sequence and upgrade notes](docs/architecture-and-demo.md).
-
----
-
-## 🔁 Consent Lifecycle
-
-The consent lifecycle represents the different stages of a data-sharing permission.
-
-| State | Meaning |
-|---|---|
-| `PENDING` | Consent is awaiting a decision or activation. |
-| `ACTIVE` | Consent is currently approved, subject to its scope and validity. |
-| `REJECTED` | The request was not approved. |
-| `REVOKED` | The permission was withdrawn. |
-| `EXPIRED` | The consent's validity period has ended. |
-
-A simplified lifecycle is:
-
-```text
-                +----------+
-                | PENDING  |
-                +----+-----+
-                     |
-             +-------+-------+
-             |               |
-             v               v
-        +---------+     +----------+
-        | ACTIVE  |     | REJECTED |
-        +----+----+     +----------+
-             |
-        +----+---------+
-        |              |
-        v              v
-   +---------+    +---------+
-   | REVOKED |    | EXPIRED |
-   +---------+    +---------+
-```
-
-This is a conceptual diagram, not a complete state-transition specification. For example, the exact treatment of an expired consent, a pending request, or repeated revocation must follow the implemented transition rules.
-
----
-
-## 🛡️ Security and Privacy Design
-
-ConsentChain uses multiple security mechanisms to demonstrate defense in depth.
-
-### 1. Data Minimization on the Blockchain
-
-Raw customer names, PAN values, account numbers, transaction descriptions, and account balances should not be written to the blockchain.
-
-Instead, the audit layer records opaque references and cryptographic commitments.
-
-This reduces exposure of personal information, but does not automatically establish compliance with every applicable privacy law.
-
-### 2. HMAC-SHA256 Commitments
-
-HMAC-SHA256 is a keyed cryptographic construction.
-
-Conceptually, the application may calculate:
-
-```text
-consentReference =
-    HMAC-SHA256(secretKey, consentId)
-
-commitmentHash =
-    HMAC-SHA256(
-        secretKey,
-        canonicalConsentData
-    )
-```
-
-The canonical consent data may represent fields such as the consent identifier, status, validity period, and permitted scopes.
-
-The exact input format must be consistent between record creation and verification.
-
-**Why use HMAC?**
-
-- It produces a fixed-size cryptographic output.
-- It requires a secret key.
-- It helps protect underlying identifiers from straightforward disclosure.
-- It can support integrity verification when the expected commitment can be independently recomputed.
-
-HMAC is not encryption and is not a zero-knowledge proof. Its security depends on key protection, canonical input construction, and correct verification.
-
-### 3. Bank-Side Authorization
-
-The bank keeps its own consent records.
-
-Before returning financial information, it validates the applicable consent rather than relying exclusively on a request from the aggregator.
-
-This creates an additional authorization boundary.
-
-### 4. Password Hashing
-
-BCrypt is used to hash passwords before storage.
-
-Passwords should not be stored in plaintext. Production systems also require suitable password policies, account protections, secure session management, and other controls.
-
-### 5. Service-to-Service Authentication
-
-The project uses an API-key header such as:
-
-```http
-X-AA-Token: <configured-secret>
-```
-
-The exact header and configuration must match the implemented services.
-
-Secrets must be stored securely, rotated when necessary, and excluded from source control and logs.
-
-### 6. Audit Verification
-
-The audit verification process can compare a locally recomputed commitment with the corresponding on-chain commitment.
-
-A matching commitment supports the conclusion that the compared value matches the recorded commitment under the assumed key and hashing process.
-
-It does not independently prove that every underlying database field, business action, or real-world event was truthful.
-
-### 7. Encoding Versus Encryption
-
-If a financial payload is only Base64-encoded, Base64 provides no confidentiality.
-
-It is a representation format, not an encryption algorithm.
-
-Confidentiality requires appropriate encryption and secure key management, alongside transport security such as HTTPS/TLS.
-
-The current implementation should be inspected before claiming that returned payloads are encrypted.
-
-### Security Summary
-
-| Security mechanism | Intended benefit | Important limitation |
-|---|---|---|
-| HMAC-SHA256 | Keyed commitments for audit verification | Depends on secret-key security and consistent input encoding |
-| Private blockchain | Shared, tamper-evident audit history | Depends on validator security and network configuration |
-| Bank-side consent checks | Independent authorization before data release | Must validate all relevant consent constraints |
-| BCrypt | Safer password storage | Does not replace authentication and account security |
-| API-key authentication | Authenticates configured service calls | Requires secure storage, rotation, and access control |
-| Data minimization | Reduces personal data exposure on-chain | Does not by itself guarantee legal compliance |
-| Base64 encoding | Represents data as text | Does not provide encryption or confidentiality |
-
----
-
-## ⛓️ Blockchain Audit Layer
-
-ConsentChain uses Hyperledger Besu, an Ethereum-compatible blockchain client, with a private QBFT-based network.
-
-### What Is QBFT?
-
-QBFT stands for Quorum Byzantine Fault Tolerance.
-
-It is a consensus protocol designed for permissioned networks in which authorized validators participate in agreeing on blocks.
-
-The project configuration describes a network with four validators.
-
-The security properties of that network depend on correct validator configuration, node availability, key protection, and the assumptions of the consensus protocol.
-
-### Smart Contract: `ConsentAuditRegistry.sol`
-
-The smart contract records consent-related audit events.
-
-The documented event codes are:
-
-| Event | Code | Meaning |
-|---|---:|---|
-| `CREATED` | 0 | Consent record created |
-| `APPROVED` | 1 | Consent approved |
-| `REJECTED` | 2 | Consent rejected |
-| `REVOKED` | 3 | Consent revoked |
-
-The documented audit tuple is conceptually:
-
-```text
-(eventType, consentReference, commitmentHash, recordedAt)
-```
-
-The contract also uses writer authorization so that only an authorized account can submit records, and it rejects duplicate event keys according to its idempotency rules.
-
-The exact storage layout, access-control implementation, and duplicate-event logic should be confirmed in `ConsentAuditRegistry.sol`.
-
-### What Is Stored On-Chain?
-
-The intended audit record contains:
-
-- A consent event type.
-- An opaque consent reference.
-- A cryptographic commitment.
-- A blockchain recording timestamp.
-
-The blockchain should not contain raw financial records or personal identifiers.
-
-### What Is Not Stored On-Chain?
-
-The intended design keeps the following off-chain:
-
-- Customer names.
-- PAN values.
-- Bank account numbers.
-- Transaction histories.
-- Account balances.
-- Raw loan records.
-
-A commitment does not make an on-chain record completely anonymous in every context. Metadata, repeated references, key compromise, and correlation with external information may still create privacy risks.
-
-### Transactional Outbox and Blockchain Reliability
-
-The aggregator first records an audit event in its database. A worker subsequently submits it to the blockchain.
-
-This separates the application's database transaction from blockchain availability.
-
-The outbox can support retries and recovery, while the smart contract's duplicate-event protection helps prevent duplicate logical records.
-
-The final outcome still depends on transaction submission, confirmation handling, retry logic, and error recovery.
-
----
-
-## 🗄️ Database Design
-
-ConsentChain uses separate MySQL databases for the bank and aggregator services.
-
-### 1. Bank Database: `bank_service_db`
-
-| Table | Purpose |
-|---|---|
-| `customers` | Customer profiles and identification information |
-| `accounts` | Bank accounts, account types, and balances |
-| `transactions` | Credit and debit records |
-| `loan_history` | Loan records and their statuses |
-| `consent_artefacts` | Local consent records used for bank-side validation |
-
-The exact column definitions and relationships are documented in the database schema scripts.
-
-### 2. Aggregator Database: `aggregator_service_db`
-
-| Table | Purpose |
-|---|---|
-| `users` | Registered ConsentChain users |
-| `linked_bank_accounts` | Customer-linked bank account references |
-| `consent_artefacts` | Consent details, scopes, purposes, and validity |
-| `data_requests` | Financial information requests and execution states |
-| `blockchain_audit_events` | Outbox records and blockchain submission status |
-
-The outbox table tracks events using statuses such as `PENDING`, `SUBMITTED`, and `FAILED`, as described by the project.
-
-### Database Setup Files
-
-Use the guarded local reset script instead of manually running the legacy aggregator SQL files:
-
-```text
-run-scripts/setup-db.ps1
-```
-
-It recreates only the local `bank_service_db` and `aggregator_service_db`, loads three fictional bank customers, four accounts, 39 recent transactions, and three loan records. It asks for `RESET LOCAL DEMO` before dropping either database. Current aggregator tables are created by JPA when the service starts; `aggregator_table_scheme.sql` is a legacy schema snapshot, and `aggregator_data_seed.sql` intentionally inserts no stale sample consent/request.
-
----
-
-## 👤 Demo Personas
-
-The project describes three sample customer profiles for demonstrating different financial scenarios.
-
-### 1. Ramlal Patil — Agricultural Income
-
-- Has simulated accounts with HDFC and SBI.
-- Receives income from crop sales.
-- Has tractor loan instalments and agricultural purchases.
-- Demonstrates how financial transactions can support a loan assessment.
-
-### 2. Anita Sharma — Salaried Professional
-
-- Receives regular salary credits.
-- Has recurring rent and utility payments.
-- Demonstrates a relatively predictable income pattern.
-
-### 3. Vikram Deshmukh — Irregular Income
-
-- Has freelance income.
-- Has partial credit card repayments.
-- Has a defaulted loan in the sample data.
-- Demonstrates how inconsistent cash flow and credit history can affect a financial assessment.
-
-These are fictional demonstration personas. Their records should not be treated as real customer information or as a substitute for a regulated credit assessment.
-
----
-
-## 🚀 Prerequisites
-
-Before running ConsentChain locally, install the required tools.
-
-- Java 21 JDK.
-- MySQL 8.0 or a compatible supported version.
-- Node.js and npm.
-- Git.
-- PowerShell on Windows.
-- Docker and Docker Compose, if using the supplied Besu network setup.
-- Network access for dependency installation.
-
-The blockchain is optional for the basic application demonstration if the relevant integration is disabled.
-
----
-
-## ⚙️ Installation and Setup
+<details>
+<summary>Run the interactive demo with MySQL on Windows</summary>
 
 Use the [disposable validation guide](docs/architecture-and-demo.md) to run all four roles without installing MySQL or starting a ledger. To run the interactive application on Windows, open PowerShell in the repository root. Set up an isolated local MySQL instance using the [local setup guide](run-scripts/RUN_ORDER.md) and configure a private `.env` from `.env.example`. Preserve existing credentials. The database reset script permanently replaces demo data and is unnecessary for an existing database.
 
@@ -733,225 +408,68 @@ For a new installation only, run `.\run-scripts\seed-users.ps1` after the servic
 | Bank | http://localhost:5174/fip/dashboard |
 | Administration | http://localhost:5174/admin |
 
----
+</details>
 
-## ⛓️ Optional: Start the Besu Blockchain
+[Optional Besu network and audit setup](docs/blockchain-setup.md)
 
-For a live ledger demonstration, follow the [Besu setup guide](docs/blockchain-setup.md). Start each PowerShell terminal at the repository root.
+For an isolated walkthrough, use the commands below. It creates temporary logins and in-memory data, exercises all three cases and saves the screens under `target/portfolio-screens/`. It leaves the persistent demo databases untouched.
 
-### Step 1: Start the Network
+<details>
+<summary><strong>Run the screenshot walkthrough on Windows</strong></summary>
 
-Open PowerShell:
-
-```powershell
-Set-Location .\blockchain\besu
-
-.\start-besu.ps1
-```
-
-Ensure Docker is available and the supplied network configuration starts successfully.
-
-The documented local RPC endpoint is:
-
-```text
-http://localhost:8545
-```
-
-### Step 2: Configure Contract Deployment
-
-Open another PowerShell terminal:
+Use JDK 21, Maven, Node 22, Python 3.11+ and Microsoft Edge. Run from the project root in PowerShell with ports 18081 and 18082 free. The fixed statement window requires a system date on or after 19 December 2026.
 
 ```powershell
-Set-Location .\blockchain
-
-$env:BLOCKCHAIN_RPC_URL = "http://localhost:8545"
-$env:BLOCKCHAIN_CHAIN_ID = "1337"
+mvn.cmd -f bank-service/pom.xml test
+mvn.cmd -f aggregator-service/pom.xml test
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+python -B tests/disposable.py --disposable --portfolio
 ```
 
-Set the deployer private key using a key generated specifically for the local test network.
+The launcher uses the compiled Maven test classpaths. It shuts down its own processes when finished. For persistent MySQL setup, read the [local development guide](docs/architecture-and-demo.md) first. The reset script deletes both local demo databases.
 
-Then deploy the contract:
+</details>
 
-```powershell
-npm install
-npm run deploy:besu
-```
+## Testing
 
-The exact deployment script and required environment variables are defined by the project's Hardhat configuration.
+**20 December 2026** · [120 tests passed](docs/demo-results.md). Frontend lint and production build passed. Independent calculations matched all 72 projected instalments across the two simulated loans.
 
-After successful deployment, record the contract address printed by the script.
+### Previously recorded experiments
 
-**Important:** A publicly known Hardhat development private key may appear in local examples. Never use that key or any other publicly known test key on a real network or with valuable assets.
+| Evidence | Recorded result | Scope |
+| --- | --- | --- |
+| Three borrowers | 4 accounts, 72 transactions, 2 prior loans | Six monthly periods, 18 entries per account. The selected report contains only one account. |
+| [Four-role journey](tests/validation/RESULTS.md) | 148 expected HTTP responses including negative tests and polling | Separate H2 fixture with 84 transactions. Five lender retries after revocation returned 403. |
+| [HTTP samples](tests/validation/RESULTS.md) | 416 of 416 passed | Local workload. A two-client admin login took 12.233 seconds at the slowest. |
+| Browser checks | 56 views at 390 and 1366 CSS pixels | No page-level horizontal overflow in the checked views. |
+| [Besu experiment](tests/results/RESULTS.md) | 12 original matches, 36 rejected variations and 8 matching lifecycle proofs | Four validators. Three comparisons per original changed the expected values. No block was modified. |
 
-### Step 3: Enable Blockchain Integration
+<details>
+<summary><strong>Test suites and interpretation</strong></summary>
 
-In the aggregator terminal, configure the contract integration:
+The current run passed 79 aggregator, 25 bank, 13 frontend and 3 contract tests. The benchmark figures above come from earlier, separate runs. The screenshot run uses the three fictional borrowers. The HTTP benchmark uses a separate fixture spanning seven calendar months. The ledger measurements come from a separate run with Besu enabled.
 
-```powershell
-$env:BLOCKCHAIN_ENABLED = "true"
-$env:BLOCKCHAIN_CONTRACT_ADDRESS = "<deployed-contract-address>"
-$env:BLOCKCHAIN_AUDIT_HMAC_SECRET = "<secure-local-secret>"
-```
+These samples describe local behaviour. They do not establish production capacity, and a layout check cannot assess every screen for readability. [Reproduction notes](tests/README.md)
 
-Use the exact HMAC secret requirements and other environment variable names expected by your source code.
+</details>
 
-Restart the aggregator after setting the environment variables.
+## Project limitations
 
-### Step 4: Verify the Integration
+This academic sandbox uses fictional bank records and simulated institutions. It has no regulatory approval, live banking connection, automated credit scoring or fund disbursement. The lender enters the decision.
 
-Perform a consent lifecycle action and inspect:
+The bank keeps one-use authorisation state in memory. A hosted rollout still requires durable callbacks, deployment-specific secrets and reconciliation testing. [Open engineering issues](docs/four-role-gap-audit.md)
 
-1. The local outbox event.
-2. The worker's submission logs.
-3. The transaction receipt.
-4. The contract's stored audit record.
-5. The application's audit verification response.
+## Further reading
 
-A successful application-level request does not necessarily mean a blockchain transaction was confirmed. Verify the actual transaction outcome.
+[Local test results](docs/demo-results.md) · [API contracts](docs/api-contracts.md) · [Architecture and upgrade notes](docs/architecture-and-demo.md) · [Besu setup](docs/blockchain-setup.md) · [Research figures](docs/paper/README.md)
 
----
+## Contributors
 
-## 🧪 Testing and Demonstration
+**Sakshi Gharat** · **Anushkaa Patil** · **Bhunesh-naik**
 
-Follow [the Windows reproduction steps](docs/architecture-and-demo.md#reproducible-local-check). Run both Maven test suites before the launcher so it can resolve the compiled classes and H2 driver. Build the frontend before running Edge. Use `python -B tests/validate_final.py` to check saved evidence without starting services.
-
-| Evidence | What it covers |
-|---|---|
-| [API journey](tests/validation/journey.json) | Application ownership, consent, bank hold and release, report scope, decisions, simulated disbursement, revocation and audit |
-| [Browser checks](tests/validation/browser.json) | Four roles, desktop and narrow layouts, login, notification panel and role-specific views |
-| [Local benchmark](tests/validation/RESULTS.md) | Login and authenticated read samples, median and p95 by concurrency |
-| [Archived ledger results](tests/results/RESULTS.md) | Separate four-validator experiment with original and modified comparisons |
-
-See [the gap audit](docs/four-role-gap-audit.md) for limitations. Legacy direct-request PowerShell examples predate the application queue.
+Run `git shortlog -sn HEAD` in a checkout to see all author names and aliases recorded in Git.
 
 ---
 
-## 📂 Project Directory Structure
-
-The main repository is organized as follows:
-
-```text
-consent-chain/
-│
-├── README.md
-│
-├── aggregator-service/
-│   ├── src/main/java/
-│   │   └── .../
-│   │       ├── controller/
-│   │       ├── model/
-│   │       ├── repository/
-│   │       ├── security/
-│   │       └── service/
-│   └── pom.xml
-│
-├── bank-service/
-│   ├── src/main/java/
-│   │   └── .../
-│   │       ├── controller/
-│   │       ├── model/
-│   │       ├── repository/
-│   │       └── service/
-│   └── pom.xml
-│
-├── blockchain/
-│   ├── besu/
-│   │   ├── docker-compose.yml
-│   │   └── start-besu.ps1
-│   ├── contracts/
-│   │   └── ConsentAuditRegistry.sol
-│   ├── scripts/
-│   ├── hardhat.config.js
-│   └── package.json
-│
-├── docs/
-│   ├── databaseScripts/
-│   │   ├── bank_service_table_scheme.sql
-│   │   ├── bank_data_seed.sql
-│   │   ├── aggregator_table_scheme.sql
-│   │   └── aggregator_data_seed.sql
-│   ├── api-contracts.md
-│   └── blockchain-setup.md
-│
-└── frontend/
-    ├── src/
-    │   ├── pages/
-    │   └── services/
-    ├── vite.config.js
-    └── package.json
-```
-
-This is a representative structure based on the documented modules. Verify the exact filenames and folders against the repository before treating it as a complete file listing.
-
----
-
-## ⚠️ Limitations and Future Enhancements
-
-ConsentChain is a reference implementation and has several areas that can be developed further.
-
-### 1. Production-Grade Identity and Consent Signing
-
-Introduce robust identity verification and verifiable consent signatures if they are not already implemented.
-
-### 2. Stronger Financial Data Encryption
-
-Use well-reviewed encryption mechanisms, secure key management, and TLS rather than relying on encoding or API-key protection alone.
-
-### 3. Regulatory Integration
-
-Evaluate the applicable RBI Account Aggregator requirements, consent artefact specifications, security controls, and integration protocols before claiming production compliance.
-
-### 4. Stronger Authorization Policies
-
-Validate consent purpose, data scope, requested date range, expiry, revocation, customer association, and requesting institution at every relevant access point.
-
-### 5. Audit Key Management
-
-Implement secure secret storage, rotation, access controls, and recovery procedures for HMAC keys and blockchain signing keys.
-
-### 6. Monitoring and Operational Reliability
-
-Improve metrics, structured logs, retry policies, duplicate-event handling, alerting, and recovery procedures for the outbox worker.
-
-### 7. Privacy and Data Retention
-
-Define retention and deletion policies for off-chain records, including financial data previously delivered to an FIU. Blockchain immutability makes it particularly important to minimize what is recorded on-chain.
-
-### 8. Automated Testing
-
-Extend the current H2 tests with concurrent MySQL sessions, delayed partner acknowledgements and validator recovery scenarios.
-
----
-
-## 🎓 Academic Significance
-
-ConsentChain demonstrates the integration of several important computer science and financial technology concepts:
-
-- **Microservices architecture:** Separates aggregation and banking responsibilities.
-- **REST API development:** Enables communication between application components.
-- **Relational database design:** Maintains customer, account, consent, and transaction records.
-- **Authentication and authorization:** Protects access to services and financial data.
-- **Cryptographic commitments:** Support integrity checks for selected audit information.
-- **Blockchain and smart contracts:** Provide a shared audit history for consent events.
-- **Transactional outbox pattern:** Helps coordinate database changes with asynchronous blockchain submissions.
-- **Privacy-oriented system design:** Keeps raw financial information separate from the blockchain audit layer.
-
-The project illustrates how consent management, independent authorization, and blockchain-based auditing can be combined in a financial data-sharing workflow.
-
-It is an academic demonstration of these concepts, not proof of regulatory certification, complete legal compliance, or production-grade security.
-
----
-
-## 📚 References
-
-- [Reserve Bank of India](https://www.rbi.org.in/) — Regulatory information and applicable Account Aggregator requirements.
-- [Sahamati](https://sahamati.org.in/) — India's Account Aggregator ecosystem and implementation resources.
-- [Hyperledger Besu Documentation](https://besu.hyperledger.org/) — Besu configuration and network documentation.
-- [Solidity Documentation](https://docs.soliditylang.org/) — Smart contract development.
-- [Hardhat Documentation](https://hardhat.org/docs) — Contract compilation, testing, and deployment.
-- [Spring Boot Documentation](https://docs.spring.io/spring-boot/index.html) — Backend framework reference.
-- [React Documentation](https://react.dev/) — Frontend development reference.
-
----
-
-**ConsentChain — Consent first. Data by permission. Audits by design.**
+[Academic demo · Fictional data](#project-limitations) · [Back to ConsentChain](#consentchain)

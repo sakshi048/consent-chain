@@ -14,8 +14,8 @@ public interface LinkedBankAccountRepository
 
     Optional<LinkedBankAccount> findByIdAndUserId(Long id, Long userId);
 
-    boolean existsByUserIdAndAccountNumber(
-            Long userId,
+    boolean existsByUserIdAndBankNameIgnoreCaseAndAccountNumber(
+            Long userId, String bankName,
             String accountNumber
     );
 }

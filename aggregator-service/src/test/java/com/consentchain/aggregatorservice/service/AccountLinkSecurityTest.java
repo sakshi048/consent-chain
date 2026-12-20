@@ -40,7 +40,7 @@ class AccountLinkSecurityTest {
         user = new User();
         user.setPanNumber(" abcdE1234f ");
         when(users.findById(9L)).thenReturn(Optional.of(user));
-        when(accounts.existsByUserIdAndAccountNumber(anyLong(), anyString())).thenReturn(false);
+        when(users.findForAccountLinkById(9L)).thenReturn(Optional.of(user));
         when(accounts.save(any(LinkedBankAccount.class))).thenAnswer(call -> call.getArgument(0));
     }
 
@@ -74,6 +74,37 @@ class AccountLinkSecurityTest {
         assertEquals("test-internal-secret", captor.getValue().getHeaders().getFirst("X-Internal-Service-Token"));
         assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
                 .writeValueAsString(linked).contains("accountNumber\""));
+    }
+
+    @Test
+    void refusesDuplicateWithinBankWithoutWritingAnotherLink() {
+        String state = stateFrom(service.startHostedAuthorization(9L));
+        mockGrant(state, "ABCDE1234F");
+        when(accounts.existsByUserIdAndBankNameIgnoreCaseAndAccountNumber(9L, "HDFC", "999900001111")).thenReturn(true);
+        var error = assertThrows(ResponseStatusException.class, () -> service.exchangeHostedAuthorization(9L, "code", state));
+        assertEquals(409, error.getStatusCode().value());
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void onlyOwnerCanUseStateAndOnlyOnce() {
+        String state = stateFrom(service.startHostedAuthorization(9L));
+        mockGrant(state, "ABCDE1234F");
+        assertThrows(ResponseStatusException.class, () -> service.exchangeHostedAuthorization(8L, "code", state));
+        service.exchangeHostedAuthorization(9L, "code", state);
+        assertThrows(ResponseStatusException.class, () -> service.exchangeHostedAuthorization(9L, "code", state));
+        verify(accounts).save(any());
+    }
+
+    @Test
+    void missingPanAndUnsupportedBankDoNotCreateAnUnusableLink() {
+        ReflectionTestUtils.setField(service, "verifiedBanks", "SBI");
+        String state = stateFrom(service.startHostedAuthorization(9L));
+        mockGrant(state, "ABCDE1234F");
+        assertThrows(ResponseStatusException.class, () -> service.exchangeHostedAuthorization(9L, "code", state));
+        user.setPanNumber(" ");
+        assertThrows(ResponseStatusException.class, () -> service.startHostedAuthorization(9L));
+        verify(accounts, never()).save(any());
     }
 
     private void mockGrant(String state, String pan) {

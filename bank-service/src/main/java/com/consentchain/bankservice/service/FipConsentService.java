@@ -77,13 +77,19 @@ public class FipConsentService {
                         .map(c -> request.getCustomerPan().trim().equalsIgnoreCase(c.getPanNumber())).orElse(false))
                 .orElseThrow(() -> new IllegalArgumentException("Account does not match consent"));
 
+        // The bank schema stores DATETIME in whole seconds. Round down before
+        // saving so the bank never extends the AA's authorisation by rounding up.
+        LocalDateTime bankExpiry = request.getValidTill().withNano(0);
+        LocalDateTime now = LocalDateTime.now();
         var existing = consentArtefactRepository.findByConsentId(request.getConsentId());
         if (existing.isPresent()) {
             ConsentArtefact saved = existing.get();
             boolean same = account.getId().equals(saved.getApprovedAccountId())
                     && java.util.Objects.equals(saved.getPurpose(), request.getPurpose())
                     && saved.getDataScope() != null && saved.getDataScope().equalsIgnoreCase(request.getDataScope())
-                    && java.util.Objects.equals(saved.getValidTill(), request.getValidTill())
+                    && saved.getValidTill() != null && saved.getValidTill().isAfter(now)
+                    && (saved.getValidTill().equals(request.getValidTill())
+                        || saved.getValidTill().equals(bankExpiry))
                     && saved.getCustomerPan() != null && saved.getCustomerPan().equalsIgnoreCase(request.getCustomerPan())
                     && java.util.Objects.equals(saved.getFromDate(), request.getFromDate())
                     && java.util.Objects.equals(saved.getToDate(), request.getToDate())
@@ -92,8 +98,7 @@ public class FipConsentService {
             throw new RuntimeException("Consent ID already exists with different or inactive authorization");
         }
 
-        if (!request.getValidTill()
-                .isAfter(LocalDateTime.now())) {
+        if (!bankExpiry.isAfter(now)) {
 
             throw new RuntimeException(
                     "Valid till must be a future date");
@@ -116,8 +121,7 @@ public class FipConsentService {
         consent.setFromDate(request.getFromDate());
         consent.setToDate(request.getToDate());
 
-        consent.setValidTill(
-                request.getValidTill());
+        consent.setValidTill(bankExpiry);
 
         consent.setStatus(
                 ConsentStatus.ACTIVE);

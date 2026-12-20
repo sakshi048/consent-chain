@@ -171,3 +171,66 @@
 @media(max-width:760px) { .fiu-page-heading { align-items:flex-start; flex-direction:column; } .fiu-page-heading h1 { font-size:25px; } .fiu-page-heading p:last-child { max-width:45ch; font-size:12px; line-height:1.5; } .fiu-page-heading>div:last-child { width:100%; } .fiu-page-heading>div:last-child button { flex:1; justify-content:center; } .fiu-section-heading { align-items:flex-start; flex-direction:column; padding:15px; } .fiu-link-button { align-self:stretch; justify-content:center; } .fiu-queue-panel .fiu-section-heading input { width:100%; } .fiu-note { flex-direction:column; padding:12px 15px; } .fiu-request-table { min-width:820px; } }
 @media(max-width:760px) { .fiu-full-data-header { flex-direction:column; padding:18px; } .fiu-full-data-content { padding:16px; } .fiu-full-data-content .fiu-account-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .fiu-transactions-toolbar { align-items:stretch; flex-direction:column; } .fiu-transactions-toolbar input { width:100%; } .fiu-transactions-toolbar>span { text-align:right; } .fiu-full-data-content .fiu-transactions-wrap { overflow-x:auto; } .fiu-full-data-content .fiu-transactions-table { min-width:620px; } .fiu-detail-hero,.fiu-data-cta { align-items:flex-start; flex-direction:column; } .fiu-detail-fields { grid-template-columns:1fr; } .fiu-detail-fields>div:nth-last-child(-n+2) { border-bottom:1px solid #f0ece7; } .fiu-detail-fields>div:last-child { border-bottom:0; } .fiu-queue-panel .fiu-section-heading { align-items:stretch; } .fiu-queue-panel .fiu-section-heading input { width:100%; } }
 @media(max-width:520px) { .fiu-stat-grid { gap:9px; margin-bottom:15px; } .fiu-stat-card { min-height:78px; gap:8px; padding:11px; } .fiu-stat-icon { width:32px; height:32px; border-radius:9px; } .fiu-stat-card>div span { font-size:10px; } .fiu-stat-card>div strong { font-size:21px; } .fiu-flow-steps { grid-template-columns:1fr; gap:0; padding:8px 15px; } .fiu-flow-step,.fiu-flow-step:first-child,.fiu-flow-step:nth-child(3),.fiu-flow-step:last-child { min-height:57px; padding:8px 0; border-right:0; border-bottom:1px solid #eee8e2; } .fiu-flow-step:last-child { border-bottom:0; } .fiu-flow-arrow { transform:rotate(90deg); } .fiu-recent-row { gap:8px; padding:10px 3px; } .fiu-recent-row .rounded-full { max-width:110px; font-size:9px; } }
+
+/* Lending overview only. Keep the request tables and report at their usual width. */
+.portal-shell-fiu .case-journey .journey-summary {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 96% 106%, #19746a, transparent 72%), #0c363b;
+}
+.portal-shell-fiu .journey-summary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: repeating-radial-gradient(ellipse 80% 65% at 108% 126%, transparent 0 10px, #9de4d855 10.4px 11px, transparent 11.5px 14px);
+  mask-image: linear-gradient(155deg, transparent 53%, #000 98%);
+}
+.portal-shell-fiu .journey-track li:not([data-state="stopped"]) button[aria-pressed="true"] span {
+  background: #076258;
+  color: white;
+}
+
+@media (min-width: 1100px) {
+  .portal-shell-fiu:has(.fiu-stat-grid) {
+    --content-limit: 1240px;
+    --gutter: 44px;
+  }
+  .portal-shell-fiu .portal-workspace .portal-page-content:has(.fiu-stat-grid) { padding-top: 26px; }
+  .portal-shell-fiu .portal-workspace .fiu-dashboard:has(.fiu-stat-grid) .fiu-page-heading {
+    padding: 18px 24px;
+    margin-bottom: 20px;
+  }
+  .portal-shell-fiu .portal-workspace .fiu-dashboard .fiu-stat-grid { margin-bottom: 20px; gap: 16px; }
+  .portal-shell-fiu .portal-workspace .fiu-dashboard .fiu-stat-grid .fiu-stat-card { padding: 20px; min-height: 104px; }
+  .portal-shell-fiu .portal-workspace .fiu-dashboard .fiu-stat-grid .fiu-stat-card strong { font-size: 32px; }
+  .portal-shell-fiu .fiu-dashboard .case-journey { min-height: clamp(264px, 44vh, 328px); }
+  .portal-shell-fiu .case-journey .journey-summary { padding: 28px 32px; }
+  .portal-shell-fiu .journey-summary::before {
+    content: "";
+    width: 46px;
+    height: 46px;
+    margin-bottom: 18px;
+    background-color: #defef2;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='black' stroke-linejoin='round' stroke-linecap='round' stroke-width='2.4'%3E%3Cpath d='M5 14L24 5L43 14L24 23Z M5 23L24 32L43 23 M5 32L24 41L43 32'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  .portal-shell-fiu .case-journey .journey-summary h2 { font-size: 22px; }
+  .portal-shell-fiu .case-journey .journey-summary p { font-size: 15px; line-height: 1.6; margin-top: 10px; }
+  .portal-shell-fiu .case-journey > .journey-track:last-child { margin: 28px; }
+  .portal-shell-fiu .case-journey .journey-track li button {
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.32;
+    padding-inline: max(2px, calc(50% - 44px));
+  }
+  .portal-shell-fiu .journey-track li button span { width: 46px; height: 46px; font-size: 23px; }
+  .portal-shell-fiu .journey-track li:not(:last-child)::after {
+    top: 23px;
+    left: calc(50% + 26px);
+    width: calc(100% - 52px);
+  }
+  .portal-shell-fiu .case-journey .journey-insight { padding: 18px 20px; gap: 20px; margin-top: 30px; }
+  .portal-shell-fiu .journey-insight strong { font-size: 16px; }
+  .portal-shell-fiu .case-journey .journey-insight p { margin-top: 5px; max-width: 48ch; }
+  .portal-shell-fiu .case-journey .journey-insight button { padding: 12px 18px; }
+}

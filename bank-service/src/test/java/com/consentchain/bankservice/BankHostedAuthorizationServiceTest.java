@@ -70,6 +70,25 @@ class BankHostedAuthorizationServiceTest {
         assertTrue(encoder.matches("legacy-password", customer.getNetbankingPassword()));
     }
 
+    @Test
+    void selectionRechecksOwnershipAndAcceptsPastedUsername() {
+        var other = account(10L);
+        other.setCustomerId(6L);
+        when(accounts.findAllById(List.of(10L, 11L))).thenReturn(List.of(other, account(11L)));
+        var session = service.createSelectionSession(" demo-user ", "correct-password",
+                "dfe6e487-67fc-458c-a77a-1772d85017c0", "http://localhost:5174/aa/bank-callback");
+        assertEquals(11L, service.getSelectionOptions(session).get(0).accountId());
+    }
+
+    @Test
+    void changedPanInvalidatesGrant() {
+        var session = service.createSelectionSession("demo-user", "correct-password",
+                "dfe6e487-67fc-458c-a77a-1772d85017c0", "http://localhost:5174/aa/bank-callback");
+        String code = URI.create(service.selectAccount(session, 11L)).getQuery().split("[&=]")[1];
+        customer.setPanNumber("ZZZZZ9999Z");
+        assertThrows(IllegalArgumentException.class, () -> service.exchange(code));
+    }
+
     private Account account(Long id) {
         Account account = new Account();
         account.setId(id);

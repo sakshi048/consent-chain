@@ -44,3 +44,16 @@ test("risk signals group blocked access by consent and prioritize failed revocat
   assert.equal(alerts.find(a=>a.reference==="c").urgent,true);
   assert.equal(alerts.at(-1).reference,"b");
 });
+
+test("expired bank link keeps the signed-in customer session", async t => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ code: "BANK_LINK_EXPIRED", message: "Link expired" }, { status: 401 }));
+  const old = globalThis.sessionStorage;
+  globalThis.sessionStorage = { getItem: () => '{"role":"USER"}', removeItem: () => assert.fail("Customer was signed out") };
+  try {
+    await assert.rejects(api("aa", "/aa/accounts/authorization/exchange", { method: "POST" }), /Link expired/);
+  } finally {
+    if (old === undefined) delete globalThis.sessionStorage;
+    else globalThis.sessionStorage = old;
+  }
+});

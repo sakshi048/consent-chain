@@ -95,9 +95,16 @@ try {
         await run("document.querySelector('.auth-submit').click()");
         await until("location.pathname==="+JSON.stringify(home)+" && !!document.querySelector('h1')",role);
         const shellMs=+(performance.now()-start).toFixed(1);
-        const overview = role === "FIP" ? ".bank-preview" : ".cc-overview";
+        const overview = role === "ADMIN" ? ".admin-workspace[data-overview=true] .admin-page-heading button:enabled"
+            : role === "FIP" ? ".bank-preview" : ".cc-overview";
         await until("!!document.querySelector("+JSON.stringify(overview)+")",role+" overview");
         assert.equal(await run("JSON.parse(sessionStorage.getItem('cc-session')).role"),role);
+        if (role === "ADMIN") {
+            assert.equal(await run("document.querySelectorAll('.admin-metric-card').length"), 5);
+            assert.equal(await run("!!document.querySelector('.admin-audit-panel')"), false);
+        }
+        const artwork = role === "ADMIN" || role === "USER" ? "Blockchain Nodes" : "Mesh Grid";
+        assert.equal(await run("document.querySelector('.review-art')?.dataset.art"), artwork);
         const views = [];
         async function check(name, selector, route) {
             if (route) await call("Page.navigate",{url:origin+route});
