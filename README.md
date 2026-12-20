@@ -1,5 +1,10 @@
-<p align="center"><img src="frontend/public/favicon.svg" width="66" alt=""></p>
-<h1 align="center">ConsentChain</h1>
+<h1 align="center">
+  <a name="consentchain"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/consentchain-dark.svg">
+    <img src="docs/consentchain-light.svg" width="300" alt="ConsentChain">
+  </picture>
+</h1>
 <h3 align="center">Consent-based financial data sharing for loan applications</h3>
 
 ConsentChain is an academic simulation of India’s Account Aggregator model. Customers choose a bank account, approve specific records and decide when to release them. The lender must still have permission each time it opens the report.
