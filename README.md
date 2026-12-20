@@ -1,4 +1,4 @@
-<p align="center"><img src="frontend/src/assets/brand/consentchain-mark.svg" width="66" alt=""></p>
+<p align="center"><img src="frontend/public/favicon.svg" width="66" alt=""></p>
 <h1 align="center">ConsentChain</h1>
 <h3 align="center">Consent-based financial data sharing for loan applications</h3>
 
