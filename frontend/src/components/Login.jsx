@@ -82,7 +82,8 @@ const Login = () => {
                 <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Sign in"}{!loading && <FiArrowRight aria-hidden="true" />}</button>
             </form>
 
-            {mode === "user" && <p className="auth-signup-prompt">New customer? <Link to="/signup">Create an account</Link></p>}
+            {import.meta.env.PROD && <p className="auth-signup-prompt">Demo only. Use the fictional accounts provided. Never enter real financial details.</p>}
+            {import.meta.env.DEV && mode === "user" && <p className="auth-signup-prompt">New customer? <Link to="/signup">Create an account</Link></p>}
         </AuthBrand>
     );
 };

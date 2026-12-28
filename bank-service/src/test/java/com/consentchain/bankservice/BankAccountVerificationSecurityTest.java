@@ -103,11 +103,11 @@ class BankAccountVerificationSecurityTest {
     @Test
     void responseAndEntitySerializationOmitCredentialAndPanFields() throws Exception {
         var body = controller.verifyAccount("test-internal-secret", request(null)).getBody();
-        String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(body);
+        String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(body);
         assertTrue(json.contains("panNumber")); // This DTO is backend-only; aggregator uses it for PAN matching.
         assertFalse(json.contains("password"));
         assertFalse(json.contains("netbankingPassword"));
-        String customerJson = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(customer);
+        String customerJson = new tools.jackson.databind.ObjectMapper().writeValueAsString(customer);
         assertFalse(customerJson.contains("netbankingPassword"));
     }
 

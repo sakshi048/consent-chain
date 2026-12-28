@@ -394,7 +394,7 @@ React and Vite serve the portals. Spring Boot and JPA manage two MySQL databases
 <details>
 <summary>Run the interactive demo with MySQL on Windows</summary>
 
-Use the [disposable validation guide](docs/architecture-and-demo.md) to run all four roles without installing MySQL or starting a ledger. To run the interactive application on Windows, open PowerShell in the repository root. Set up an isolated local MySQL instance using the [local setup guide](run-scripts/RUN_ORDER.md) and configure a private `.env` from `.env.example`. Preserve existing credentials. The database reset script permanently replaces demo data and is unnecessary for an existing database.
+Use the [disposable validation guide](docs/architecture-and-demo.md) to run all four roles without installing MySQL or starting a ledger. To run the interactive application on Windows, open PowerShell in the repository root. Set up an isolated local MySQL instance using the [local setup guide](run-scripts/RUN_ORDER.md) and configure a private `.env` from `.env.example`. Preserve existing credentials. The local setup scripts require fresh databases. For a hosted demo, follow the [Docker Compose deployment guide](deploy/README.md).
 
 Review [schema changes and legacy grant handling](docs/architecture-and-demo.md#upgrade-considerations) before starting updated services. With the databases configured, use the following commands.
 
@@ -432,7 +432,7 @@ npm.cmd --prefix frontend run build
 python -B tests/disposable.py --disposable --portfolio
 ```
 
-The launcher uses the compiled Maven test classpaths. It shuts down its own processes when finished. For persistent MySQL setup, read the [local development guide](docs/architecture-and-demo.md) first. The reset script deletes both local demo databases.
+The launcher uses the compiled Maven test classpaths. It shuts down its own processes when finished. For persistent MySQL setup, read the [local development guide](docs/architecture-and-demo.md) first. The setup scripts stop if either schema already exists.
 
 </details>
 
@@ -463,7 +463,7 @@ These samples describe local behaviour. They do not establish production capacit
 
 This academic sandbox uses fictional bank records and simulated institutions. It has no regulatory approval, live banking connection, automated credit scoring or fund disbursement. The lender enters the decision.
 
-The bank keeps one-use authorisation state in memory. A hosted rollout still requires durable callbacks, deployment-specific secrets and reconciliation testing. [Open engineering issues](docs/four-role-gap-audit.md)
+The services persist short-lived, one-use bank authorisation state. The [hosted demo](deploy/README.md) uses private MySQL schemas and deployment-specific credentials. Real integrations would still require reconciliation and recovery testing. [Open engineering issues](docs/four-role-gap-audit.md)
 
 ## Further reading
 
@@ -471,7 +471,7 @@ The bank keeps one-use authorisation state in memory. A hosted rollout still req
 
 ## Contributors
 
-**Sakshi Gharat** · **Anushkaa Patil** · **Bhunesh-naik**
+**Sakshi Gharat** · **Anushkaa Patil** · **Bhunesh-naik** · **Rohit Mahajan**
 
 Run `git shortlog -sn HEAD` in a checkout to see all author names and aliases recorded in Git.
 

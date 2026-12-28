@@ -9,7 +9,7 @@ import com.consentchain.aggregatorservice.model.Role;
 import com.consentchain.aggregatorservice.model.User;
 import com.consentchain.aggregatorservice.repository.UserRepository;
 import com.consentchain.aggregatorservice.security.AccessTokenService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,7 +33,7 @@ class AuthServiceTest {
     private AuditService auditService;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final AccessTokenService accessTokenService = new AccessTokenService(
             objectMapper, "test-aa-token-secret-0123456789abcdef", "test-inst-token-secret-0123456789ab");
     private AuthService authService;

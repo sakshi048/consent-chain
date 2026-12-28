@@ -1,4 +1,4 @@
-# Resets only the local ConsentChain demo databases and reloads the canonical
+# Creates new local ConsentChain demo databases and loads the canonical
 # three-customer bank dataset. Run seed-users.ps1 after both services start.
 # Example: .\setup-db.ps1 -MysqlPassword <local-mysql-password>
 param(
@@ -46,10 +46,13 @@ for ($i=0; $i -lt 3; $i++) {
   $seedPrefix += "SET @cc_$($bankUsers[$i])_hash = '$($hashes[$i])';" + [Environment]::NewLine
 }
 
-$confirm = Read-Host "This replaces local bank_service_db and aggregator_service_db, including their current records. Type RESET LOCAL DEMO to continue"
-if ($confirm -cne "RESET LOCAL DEMO") {
-  throw "Reset cancelled. No database was changed."
-}
+if ($MysqlHost -notin @('127.0.0.1','localhost','::1')) { throw "Demo setup requires a local server." }
+$previousPassword = $env:MYSQL_PWD
+try {
+  $env:MYSQL_PWD = $MysqlPassword
+  $existing = & $Mysql --host=$MysqlHost --port=$MysqlPort --protocol=TCP --user=$MysqlUser --batch --skip-column-names --execute="SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name IN ('bank_service_db','aggregator_service_db')"
+  if ($LASTEXITCODE -or $existing -ne '0') { throw "Use a fresh local MySQL instance. No existing database will be reset." }
+} finally { $env:MYSQL_PWD = $previousPassword }
 
 function Invoke-MySqlScript([string]$label, [string]$file) {
   if (-not (Test-Path -LiteralPath $file)) { throw "Missing SQL file: $file" }
@@ -64,9 +67,9 @@ function Invoke-MySqlScript([string]$label, [string]$file) {
   if ($LASTEXITCODE -ne 0) { throw "Failed at: $label ($file)" }
 }
 
-Invoke-MySqlScript "1/3 remove old local demo databases and create aggregator database" (Join-Path $PSScriptRoot "01_create_databases.sql")
+Invoke-MySqlScript "1/3 create a fresh aggregator database" (Join-Path $PSScriptRoot "01_create_databases.sql")
 Invoke-MySqlScript "2/3 create bank-service schema" (Join-Path $dbScripts "bank_service_table_scheme.sql")
 Invoke-MySqlScript "3/3 load canonical customers, accounts, rolling transactions, and loans" (Join-Path $dbScripts "bank_data_seed.sql")
 
-Write-Host "Database reset complete. Aggregator tables are created by Spring JPA; the admin account is bootstrapped from .env."
+Write-Host "Database setup complete. Aggregator tables are created by Spring JPA; the admin account is bootstrapped from .env."
 Write-Host "After both services are healthy, run: .\run-scripts\seed-users.ps1"

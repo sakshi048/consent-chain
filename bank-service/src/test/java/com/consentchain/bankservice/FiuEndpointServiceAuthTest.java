@@ -5,7 +5,7 @@ import com.consentchain.bankservice.dto.DataRequestCreateRequest;
 import com.consentchain.bankservice.dto.DataRequestResponse;
 import com.consentchain.bankservice.service.FiuDataRequestService;
 import com.consentchain.bankservice.service.ServiceToServiceAuthService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;

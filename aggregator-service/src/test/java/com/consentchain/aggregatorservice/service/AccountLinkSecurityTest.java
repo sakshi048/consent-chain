@@ -21,7 +21,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@org.springframework.boot.test.context.SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:aggregator_auth;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop", "bank.aa-api-key=test-only",
+        "blockchain.enabled=false"
+})
 class AccountLinkSecurityTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.consentchain.aggregatorservice.repository.BankLinkStateRepository store;
     private UserRepository users;
     private LinkedBankAccountRepository accounts;
     private RestTemplate restTemplate;
@@ -33,7 +42,8 @@ class AccountLinkSecurityTest {
         users = mock(UserRepository.class);
         accounts = mock(LinkedBankAccountRepository.class);
         restTemplate = mock(RestTemplate.class);
-        service = new AccountService(users, accounts, restTemplate, mock(AuditService.class));
+        service = new AccountService(users, accounts, restTemplate, mock(AuditService.class), store);
+        ReflectionTestUtils.setField(service, "bankPublicUrl", "https://demo.example");
         ReflectionTestUtils.setField(service, "fipBaseUrl", "http://localhost:8081");
         ReflectionTestUtils.setField(service, "bankServiceAuthToken", "test-internal-secret");
         ReflectionTestUtils.setField(service, "frontendBaseUrl", "http://localhost:5174");
@@ -47,7 +57,7 @@ class AccountLinkSecurityTest {
     @Test
     void startsBankHostedAuthorizationWithCallbackState() {
         String url = service.startHostedAuthorization(9L);
-        assertTrue(url.startsWith("http://localhost:8081/bank/authorization/start?state="));
+        assertTrue(url.startsWith("https://demo.example/bank/authorization/start?state="));
         assertTrue(url.contains("redirectUri=http%3A%2F%2Flocalhost%3A5174%2Faa%2Fbank-callback"));
     }
 
@@ -72,7 +82,7 @@ class AccountLinkSecurityTest {
         verify(restTemplate).exchange(eq("http://localhost:8081/bank/authorization/exchange"),
                 eq(HttpMethod.POST), captor.capture(), eq(AccountService.HostedAuthorizationGrant.class));
         assertEquals("test-internal-secret", captor.getValue().getHeaders().getFirst("X-Internal-Service-Token"));
-        assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
+        assertFalse(new tools.jackson.databind.ObjectMapper()
                 .writeValueAsString(linked).contains("accountNumber\""));
     }
 
@@ -105,6 +115,17 @@ class AccountLinkSecurityTest {
         user.setPanNumber(" ");
         assertThrows(ResponseStatusException.class, () -> service.startHostedAuthorization(9L));
         verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void expiredStateNeverReachesThePartner() {
+        String state = java.util.UUID.randomUUID().toString();
+        store.save(new com.consentchain.aggregatorservice.model.BankLinkState(
+                state, 9L, java.time.Instant.now().minusSeconds(1)));
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.exchangeHostedAuthorization(9L, "code", state));
+        assertEquals(401, error.getStatusCode().value());
+        verifyNoInteractions(restTemplate);
     }
 
     private void mockGrant(String state, String pan) {

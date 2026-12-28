@@ -22,7 +22,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.time.Instant;
-import java.util.concurrent.ConcurrentHashMap;
+import com.consentchain.aggregatorservice.model.BankLinkState;
+import com.consentchain.aggregatorservice.repository.BankLinkStateRepository;
+import org.springframework.scheduling.annotation.Scheduled;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -57,14 +59,23 @@ public class AccountService {
     @Value("${frontend.base-url:http://localhost:5174}")
     private String frontendBaseUrl;
 
-    private final Map<String, PendingAuthorization> pendingAuthorizations = new ConcurrentHashMap<>();
+    private final BankLinkStateRepository states;
+
+    @Value("${BANK_PUBLIC_URL:${fip.base-url:http://localhost:8081}}")
+    private String bankPublicUrl;
+
+    @Scheduled(fixedDelay = 60000)
+    public void purgeExpiredStates() {
+        states.purge(Instant.now());
+    }
 
 
     public AccountService(
             UserRepository userRepository,
             LinkedBankAccountRepository accountRepository,
             RestTemplate restTemplate,
-            AuditService auditService) {
+            AuditService auditService, BankLinkStateRepository states) {
+        this.states = states;
 
         this.userRepository = userRepository;
         this.accountRepository = accountRepository;
@@ -81,12 +92,10 @@ public class AccountService {
         if (bankServiceAuthToken == null || bankServiceAuthToken.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Bank linking is unavailable. Contact the administrator.");
         }
-        Instant now = Instant.now();
-        pendingAuthorizations.values().removeIf(pending -> !pending.expiresAt().isAfter(now));
         String state = UUID.randomUUID().toString();
-        pendingAuthorizations.put(state, new PendingAuthorization(userId, Instant.now().plusSeconds(300)));
+        states.save(new BankLinkState(state, userId, Instant.now().plusSeconds(300)));
         String redirect = frontendBaseUrl.replaceAll("/$", "") + "/aa/bank-callback";
-        return fipBaseUrl + "/bank/authorization/start?state=" + state + "&redirectUri="
+        return bankPublicUrl.replaceAll("/$", "") + "/bank/authorization/start?state=" + state + "&redirectUri="
                 + URLEncoder.encode(redirect, StandardCharsets.UTF_8);
     }
 
@@ -95,9 +104,7 @@ public class AccountService {
         if (state == null || state.isBlank() || code == null || code.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bank authorization is incomplete. Start linking again.");
         }
-        PendingAuthorization pending = pendingAuthorizations.get(state);
-        if (pending == null || !pending.userId().equals(userId) || !pendingAuthorizations.remove(state, pending)
-                || !pending.expiresAt().isAfter(Instant.now())) {
+        if (states.consume(state, userId, Instant.now()) != 1) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This bank link expired or was already used. Check linked accounts before retrying.");
         }
         HttpHeaders headers = new HttpHeaders();
@@ -149,7 +156,6 @@ public class AccountService {
         return maskedAccount(saved);
     }
 
-    private record PendingAuthorization(Long userId, Instant expiresAt) {}
     public record HostedAuthorizationAccount(Long accountId, String bankName, String accountNumber, String ifsc) {}
     public record HostedAuthorizationGrant(String state, Long customerId, String panNumber, String customerName,
                                            HostedAuthorizationAccount account) {}

@@ -6,8 +6,8 @@ import com.consentchain.bankservice.dto.DataRequestResultRequest;
 import com.consentchain.bankservice.model.DataRequest;
 import com.consentchain.bankservice.model.RequestStatus;
 import com.consentchain.bankservice.repository.DataRequestRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -126,7 +126,7 @@ public class FiuDataRequestService {
         if (dataRequest.getStatus() == RequestStatus.DATA_RECEIVED) {
             String incoming;
             try { incoming = objectMapper.writeValueAsString(request.getData()); }
-            catch (JsonProcessingException e) { throw new RuntimeException("Unable to convert response data to JSON", e); }
+            catch (JacksonException e) { throw new RuntimeException("Unable to convert response data to JSON", e); }
             if ("DATA_RECEIVED".equalsIgnoreCase(request.getStatus())
                     && java.util.Objects.equals(dataRequest.getResponseData(), incoming)) {
                 return convertToResponse(dataRequest);
@@ -195,7 +195,7 @@ public class FiuDataRequestService {
                 dataRequest.setResponseData(
                         jsonData);
 
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
 
                 throw new RuntimeException(
                         "Unable to convert response data to JSON",

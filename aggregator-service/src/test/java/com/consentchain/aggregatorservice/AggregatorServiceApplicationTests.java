@@ -5,7 +5,7 @@ import com.consentchain.aggregatorservice.repository.*;
 import com.consentchain.aggregatorservice.service.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.*;
@@ -59,7 +59,7 @@ class AggregatorServiceApplicationTests {
                 () -> consents.saveAndFlush(pending));
     }
 
-    @MockBean FipClientService bank;
+    @MockitoBean FipClientService bank;
     @Autowired UserRepository users;
     @Autowired ConsentRepository consents;
     @Autowired AaDataRequestRepository requests;

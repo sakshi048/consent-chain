@@ -54,3 +54,39 @@ jobs:
         working-directory: blockchain
       - run: npm run compile
         working-directory: blockchain
+
+  hosted-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: deploy/compose.yaml
+      COMPOSE_PROJECT_NAME: consentchain_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build release artifacts
+        run: |
+          mvn -B -ntp -f bank-service/pom.xml package -DskipTests
+          mvn -B -ntp -f aggregator-service/pom.xml package -DskipTests
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+      - name: Test migrations, routing and authorization after restart
+        run: |
+          python3 deploy/generate_env.py http://127.0.0.1:18764
+          docker compose --env-file deploy/.env up -d --wait --wait-timeout 300
+          node --env-file=deploy/.env deploy/smoke.mjs --disposable --restart
+      - name: Remove CI containers
+        if: always()
+        run: |
+          if test -f deploy/.env; then
+            docker compose --env-file deploy/.env down -v
+          fi

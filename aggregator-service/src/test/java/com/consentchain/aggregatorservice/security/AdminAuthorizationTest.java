@@ -11,8 +11,8 @@ import com.consentchain.aggregatorservice.service.IntegrationHealthService;
 import com.consentchain.aggregatorservice.service.PartnerSyncService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.TestPropertySource;
@@ -29,15 +29,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminAuthorizationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private AccessTokenService tokenService;
-    @MockBean private UserRepository userRepository;
-    @MockBean private LinkedBankAccountRepository accountRepository;
-    @MockBean private ConsentRepository consentRepository;
-    @MockBean private AuditLogRepository auditLogRepository;
-    @MockBean private AaDataRequestRepository dataRequestRepository;
-    @MockBean private IntegrationHealthService integrationHealthService;
-    @MockBean private BlockchainAuditEventRepository blockchainAuditEventRepository;
-    @MockBean private PartnerSyncOperationRepository partnerSyncOperationRepository;
-    @MockBean private PartnerSyncService partnerSyncService;
+    @MockitoBean private UserRepository userRepository;
+    @MockitoBean private LinkedBankAccountRepository accountRepository;
+    @MockitoBean private ConsentRepository consentRepository;
+    @MockitoBean private AuditLogRepository auditLogRepository;
+    @MockitoBean private AaDataRequestRepository dataRequestRepository;
+    @MockitoBean private IntegrationHealthService integrationHealthService;
+    @MockitoBean private BlockchainAuditEventRepository blockchainAuditEventRepository;
+    @MockitoBean private PartnerSyncOperationRepository partnerSyncOperationRepository;
+    @MockitoBean private PartnerSyncService partnerSyncService;
 
     @Test
     void unauthenticatedRequestIsRejected() throws Exception {
