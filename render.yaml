@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: consentchain-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: PUBLIC_ORIGIN
+        sync: false
+      - key: AA_DB_URL
+        sync: false
+      - key: AA_DB_USER
+        sync: false
+      - key: AA_DB_PASSWORD
+        sync: false
+      - key: BANK_DB_URL
+        sync: false
+      - key: BANK_DB_USER
+        sync: false
+      - key: BANK_DB_PASSWORD
+        sync: false
+      - key: AA_AUTH_TOKEN_SECRET
+        generateValue: true
+      - key: INSTITUTION_AUTH_TOKEN_SECRET
+        generateValue: true
+      - key: BANK_SERVICE_AUTH_TOKEN
+        generateValue: true
+      - key: PARTNER_KEY
+        generateValue: true
+      - key: AA_ADMIN_BOOTSTRAP_PASSWORD
+        generateValue: true
+      - key: DEMO_CUSTOMER_PASSWORD
+        generateValue: true
+      - key: DEMO_BANK_PASSWORD
+        generateValue: true
+      - key: DEMO_FIP_PASSWORD
+        generateValue: true
+      - key: DEMO_FIU_PASSWORD
+        generateValue: true
