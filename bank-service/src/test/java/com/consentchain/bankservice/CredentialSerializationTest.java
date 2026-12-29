@@ -5,13 +5,13 @@ import com.consentchain.bankservice.dto.RegisterRequest;
 import com.consentchain.bankservice.dto.VerifyAccountRequest;
 import com.consentchain.bankservice.model.Customer;
 import com.consentchain.bankservice.model.User;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CredentialSerializationTest {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
     void bankCredentialEntitiesNeverSerializeSecrets() throws Exception {

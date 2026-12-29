@@ -2,7 +2,7 @@ package com.consentchain.aggregatorservice.service;
 
 import com.consentchain.aggregatorservice.dto.AdminViews;
 import com.consentchain.aggregatorservice.model.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,7 +16,7 @@ class AdminViewsTest {
         account.setAccountNumber("1234567890");
         Consent consent = new Consent();
         consent.setUser(owner);
-        String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(
+        String json = new ObjectMapper().writeValueAsString(
                 new Object[]{AdminViews.UserSummary.from(owner), AdminViews.AccountSummary.from(account),
                         AdminViews.ConsentSummary.from(consent)});
         assertTrue(json.contains("7890"));

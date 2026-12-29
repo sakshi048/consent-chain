@@ -6,7 +6,7 @@ import com.consentchain.aggregatorservice.model.Consent;
 import com.consentchain.aggregatorservice.model.LinkedBankAccount;
 import com.consentchain.aggregatorservice.model.Role;
 import com.consentchain.aggregatorservice.model.User;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -14,7 +14,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SensitiveEntitySerializationTest {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
     void registrationConsentAndAdminUserResponsesOmitCredentialFields() throws Exception {

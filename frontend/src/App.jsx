@@ -21,7 +21,7 @@ function App() {
 
         <Route path="/login" element={<Login />} />
 
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/signup" element={import.meta.env.DEV ? <Signup /> : <Navigate to="/login" replace />} />
 
         <Route path="/admin" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
 

@@ -18,7 +18,16 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+@org.springframework.boot.test.context.SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:bank_auth;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop", "bank.aa-api-key=test-only",
+        "blockchain.enabled=false"
+})
 class BankHostedAuthorizationServiceTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.consentchain.bankservice.service.BankAuthorizationStore store;
     private CustomerRepository customers;
     private AccountRepository accounts;
     private BCryptPasswordEncoder encoder;
@@ -30,7 +39,7 @@ class BankHostedAuthorizationServiceTest {
         customers = mock(CustomerRepository.class);
         accounts = mock(AccountRepository.class);
         encoder = new BCryptPasswordEncoder();
-        service = new BankHostedAuthorizationService(customers, accounts, encoder);
+        service = new BankHostedAuthorizationService(customers, accounts, encoder, store);
         ReflectionTestUtils.setField(service, "allowedRedirectUri", "http://localhost:5174/aa/bank-callback");
         customer = new Customer();
         customer.setId(5L);
@@ -87,6 +96,35 @@ class BankHostedAuthorizationServiceTest {
         String code = URI.create(service.selectAccount(session, 11L)).getQuery().split("[&=]")[1];
         customer.setPanNumber("ZZZZZ9999Z");
         assertThrows(IllegalArgumentException.class, () -> service.exchange(code));
+    }
+
+    @Test
+    void expiredOrWrongPurposeTokenCannotBeRedeemed() {
+        String key = java.util.UUID.randomUUID().toString();
+        store.put(key, "selection", "snapshot", java.time.Instant.now().plusSeconds(30));
+        assertNull(store.read(key, "grant", String.class, true));
+        assertEquals("snapshot", store.read(key, "selection", String.class, true));
+        assertNull(store.read(key, "selection", String.class, true));
+        store.put(key, "grant", "expired", java.time.Instant.now().minusSeconds(1));
+        assertNull(store.read(key, "grant", String.class, true));
+    }
+
+    @Test
+    void concurrentRedemptionHasOnlyOneWinner() throws Exception {
+        String key = java.util.UUID.randomUUID().toString();
+        store.put(key, "grant", "snapshot", java.time.Instant.now().plusSeconds(60));
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var gate = new java.util.concurrent.CyclicBarrier(4);
+            java.util.concurrent.Callable<String> action = () -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return store.read(key, "grant", String.class, true);
+            };
+            int winners = 0;
+            for (var result : pool.invokeAll(java.util.Collections.nCopies(4, action))) {
+                if ("snapshot".equals(result.get())) winners++;
+            }
+            assertEquals(1, winners);
+        }
     }
 
     private Account account(Long id) {

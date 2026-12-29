@@ -20,7 +20,7 @@ public class AuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path.equals("/aa/auth/login") || path.equals("/aa/auth/register") || path.equals("/error");
+        return path.equals("/actuator/health") || path.equals("/aa/auth/login") || path.equals("/aa/auth/register") || path.equals("/error");
     }
 
     @Override

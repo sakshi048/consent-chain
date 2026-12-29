@@ -8,8 +8,8 @@ import com.consentchain.aggregatorservice.service.AccountService;
 import com.consentchain.aggregatorservice.service.ConsentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.TestPropertySource;
@@ -25,8 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UserResourceAuthorizationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private AccessTokenService tokenService;
-    @MockBean private AccountService accountService;
-    @MockBean private ConsentService consentService;
+    @MockitoBean private AccountService accountService;
+    @MockitoBean private ConsentService consentService;
 
     @Test
     void userCannotReadAnotherUsersAccountsByChangingUserId() throws Exception {

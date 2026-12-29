@@ -1,9 +1,9 @@
 # Fresh local demo setup (Windows PowerShell)
 
-`setup-db.ps1` drops and recreates the two local demo databases. It deletes all current demo records in those databases, so it asks you to type `RESET LOCAL DEMO` before doing so. Do not point it at a shared or production MySQL server.
+The local setup scripts require a fresh MySQL instance and refuse to reset existing databases. For hosted demos see [deployment](../deploy/README.md).
 
 1. Start local MySQL on `127.0.0.1:3306`. The MySQL server and `mysql.exe` command-line client are separate; if `mysql` is not on PATH, locate `mysql.exe` and pass its full path with `-Mysql` in step 2. A common install location is `C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe`.
-2. For a new setup, copy `.env.example` to `.env`. Generate separate random values for the two token secrets and the bank service token. Set both service API keys to a fourth shared random value. Use at least 32 random bytes per value and keep them private. Choose local role passwords as described in [the account guide](TEST_ACCOUNTS.md), and enter the same MySQL password used below. Do not use demo passwords outside the local demo. Run the bank tests once to prepare Spring bcrypt. From the repository root, reset and load the canonical bank dataset:
+2. For a new setup, copy `.env.example` to `.env`. Generate separate random values for the two token secrets and the bank service token. Set both service API keys to a fourth shared random value. Use at least 32 random bytes per value and keep them private. Choose local role passwords as described in [the account guide](TEST_ACCOUNTS.md), and enter the same MySQL password used below. Do not use demo passwords outside the local demo. Run the bank tests once to prepare Spring bcrypt. From the repository root, load the canonical bank dataset:
 
    ```powershell
    mvn.cmd -f bank-service/pom.xml test
@@ -21,8 +21,8 @@
    .\run-scripts\seed-users.ps1
    ```
 
-6. Use [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md) for the local demo settings. There are no pre-created consents or data requests after reset; submit a customer application first and then request data in the Bajaj FIU portal.
+6. Use [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md) for the local demo settings. There are no pre-created consents or data requests after setup. Submit a customer application first and then request data in the Bajaj FIU portal.
 
 7. To run the API workflow check after seeding, use `.\run-scripts\e2e-test.ps1`. It creates requests and consent records, then rejects/revokes them, so run it only against these disposable local demo databases. The scenario uses Anita's canonical HDFC demo account and Vikram as the unauthorized second user.
 
-The reset script intentionally does not run `aggregator_data_seed.sql`: that file used to add a legacy expired consent and request. Aggregator tables are created from current JPA entities; demo accounts are created by the API seeder.
+The setup script skips `aggregator_data_seed.sql`: that file used to add a legacy expired consent and request. Aggregator tables are created from current JPA entities; demo accounts are created by the API seeder.

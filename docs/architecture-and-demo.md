@@ -98,7 +98,7 @@ The launcher maps [CSV rows](../tests/fixtures/transactions-jun-dec-2026.csv) on
 
 ## Persistent demo
 
-For a configured local MySQL workspace, keep the existing `.env` private and use `.\run-scripts\start-local.ps1`. The normal ports are 8081, 8082 and 5174. See [local demo identities](../run-scripts/TEST_ACCOUNTS.md). For a new disposable installation see [the Windows setup guide](../run-scripts/RUN_ORDER.md). The reset script deletes both databases. Skip it on an existing workspace. Use the journey above for the current application-first scenario.
+For a configured local MySQL workspace, keep the existing `.env` private and use `.\run-scripts\start-local.ps1`. The normal ports are 8081, 8082 and 5174. See [local demo identities](../run-scripts/TEST_ACCOUNTS.md). For a new disposable installation see [the Windows setup guide](../run-scripts/RUN_ORDER.md). The local setup requires a fresh instance. See the [hosting guide](../deploy/README.md) for the isolated Compose demo. Use the journey above for the current application-first scenario.
 
 ### Upgrade considerations
 

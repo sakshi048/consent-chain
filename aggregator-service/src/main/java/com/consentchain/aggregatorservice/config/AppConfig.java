@@ -3,7 +3,7 @@ package com.consentchain.aggregatorservice.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import java.time.Duration;
 
 @Configuration
@@ -15,8 +15,8 @@ public class AppConfig {
                                     @org.springframework.beans.factory.annotation.Value("${partners.http.read-timeout-ms:10000}") long readTimeoutMs,
                                     @org.springframework.beans.factory.annotation.Value("${partners.http.max-attempts:3}") int maxAttempts) {
         return builder
-                .setConnectTimeout(Duration.ofMillis(connectTimeoutMs))
-                .setReadTimeout(Duration.ofMillis(readTimeoutMs))
+                .connectTimeout(Duration.ofMillis(connectTimeoutMs))
+                .readTimeout(Duration.ofMillis(readTimeoutMs))
                 .additionalInterceptors(new PartnerRetryInterceptor(maxAttempts))
                 .build();
     }

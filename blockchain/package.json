@@ -3,14 +3,14 @@
   "private": true,
   "scripts": {
     "compile": "hardhat compile",
-    "test": "hardhat test",
+    "test": "hardhat compile && node --test test/ConsentAuditRegistry.test.js",
     "deploy:besu": "hardhat run scripts/deploy.js --network besu"
   },
+  "overrides": { "zod": "4.6.6" },
   "devDependencies": {
-    "@nomicfoundation/hardhat-ethers": "3.0.8",
-    "@nomicfoundation/hardhat-chai-matchers": "2.0.8",
-    "chai": "4.5.0",
-    "ethers": "6.13.4",
-    "hardhat": "2.22.17"
-  }
+    "@nomicfoundation/hardhat-ethers": "4.2.3",
+    "ethers": "6.18.0",
+    "hardhat": "3.25.0"
+  },
+  "type": "module"
 }
